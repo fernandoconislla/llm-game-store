@@ -3,9 +3,6 @@ import os
 
 import httpx
 
-from .prompts import SYSTEM_PROMPT
-
-
 class InferenceError(Exception):
     """A controlled failure of the model service."""
 
@@ -21,13 +18,10 @@ class OllamaClient:
         self.base_url = (base_url or os.getenv("OLLAMA_BASE_URL") or "http://127.0.0.1:11434").rstrip("/")
         self.model = model or os.getenv("OLLAMA_MODEL") or "mistral:7b"
 
-    async def generate(self, message: str) -> str:
+    async def generate(self, messages: list[dict[str, str]]) -> str:
         payload = {
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": message},
-            ],
+            "messages": messages,
             "stream": False,
             "options": {"temperature": 0.3, "num_ctx": 4096, "num_predict": 512},
         }

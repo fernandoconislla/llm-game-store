@@ -16,7 +16,17 @@ The commercial backend was adapted from the separate [SIMA Store](https://github
 
 ## AI assistant
 
-**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated single-turn API calls the local Ollama service using Mistral 7B. It receives no customer records, credentials or commercial tools. Its system prompt is maintained in `backend/ai/prompts.py`. The web chat interface is pending.
+**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated single-turn API calls the local Ollama service using Mistral 7B. It receives no customer records, credentials or commercial tools. Its system prompt is maintained in `orchestrator/prompts.py`. The web chat interface is pending.
+
+## Repository structure
+
+- `backend/`: commercial services, authentication, catalog, checkout, orders, licenses, and SQLite.
+- `orchestrator/`: LevelUp routes, prompt assembly, orchestration service and Ollama client. No imports from the commercial package.
+- `main.py`: composition root that connects both packages via an injected authentication dependency.
+- `tests/`: commercial, AI and architecture regression tests.
+- `context/`: project decisions and technical plans.
+
+The commercial backend can run without the AI package using `uvicorn backend.main:app`. The integrated application runs using `uvicorn main:app`. Both packages currently share one API process; directory separation is not a process-level security boundary. The Ollama runtime remains a separate Docker service. Future AI modules belong in `orchestrator/`.
 
 ## Start locally
 

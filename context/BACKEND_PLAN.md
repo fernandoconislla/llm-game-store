@@ -58,3 +58,6 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 ## Independent identity (2026-12-05)
 - The application and commercial brand are both LLM Game Store; SIMA Store remains only the source project reference.
 - Updated Swagger, demo email domain, demo password, new license prefix, logo accessibility text, tests and documentation. Existing demo databases migrate account identities without changing IDs, orders or issued licenses; old demo sessions are invalidated. Existing license identifiers are preserved. Controller shape retained provisionally; no new visual branding has been approved.
+
+## Package separation
+The commercial package no longer imports AI modules. The root `main.py` composes the commercial application with the `orchestrator/` package through an injected router factory. Commercial-only startup remains `backend.main:app`. No ordinary commercial endpoint changes were made.

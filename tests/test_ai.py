@@ -6,9 +6,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.main import create_app
-from backend.ai.prompts import SYSTEM_PROMPT
-from backend.ai.ollama import OllamaClient
+from main import create_app
+from orchestrator.prompts import SYSTEM_PROMPT
+from orchestrator.ollama import OllamaClient
 
 SECRET = "test-only-signing-key-0123456789abcdef"
 
@@ -30,7 +30,7 @@ def login(c):
 
 def mock_transport(handler):
     original = httpx.AsyncClient
-    return patch("backend.ai.ollama.httpx.AsyncClient",
+    return patch("orchestrator.ollama.httpx.AsyncClient",
                  side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
 
 

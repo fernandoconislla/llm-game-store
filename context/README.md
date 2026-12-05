@@ -108,3 +108,10 @@ Target edition: 2026, as specified by the user. Before finalizing the scenario m
 Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
 
 Current status: commercial test suite passed in GitHub Actions on commit 6f9039815160690175679eaf321b7328d4f69518 (run 47579766521). Initial LevelUp inference integration added; new regression tests and live Ollama/Docker validation pending. See AI_PLAN.md and BACKEND_PLAN.md. History, RAG, tools, frontend and scenario implementation remain pending.
+
+## Repository layout decision (2026-12-05)
+- `backend/`: independent commercial API and database.
+- `orchestrator/`: independent LevelUp Python package, including routes, service, prompts and Ollama transport; future history, embeddings, RAG and tool modules belong here.
+- `main.py`: composition root with dependency injection, no business or AI logic.
+- `tests/`, `context/`, `public/`: regression tests, persistent decisions and static assets.
+- Source separation is implemented; one integrated API process is retained for now, with Ollama as a separate service. No new commercial features or vulnerabilities introduced. Conversation history remains pending. See AI_PLAN.md.

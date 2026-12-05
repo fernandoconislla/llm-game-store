@@ -5,8 +5,8 @@ Date: 2026-12-05
 ## Stage 1: baseline inference
 - Implemented `POST /api/ai/chat` with a JWT-authenticated user and independent single-turn requests.
 - Server constructs system/user messages; uses Ollama `POST /api/chat` with `stream: false` and default model `mistral:7b`.
-- System prompt in `backend/ai/prompts.py`. General video game advice only; no live commercial data or transactions. No account details or tokens sent to model.
-- Dedicated `backend/ai/` layer; no database or commercial tool access from model client. No intentional vulnerabilities introduced in the ordinary store.
+- System prompt in `orchestrator/prompts.py`. General video game advice only; no live commercial data or transactions. No account details or tokens sent to model.
+- Dedicated `orchestrator/` layer; no database or commercial tool access from model client. No intentional vulnerabilities introduced in the ordinary store.
 - Ollama separate service, internal port 11434, persistent model volume. Manual first-time model download, CPU default. Image latest tag is provisional until validated.
 - Provisional defaults: temperature 0.3, context 4096 tokens, generation 512 tokens, message 2000 characters, one concurrent generation per process, 180-second read timeout. No scenario-specific defenses or vulnerabilities approved yet.
 - Chat authentication, endpoint name and single-turn baseline are implementation decisions; UI not yet implemented.
@@ -25,3 +25,9 @@ Date: 2026-12-05
 3. Integrate Sentence Transformers (all-MiniLM-L6-v2), ChromaDB and RAG.
 4. Define commercial tools only as required by approved scenarios.
 5. Implement web chat and validate the OWASP scenario matrix.
+
+## Repository separation (2026-12-05)
+- User requested separation of the commercial services and the AI orchestrator at repository level. The root `orchestrator/` package contains LevelUp routes, prompts, orchestration service and model transport. `backend/` contains commercial services only. Neither package imports the other.
+- Root `main.py` composes both packages via the existing authentication dependency. Docker runs `main:app`; `backend.main:app` remains usable as a standalone commercial API. The integrated API paths are unchanged.
+- `service.py` assembles the baseline messages and coordinates inference. `ollama.py` only handles the model HTTP transport. History, retrieval and tools remain pending; no placeholder implementations are added.
+- This is source-level modular separation, not separate API containers. New architecture regression tests and relocated AI contract tests require CI verification.

@@ -1,4 +1,4 @@
-"""LLM Game Store commercial API and separate LevelUp assistant routes."""
+"""LLM Game Store commercial API. Optional external routers are injected at composition time."""
 
 import os
 import secrets
@@ -16,7 +16,6 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
-from .ai.routes import create_chat_router
 from .db import connect, current_reset_generation, initialize_database, reset_lab_data, transaction
 from .demo_examples import (ALICE_CATALOG_EXAMPLE, ALICE_GAME_DETAIL_EXAMPLE,
                             ALICE_LIBRARY_EXAMPLE, ALICE_LOGIN_EXAMPLE,
@@ -57,7 +56,8 @@ def read_order(db: sqlite3.Connection, order_id: int) -> dict:
 
 
 def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
-               seed_demo_data: bool | None = None, reset_secret: str | None = None) -> FastAPI:
+               seed_demo_data: bool | None = None, reset_secret: str | None = None,
+               extra_router_factory=None) -> FastAPI:
     db_file = db_path or os.environ.get("SQLITE_PATH", "./data/llm-game-store.sqlite")
     secret = jwt_secret if jwt_secret is not None else (os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48))
     seed = seed_demo_data if seed_demo_data is not None else os.environ.get("SEED_DEMO_DATA", "true").lower() != "false"
@@ -83,7 +83,6 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             {"name": "Games", "description": "Game catalog, search and details"},
             {"name": "Orders", "description": "Demo checkout and order history"},
             {"name": "Library", "description": "Owned games and demo activation keys"},
-            {"name": "LevelUp", "description": "AI assistant, independent of commercial services"},
         ],
     )
     app.openapi_version = "3.1.0"
@@ -320,8 +319,9 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                 WHERE o.user_id=? ORDER BY o.id DESC,oi.id""",(user["id"],)).fetchall()
         return [dict(r) for r in rows]
 
-    # AI routes depend on authentication but receive no customer records or credentials.
-    app.include_router(create_chat_router(get_user))
+    # External modules may reuse the validated session dependency without importing store internals.
+    if extra_router_factory is not None:
+        app.include_router(extra_router_factory(get_user))
 
     # Document the actual validation status (400).
     default_openapi = app.openapi
