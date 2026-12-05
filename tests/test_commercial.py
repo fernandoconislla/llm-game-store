@@ -26,7 +26,8 @@ def test_catalog_and_docs(client):
     assert client.get("/api/games?q=Grand").json()[0]["id"] == 1001
     assert client.get(games[0]["image"]).status_code == 200
     paths = client.get("/api/openapi.json").json()["paths"]
-    assert len(paths) == 7
+    assert len(paths) == 6
+    assert sum(len(methods) for methods in paths.values()) == 7
     assert "/api/auth/register" not in paths
     assert client.post("/api/auth/register", json={}).status_code == 404
 
