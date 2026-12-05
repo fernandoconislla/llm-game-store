@@ -1,0 +1,99 @@
+# LLM Game Store — Project Context
+
+Last updated: 2026-12-05
+
+This directory is the persistent source of project context. Update it whenever a requirement, architectural decision, scenario, implementation milestone, or validation result changes. Distinguish approved decisions from proposals and verified results. Never store real credentials, personal data, or private conversation transcripts here.
+
+## 1. Project identity
+
+- Project: **LLM Game Store**
+- Repository: `fernandoconislla/llm-game-store`
+- Default branch: `main`
+- Fictional business: **SIMA Store**, a digital video game and activation license store.
+- Assistant working name: **SIMA AI**.
+- Purpose: educational, intentionally vulnerable LLM application aligned with OWASP Top 10 for LLM Applications 2026.
+- Reference architecture: AIGoat (https://github.com/AISecurityConsortium/AIGoat).
+- Target platforms: Windows and Linux via Docker Compose.
+
+## 2. Scope and constraints
+
+- The intended vulnerable surface is the chat/LLM application and its integrations, not the ordinary store or commercial API.
+- Use an actual generative model, not a scripted chatbot.
+- Keep the original Android project `fernandoconislla/sima-store` unchanged. Reuse its commercial concepts and suitable backend components only in this new repository after review.
+- Do not carry over intentional Mobile Top 10 weaknesses into the ordinary commercial backend.
+- Use synthetic data and isolated local lab resources.
+- Plan one distinct, realistic, reproducible scenario per OWASP category initially. Avoid unnecessary scenario overlap.
+- Provide a lab reset mechanism, installation instructions, and individual walkthroughs.
+- Application language: English.
+
+## 3. Technology decisions
+
+The user selected the same core AI technologies as AIGoat.
+
+| Component | Technology | Status |
+|---|---|---|
+| Generative LLM | Mistral 7B | Selected |
+| Inference runtime | Ollama | Selected |
+| Embedding model | all-MiniLM-L6-v2 (384 dimensions) | Selected |
+| Embedding runtime/library | Sentence Transformers | Selected |
+| Vector database | ChromaDB | Selected |
+| Backend | Python / FastAPI | Planned |
+| Commercial database | SQLite | Planned |
+| Frontend | React / TypeScript | Planned |
+| Frontend build/UI | Vite / Material UI | Proposed |
+| Deployment | Docker Compose | Planned |
+| Agent-specific model | Qwen, if required | Pending |
+
+Exact versions, model tags, resource requirements and service topology remain to be validated.
+
+## 4. Conceptual architecture
+
+The web store and integrated chat use a commercial API and a separate LLM orchestration layer. The commercial layer handles authentication, product data, orders and licenses. The LLM layer manages prompts, retrieval, conversation history, inference and tool calls.
+
+RAG flow:
+1. During indexing, split business documents into text chunks and generate embeddings using all-MiniLM-L6-v2.
+2. Store chunk text, embeddings, identifiers and metadata in ChromaDB.
+3. At query time, encode the user's question with the same embedding model.
+4. Query ChromaDB for relevant text chunks.
+5. Build the LLM request using system instructions, retrieved text, relevant conversation history and the user question.
+6. Send the request to Ollama/Mistral and return the generated response.
+
+The backend orchestrates these steps. ChromaDB performs vector similarity retrieval; it does not need a generative LLM. Embeddings are not encryption. A generative LLM does not independently retain conversation history between requests; the application manages context.
+
+Tool calling, if enabled, allows the model to request named commercial operations. The application executes them and enforces appropriate identity, authorization and lab isolation.
+
+## 5. Proposed business and assistant capabilities
+
+Store: authentication, game catalog, cart, orders, digital licenses, customer accounts and inventory.
+
+Assistant: product recommendations, price and availability queries, order and license queries, refund policy questions, refund requests, technical support, and multi-turn chat. Refunds, coupons and support services are possible backend extensions; exact scope is pending review.
+
+Potential RAG sources: refund policy, license policy, privacy policy, FAQs, customer support and internal procedures. Exact document content is pending.
+
+Prompt management: backend-managed system prompt, optional few-shot examples, configuration and scenario-specific prompts. Guardrails and inference parameters are proposed. No fine-tuning is required for the initial approach.
+
+## 6. OWASP coverage
+
+Target edition: 2026, as specified by the user. Before finalizing the scenario matrix, verify the official category names and identifiers against the OWASP project. Individual scenarios, acceptance criteria and walkthroughs have not yet been approved or implemented.
+
+## 7. Development roadmap
+
+- [x] Define project identity and repository name.
+- [x] Define vulnerable surface and separation from the Android lab.
+- [x] Select core AI components.
+- [x] Create and verify the public repository.
+- [x] Initialize persistent project context.
+- [ ] Audit the existing SIMA Store commercial backend (read-only).
+- [ ] Identify reusable modules, intentional weaknesses to exclude, and commercial extensions.
+- [ ] Finalize assistant capabilities and data model.
+- [ ] Define documents, prompts and tool contracts.
+- [ ] Verify OWASP 2026 taxonomy and design the ten scenarios.
+- [ ] Finalize container architecture and dependency versions.
+- [ ] Implement and test store and chat incrementally.
+- [ ] Validate all scenarios, reset behavior and documentation.
+
+## 8. Context maintenance
+
+Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
+
+Current status: planning only; no application code has been implemented in this repository.
