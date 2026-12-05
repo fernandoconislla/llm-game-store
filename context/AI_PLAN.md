@@ -13,6 +13,12 @@ Date: 2026-12-05
 - Ollama failures are returned as controlled AI errors without interrupting commercial endpoints.
 - Regression tests simulate model HTTP responses, validate request/response contracts, authentication, validation and commercial independence. Live model inference and Docker not yet verified. Baseline commercial CI before this change passed (run 47579766521).
 
+## Approved architecture decision (2026-12-05)
+- Use a modular Python orchestrator with HTTPX; no LangChain, LangGraph or LlamaIndex initially.
+- Separate transport, prompt assembly, conversation persistence, retrieval and tool coordination into modules as requirements arise.
+- Baseline commercial and AI contract tests passed in GitHub Actions run 47581225940, commit 59c9bbf090467d574d605a9bc7b21ab360445c45. These tests simulate Ollama; live inference and Docker remain unverified.
+- Next implementation: authenticated, owner-isolated persistent chat history, with reset behavior, bounded context assembly and regression tests. Implementation not yet published.
+
 ## Next stages
 1. Validate Docker and a real Mistral response.
 2. Define conversation history and isolation by user.
