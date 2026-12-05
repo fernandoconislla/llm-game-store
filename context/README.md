@@ -28,6 +28,14 @@ This directory is the persistent source of project context. Update it whenever a
 
 - Customer self-registration is explicitly out of scope for the initial version (2026-12-05). Do not implement registration endpoints, forms, or chatbot tools for account creation. Retain login for seeded demo users.
 
+
+## Mandatory security boundary
+
+- The ordinary web store, commercial API, authentication, authorization, checkout, inventory, order and license services, and commercial database must be designed and tested securely. No intentional Web/API/Mobile vulnerabilities may be introduced in these paths.
+- Intentional weaknesses belong exclusively to the AI assistant and its dedicated orchestration, prompts, retrieval, embeddings/vector store, model integrations, tool adapters, or AI output handling, as required by an approved OWASP LLM scenario.
+- If a scenario affects commercial data or actions, its root cause must be in the assistant layer. Do not weaken ordinary commercial endpoints to make an AI scenario exploitable. Isolate synthetic lab data and any scenario-specific permissions or adapters; never expose administrative secrets to the assistant.
+- Add regression tests for ordinary store authorization, input validation, price and inventory integrity, and customer data isolation whenever an AI scenario is introduced. Fix incidental non-LLM defects. This is a security design requirement, not a guarantee that the implementation is vulnerability-free.
+
 ## 3. Technology decisions
 
 The user selected the same core AI technologies as AIGoat.
