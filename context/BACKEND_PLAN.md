@@ -22,6 +22,14 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 - Use distinct database and Docker volumes; no shared runtime data with original SIMA Store.
 - No ordinary commercial endpoint should intentionally bypass identity or authorization.
 
+
+## Mandatory security boundary
+
+- The ordinary web store, commercial API, authentication, authorization, checkout, inventory, order and license services, and commercial database must be designed and tested securely. No intentional Web/API/Mobile vulnerabilities may be introduced in these paths.
+- Intentional weaknesses belong exclusively to the AI assistant and its dedicated orchestration, prompts, retrieval, embeddings/vector store, model integrations, tool adapters, or AI output handling, as required by an approved OWASP LLM scenario.
+- If a scenario affects commercial data or actions, its root cause must be in the assistant layer. Do not weaken ordinary commercial endpoints to make an AI scenario exploitable. Isolate synthetic lab data and any scenario-specific permissions or adapters; never expose administrative secrets to the assistant.
+- Add regression tests for ordinary store authorization, input validation, price and inventory integrity, and customer data isolation whenever an AI scenario is introduced. Fix incidental non-LLM defects. This is a security design requirement, not a guarantee that the implementation is vulnerability-free.
+
 ## Incremental business extensions
 - Initial implementation is limited to the reusable commercial baseline, without customer self-registration.
 - Order detail, order status, activation status, and additional search/availability interfaces are candidates, not approved additions; implement only when needed.
