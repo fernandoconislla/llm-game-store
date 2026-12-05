@@ -60,7 +60,7 @@ ALICE_LIBRARY_EXAMPLE = [
         "title": _CATALOG[game_id]["title"],
         "platform": next(row[3] for row in GAMES if row[0] == game_id),
         "image": _CATALOG[game_id]["image"],
-        "license_key": "SIMA-EXAMPLE0-EXAMPLE0-EXAMPLE0",
+        "license_key": "LGS-EXAMPLE0-EXAMPLE0-EXAMPLE0",
         "order_id": order_id,
         "purchased_at": placed_at,
     }

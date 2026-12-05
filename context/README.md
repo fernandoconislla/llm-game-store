@@ -9,8 +9,9 @@ This directory is the persistent source of project context. Update it whenever a
 - Project: **LLM Game Store**
 - Repository: `fernandoconislla/llm-game-store`
 - Default branch: `main`
-- Fictional business: **SIMA Store**, a digital video game and activation license store.
-- Assistant working name: **SIMA AI**.
+- Fictional business and application: **LLM Game Store**, a digital video game and activation license store.
+- Assistant: refer to it descriptively as the LLM Game Store assistant until a distinct name is approved.
+- Identity decision (2026-12-05): SIMA Store is the original reference project only, not the name of this store or assistant. Use LLM Game Store consistently in the application, API, documentation and demo identities.
 - Purpose: educational, intentionally vulnerable LLM application aligned with OWASP Top 10 for LLM Applications 2026.
 - Reference architecture: AIGoat (https://github.com/AISecurityConsortium/AIGoat).
 - Target platforms: Windows and Linux via Docker Compose.

@@ -14,7 +14,7 @@ def client(tmp_path):
 
 def login(c, user="alice"):
     response = c.post("/api/auth/login", json={
-        "email": f"{user}@sima-store.test", "password": "SimaStoreDemo!"})
+        "email": f"{user}@llm-game-store.test", "password": "LLMGameStoreDemo!"})
     assert response.status_code == 200
     return {"Authorization": "Bearer " + response.json()["token"]}
 
@@ -25,7 +25,9 @@ def test_catalog_and_docs(client):
     assert client.get("/api/games/1001").json()["offers"]
     assert client.get("/api/games?q=Grand").json()[0]["id"] == 1001
     assert client.get(games[0]["image"]).status_code == 200
-    paths = client.get("/api/openapi.json").json()["paths"]
+    schema = client.get("/api/openapi.json").json()
+    assert schema["info"]["title"] == "LLM Game Store API"
+    paths = schema["paths"]
     assert len(paths) == 6
     assert sum(len(methods) for methods in paths.values()) == 7
     assert "/api/auth/register" not in paths
@@ -41,13 +43,15 @@ def test_account_isolation(client):
     b = client.get("/api/library", headers=bob).json()
     assert a[0]["game_id"] == 1001 and b[0]["game_id"] == 1004
     assert a[0]["license_key"] != b[0]["license_key"]
+    assert a[0]["license_key"].startswith("LGS-")
+    assert b[0]["license_key"].startswith("LGS-")
 
 @pytest.mark.parametrize("path", ["/api/me", "/api/orders", "/api/library"])
 def test_auth_required(client, path):
     assert client.get(path).status_code == 401
 
 def test_invalid_credentials_and_legacy_key(client):
-    assert client.post("/api/auth/login", json={"email":"alice@sima-store.test","password":"wrong"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email":"alice@llm-game-store.test","password":"wrong"}).status_code == 401
     from datetime import datetime, timedelta, timezone
     bad = jwt.encode({"sub":"102","exp":datetime.now(timezone.utc)+timedelta(hours=1)},
                      "SIMA_STORE_SECRET", algorithm="HS256")
@@ -83,3 +87,18 @@ def test_reset_disabled_by_default(tmp_path, monkeypatch):
     monkeypatch.delenv("LAB_RESET_SECRET", raising=False)
     with TestClient(create_app(db_path=str(tmp_path / "disabled.sqlite"))) as c:
         assert c.post("/api/lab/reset").status_code == 404
+
+def test_legacy_demo_identity_migration(tmp_path):
+    from backend.db import initialize_database, transaction
+    from backend.security import hash_password
+    path = str(tmp_path / "legacy.sqlite")
+    initialize_database(path)
+    with transaction(path) as db:
+        old_key = db.execute("SELECT license_key FROM order_items WHERE order_id=5001").fetchone()[0]
+        db.execute("UPDATE users SET email=?,password_hash=? WHERE id=101",
+                   ("alice@sima-store.test", hash_password("SimaStoreDemo!")))
+    with TestClient(create_app(db_path=path, jwt_secret=SECRET)) as c:
+        auth = login(c)
+        assert c.get("/api/me", headers=auth).json()["email"] == "alice@llm-game-store.test"
+        assert c.get("/api/library", headers=auth).json()[0]["license_key"] == old_key
+        assert c.post("/api/auth/login", json={"email":"alice@sima-store.test","password":"SimaStoreDemo!"}).status_code == 401

@@ -9,8 +9,8 @@ class StrictModel(BaseModel):
 
 
 class LoginRequest(StrictModel):
-    email: str = Field(min_length=3, max_length=254, examples=["alice@sima-store.test"], json_schema_extra={"format": "email"})
-    password: str = Field(min_length=1, max_length=128, examples=["SimaStoreDemo!"], json_schema_extra={"writeOnly": True})
+    email: str = Field(min_length=3, max_length=254, examples=["alice@llm-game-store.test"], json_schema_extra={"format": "email"})
+    password: str = Field(min_length=1, max_length=128, examples=["LLMGameStoreDemo!"], json_schema_extra={"writeOnly": True})
 
     @field_validator("email")
     @classmethod

@@ -72,8 +72,8 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         yield
 
     app = FastAPI(
-        title="LLM Game Store — SIMA Store API", version="0.1.0",
-        description="SIMA Store demo backend: twenty games, Alice and Bob, and fictional purchases. For educational use only.",
+        title="LLM Game Store API", version="0.1.0",
+        description="LLM Game Store demo backend: twenty games, Alice and Bob, and fictional purchases. For educational use only.",
         docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json",
         lifespan=lifespan,
         openapi_tags=[
@@ -133,13 +133,13 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         try:
             reset_lab_data(db_file)
         except Exception:
-            logging.getLogger("sima.lab").exception("Lab reset failed")
+            logging.getLogger("llm_game_store.lab").exception("Lab reset failed")
             fail(500, "LAB_RESET_FAILED", "Could not restore demo data")
         return {"status": "reset", "message": "Demo lab data restored"}
 
     @app.post("/api/auth/login", response_model=Token,
               tags=["Authentication"], summary="Sign in",
-              description="Returns a JWT valid for 24 hours. Demo users: alice@sima-store.test and bob@sima-store.test.",
+              description="Returns a JWT valid for 24 hours. Demo users: alice@llm-game-store.test and bob@llm-game-store.test.",
               responses={400: ERRORS[400],401: ERRORS[401]},
               openapi_extra={"requestBody": {"content": {"application/json": {
                   "example": ALICE_LOGIN_EXAMPLE}}}})

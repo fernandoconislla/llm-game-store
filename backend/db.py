@@ -8,7 +8,7 @@ from pathlib import Path
 from collections.abc import Iterator
 from .demo_data import (DEMO_ORDERS, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS,
                         GAMES, GAME_OFFERS)
-from .security import hash_password, make_license_key
+from .security import hash_password, make_license_key, check_password
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -126,6 +126,27 @@ def seed_demo(path: str) -> None:
     """Idempotent: preserves existing orders and credentials."""
     user_ids = {}
     with transaction(path) as db:
+        # Migrate only the original seeded identities from earlier LLM Game Store builds.
+        # Keep IDs, orders and issued licenses; do not overwrite custom passwords.
+        migrated = False
+        for preferred_id, name, email in DEMO_USERS:
+            legacy_email = email.replace("@llm-game-store.test", "@sima-store.test")
+            old = db.execute(
+                "SELECT id,password_hash FROM users WHERE id=? AND email=?",
+                (preferred_id, legacy_email),
+            ).fetchone()
+            if old:
+                if db.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
+                    raise RuntimeError("Conflicting demo account during identity migration")
+                password_hash = old["password_hash"]
+                if check_password("SimaStoreDemo!", password_hash):
+                    password_hash = hash_password(DEMO_PASSWORD)
+                db.execute("UPDATE users SET email=?,password_hash=? WHERE id=?",
+                           (email, password_hash, preferred_id))
+                migrated = True
+        if migrated:
+            db.execute("INSERT OR IGNORE INTO lab_reset_generation(id,generation) VALUES(1,0)")
+            db.execute("UPDATE lab_reset_generation SET generation=generation+1 WHERE id=1")
         for preferred_id, name, email in DEMO_USERS:
             row = db.execute("SELECT id,name,password_hash FROM users WHERE email=?", (email,)).fetchone()
             if row:

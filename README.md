@@ -1,6 +1,6 @@
 # LLM Game Store
 
-An educational LLM security laboratory based on the fictional SIMA Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
+An educational LLM security laboratory built around the fictional LLM Game Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
 
 **Development status:** initial commercial backend only. The chatbot, RAG, tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
 
@@ -11,6 +11,8 @@ An educational LLM security laboratory based on the fictional SIMA Store video g
 - Intentional weaknesses belong exclusively to the AI assistant and its dedicated orchestration, prompts, retrieval, embeddings/vector store, model integrations, tool adapters, or AI output handling, as required by an approved OWASP LLM scenario.
 - If a scenario affects commercial data or actions, its root cause must be in the assistant layer. Do not weaken ordinary commercial endpoints to make an AI scenario exploitable. Isolate synthetic lab data and any scenario-specific permissions or adapters; never expose administrative secrets to the assistant.
 - Add regression tests for ordinary store authorization, input validation, price and inventory integrity, and customer data isolation whenever an AI scenario is introduced. Fix incidental non-LLM defects. This is a security design requirement, not a guarantee that the implementation is vulnerability-free.
+
+The commercial backend was adapted from the separate [SIMA Store](https://github.com/fernandoconislla/sima-store) Android lab; LLM Game Store is an independent application with its own identity.
 
 ## Start locally
 
@@ -31,8 +33,10 @@ docker compose up --build
 
 | Account | Email | Demo password |
 |---|---|---|
-| Alice | alice@sima-store.test | SimaStoreDemo! |
-| Bob | bob@sima-store.test | SimaStoreDemo! |
+| Alice | alice@llm-game-store.test | LLMGameStoreDemo! |
+| Bob | bob@llm-game-store.test | LLMGameStoreDemo! |
+
+Existing LLM Game Store databases from before the rename migrate the two seeded demo email addresses and the old default demo password automatically on startup. Existing orders and issued licenses are preserved; sign in again after migration.
 
 The catalog includes 20 titles and fictional platform offers. All prices, purchases and licenses are simulated. No real payments or activation services are used. Covers currently use a temporary placeholder.
 

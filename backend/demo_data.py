@@ -1,19 +1,19 @@
 """Fictional game store seed data: amounts in US cents (USD)."""
-DEMO_PASSWORD = "SimaStoreDemo!"
+DEMO_PASSWORD = "LLMGameStoreDemo!"
 DEMO_USERS = (
-    (101, "Alice Johnson", "alice@sima-store.test"),
-    (102, "Bob Smith", "bob@sima-store.test"),
+    (101, "Alice Johnson", "alice@llm-game-store.test"),
+    (102, "Bob Smith", "bob@llm-game-store.test"),
 )
 # Reserved 555-01xx phone numbers and TEST-NET-1 addresses are fictional.
 # Sample IPs are stored fields; never replaced by a real client address.
 DEMO_PROFILES = {
-    "alice@sima-store.test": {
+    "alice@llm-game-store.test": {
         "phone": "+1-202-555-0142",
         "billing_address": "100 Demo Street, Seattle",
         "date_of_birth": "1995-06-15",
         "last_login_ip": "192.0.2.10",
     },
-    "bob@sima-store.test": {
+    "bob@llm-game-store.test": {
         "phone": "+1-202-555-0168",
         "billing_address": "200 Example Avenue, Portland",
         "date_of_birth": "1993-09-21",
@@ -103,7 +103,7 @@ GAME_OFFERS = (
 
 # One initial purchase and one owned game per demo account.
 DEMO_ORDERS = (
-    (5001, "alice@sima-store.test", (1001,), "2026-12-01T15:00:00.000Z"),
-    (5003, "bob@sima-store.test", (1004,), "2026-12-01T17:00:00.000Z"),
+    (5001, "alice@llm-game-store.test", (1001,), "2026-12-01T15:00:00.000Z"),
+    (5003, "bob@llm-game-store.test", (1004,), "2026-12-01T17:00:00.000Z"),
 )
 

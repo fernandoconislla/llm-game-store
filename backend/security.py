@@ -26,7 +26,7 @@ def check_password(password: str, stored: str) -> bool:
 
 def make_license_key() -> str:
     b = secrets.token_hex(12).upper()
-    return f"SIMA-{b[:8]}-{b[8:16]}-{b[16:24]}"
+    return f"LGS-{b[:8]}-{b[8:16]}-{b[16:24]}"
 
 
 def make_token(user_id: int, email: str, secret: str, generation: int = 0) -> str:

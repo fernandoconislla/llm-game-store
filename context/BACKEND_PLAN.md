@@ -54,3 +54,7 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 - Temporary shared cover placeholder until original catalog images are migrated. Brand controller SVG reused.
 - Cart is a checkout payload, not a dedicated persistent API. No deferred commercial extensions or AI components added.
 - Test and Docker results not yet verified.
+
+## Independent identity (2026-12-05)
+- The application and commercial brand are both LLM Game Store; SIMA Store remains only the source project reference.
+- Updated Swagger, demo email domain, demo password, new license prefix, logo accessibility text, tests and documentation. Existing demo databases migrate account identities without changing IDs, orders or issued licenses; old demo sessions are invalidated. Existing license identifiers are preserved. Controller shape retained provisionally; no new visual branding has been approved.
