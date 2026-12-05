@@ -16,7 +16,7 @@ The commercial backend was adapted from the separate [SIMA Store](https://github
 
 ## AI assistant
 
-**Pixel** is the name of the planned LLM Game Store AI assistant. The chat interface and AI integration are not implemented yet.
+The AI assistant name is pending approval. GameMate is the current proposal. The chat interface and AI integration are not implemented yet.
 
 ## Start locally
 
