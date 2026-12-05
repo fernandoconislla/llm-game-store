@@ -8,12 +8,13 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 
 ## Reusable baseline
 - Python/FastAPI, SQLite, Pydantic validation, scrypt password hashing, parameterized queries in inspected account/order/library handlers.
-- Existing endpoints: POST /api/auth/register, POST /api/auth/login, GET /api/me, GET /api/games, GET /api/games/{id}, POST /api/orders, GET /api/orders, GET /api/library.
+- Existing endpoints: POST /api/auth/login, GET /api/me, GET /api/games, GET /api/games/{id}, POST /api/orders, GET /api/orders, GET /api/library.
 - Existing tables: users, games, game_offers, orders, order_items, lab_reset_generation.
 - Catalog and platform offers, purchase and inventory logic, synthetic users and orders, brand assets.
 - Existing license validator is a separate router; its suitability for the new lab requires review.
 
 ## Exclusions and hardening
+- Customer self-registration is out of scope for the initial version (user decision, 2026-12-05). Exclude POST /api/auth/register and registration UI; retain login with seeded Alice and Bob accounts.
 - Do not copy Android code, Mobile walkthroughs, PIN/offline storage mechanisms, or intentional mobile weaknesses.
 - Replace the fixed public JWT signing secret with a locally generated/configured secret, never supplied to the LLM.
 - Review reset authorization, validator access, demo profile data exposure, dependencies and all customer ownership checks before reuse.
