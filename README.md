@@ -16,7 +16,7 @@ The commercial backend was adapted from the separate [SIMA Store](https://github
 
 ## AI assistant
 
-The AI assistant name is pending approval. GameMate is the current proposal. The chat interface and AI integration are not implemented yet.
+**LevelUp** is the official AI assistant of LLM Game Store. The chat interface and AI integration are not implemented yet.
 
 ## Start locally
 
