@@ -1,7 +1,7 @@
 # Commercial backend plan
 
 Date: 2026-12-05
-Status: initial commercial backend implemented from reviewed source; runtime tests and Docker validation pending.
+Status: commercial backend implemented; baseline automated tests passed on GitHub Actions run 47579766521 (commit 6f9039815160690175679eaf321b7328d4f69518). Docker deployment remains unverified. Initial AI integration is tracked separately in AI_PLAN.md.
 
 ## Source
 Original project: https://github.com/fernandoconislla/sima-store (main). Read-only review of README, repository tree, backend/main.py, backend/security.py, backend/models.py, backend/db.py, compose.yaml and requirements.txt. Original repository unchanged.
@@ -53,7 +53,7 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 - Local-only Docker port 8100 (configurable), isolated volume, Swagger, CLI reset, regression tests and GitHub Actions workflow.
 - Temporary shared cover placeholder until original catalog images are migrated. Brand controller SVG reused.
 - Cart is a checkout payload, not a dedicated persistent API. No deferred commercial extensions or AI components added.
-- Test and Docker results not yet verified.
+- Baseline automated commercial tests passed. Docker deployment and regression tests after AI integration remain to be verified.
 
 ## Independent identity (2026-12-05)
 - The application and commercial brand are both LLM Game Store; SIMA Store remains only the source project reference.

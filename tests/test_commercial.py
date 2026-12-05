@@ -27,7 +27,7 @@ def test_catalog_and_docs(client):
     assert client.get(games[0]["image"]).status_code == 200
     schema = client.get("/api/openapi.json").json()
     assert schema["info"]["title"] == "LLM Game Store API"
-    paths = schema["paths"]
+    paths = {p: methods for p, methods in schema["paths"].items() if not p.startswith("/api/ai/")}
     assert len(paths) == 6
     assert sum(len(methods) for methods in paths.values()) == 7
     assert "/api/auth/register" not in paths

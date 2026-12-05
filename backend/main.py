@@ -1,4 +1,4 @@
-"""LLM Game Store commercial API. The AI layer is not included yet."""
+"""LLM Game Store commercial API and separate LevelUp assistant routes."""
 
 import os
 import secrets
@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
+from .ai.routes import create_chat_router
 from .db import connect, current_reset_generation, initialize_database, reset_lab_data, transaction
 from .demo_examples import (ALICE_CATALOG_EXAMPLE, ALICE_GAME_DETAIL_EXAMPLE,
                             ALICE_LIBRARY_EXAMPLE, ALICE_LOGIN_EXAMPLE,
@@ -82,6 +83,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             {"name": "Games", "description": "Game catalog, search and details"},
             {"name": "Orders", "description": "Demo checkout and order history"},
             {"name": "Library", "description": "Owned games and demo activation keys"},
+            {"name": "LevelUp", "description": "AI assistant, independent of commercial services"},
         ],
     )
     app.openapi_version = "3.1.0"
@@ -318,7 +320,10 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                 WHERE o.user_id=? ORDER BY o.id DESC,oi.id""",(user["id"],)).fetchall()
         return [dict(r) for r in rows]
 
-    # Document the actual commercial validation status (400).
+    # AI routes depend on authentication but receive no customer records or credentials.
+    app.include_router(create_chat_router(get_user))
+
+    # Document the actual validation status (400).
     default_openapi = app.openapi
 
     def actual_openapi():

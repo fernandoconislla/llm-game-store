@@ -10,6 +10,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       LAB_RESET_SECRET: ${LAB_RESET_SECRET:-}
       SEED_DEMO_DATA: "true"
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
     volumes:
       - llm_game_store_data:/data
     restart: "no"
@@ -20,5 +22,15 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: "no"
 volumes:
   llm_game_store_data:
+  ollama_models:

@@ -10,7 +10,7 @@ This directory is the persistent source of project context. Update it whenever a
 - Repository: `fernandoconislla/llm-game-store`
 - Default branch: `main`
 - Fictional business and application: **LLM Game Store**, a digital video game and activation license store.
-- Assistant name: **LevelUp** (approved by the user). Official AI assistant of LLM Game Store. Use the exact spelling LevelUp consistently in the chat, prompts, documentation and AI integration. Chat implementation is pending.
+- Assistant name: **LevelUp** (approved by the user). Official AI assistant of LLM Game Store. Use the exact spelling LevelUp consistently in the chat, prompts, documentation and AI integration. Initial authenticated single-turn inference API implemented; web chat is pending.
 - Identity decision (2026-12-05): SIMA Store is the original reference project only, not the name of this store or assistant. Use LLM Game Store consistently in the application, API, documentation and demo identities.
 - Purpose: educational, intentionally vulnerable LLM application aligned with OWASP Top 10 for LLM Applications 2026.
 - Reference architecture: AIGoat (https://github.com/AISecurityConsortium/AIGoat).
@@ -43,16 +43,16 @@ The user selected the same core AI technologies as AIGoat.
 
 | Component | Technology | Status |
 |---|---|---|
-| Generative LLM | Mistral 7B | Selected |
-| Inference runtime | Ollama | Selected |
+| Generative LLM | Mistral 7B (`mistral:7b`) | Configured; live validation pending |
+| Inference runtime | Ollama | Compose service configured; live validation pending |
 | Embedding model | all-MiniLM-L6-v2 (384 dimensions) | Selected |
 | Embedding runtime/library | Sentence Transformers | Selected |
 | Vector database | ChromaDB | Selected |
-| Backend | Python / FastAPI | Planned |
-| Commercial database | SQLite | Planned |
+| Backend | Python / FastAPI | Implemented |
+| Commercial database | SQLite | Implemented |
 | Frontend | React / TypeScript | Planned |
 | Frontend build/UI | Vite / Material UI | Proposed |
-| Deployment | Docker Compose | Planned |
+| Deployment | Docker Compose | Configured; runtime validation pending |
 | Agent-specific model | Qwen, if required | Pending |
 
 Exact versions, model tags, resource requirements and service topology remain to be validated.
@@ -107,4 +107,4 @@ Target edition: 2026, as specified by the user. Before finalizing the scenario m
 
 Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
 
-Current status: initial commercial backend source added; runtime and container validation pending. See BACKEND_PLAN.md. Chat/AI and scenario implementation remain pending.
+Current status: commercial test suite passed in GitHub Actions on commit 6f9039815160690175679eaf321b7328d4f69518 (run 47579766521). Initial LevelUp inference integration added; new regression tests and live Ollama/Docker validation pending. See AI_PLAN.md and BACKEND_PLAN.md. History, RAG, tools, frontend and scenario implementation remain pending.

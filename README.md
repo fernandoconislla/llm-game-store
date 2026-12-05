@@ -2,7 +2,7 @@
 
 An educational LLM security laboratory built around the fictional LLM Game Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
 
-**Development status:** initial commercial backend only. The chatbot, RAG, tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
+**Development status:** commercial backend and initial LevelUp inference integration. The web interface, persistent chat history, RAG, tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
 
 
 ## Mandatory security boundary
@@ -16,7 +16,7 @@ The commercial backend was adapted from the separate [SIMA Store](https://github
 
 ## AI assistant
 
-**LevelUp** is the official AI assistant of LLM Game Store. The chat interface and AI integration are not implemented yet.
+**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated single-turn API calls the local Ollama service using Mistral 7B. It receives no customer records, credentials or commercial tools. Its system prompt is maintained in `backend/ai/prompts.py`. The web chat interface is pending.
 
 ## Start locally
 
@@ -25,13 +25,25 @@ Requires Docker and Docker Compose.
 ```bash
 git clone https://github.com/fernandoconislla/llm-game-store.git
 cd llm-game-store
-docker compose up --build
+docker compose up -d --build
+# First-time model download (approximately 4.4 GB):
+docker compose exec ollama ollama pull mistral:7b
 ```
+
+Ollama is internal to the Compose network; port 11434 is not published. The store remains usable without the model. For store-only development use `docker compose up --build api`. The default inference configuration is CPU-only; GPU configuration and precise runtime version pinning are pending validation. The model volume persists across normal container restarts.
 
 - Swagger: http://127.0.0.1:8100/api/docs
 - Catalog: http://127.0.0.1:8100/api/games
 - Use `sudo` before Docker commands on Kali if needed.
 - If port 8100 is in use, set `STORE_PORT=8110` in a local `.env` file (see `.env.example`).
+
+## Test LevelUp
+
+1. Open Swagger at `/api/docs` and call `POST /api/auth/login` with a demo account.
+2. Copy the JWT, select **Authorize** and enter the token.
+3. Call `POST /api/ai/chat` with `{"message":"Recommend an RPG."}`.
+
+The response includes `assistant`, `message` and `model`. Messages are independent; there is no history or live catalog access yet. If Ollama is offline or the model is not installed, the endpoint returns a controlled error. The baseline limits messages to 2,000 characters, generation to 512 tokens, and concurrent generation to one request per API process. These are provisional defaults, not scenario definitions.
 
 ## Demo accounts
 

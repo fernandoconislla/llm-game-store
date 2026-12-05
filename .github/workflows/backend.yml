@@ -1,4 +1,4 @@
-name: Commercial backend tests
+name: Backend and AI contract tests
 on:
   push:
   pull_request:
