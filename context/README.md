@@ -26,6 +26,8 @@ This directory is the persistent source of project context. Update it whenever a
 - Provide a lab reset mechanism, installation instructions, and individual walkthroughs.
 - Application language: English.
 
+- Customer self-registration is explicitly out of scope for the initial version (2026-12-05). Do not implement registration endpoints, forms, or chatbot tools for account creation. Retain login for seeded demo users.
+
 ## 3. Technology decisions
 
 The user selected the same core AI technologies as AIGoat.
@@ -64,7 +66,7 @@ Tool calling, if enabled, allows the model to request named commercial operation
 
 ## 5. Proposed business and assistant capabilities
 
-Store: authentication, game catalog, cart, orders, digital licenses, customer accounts and inventory.
+Store: login with pre-seeded demo accounts (Alice and Bob), game catalog, cart, orders, digital licenses, customer accounts and inventory.
 
 Assistant: product recommendations, price and availability queries, order and license queries, refund policy questions, refund requests, technical support, and multi-turn chat. Refunds, coupons and support services are possible backend extensions; exact scope is pending review.
 
