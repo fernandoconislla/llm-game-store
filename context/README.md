@@ -64,13 +64,13 @@ The backend orchestrates these steps. ChromaDB performs vector similarity retrie
 
 Tool calling, if enabled, allows the model to request named commercial operations. The application executes them and enforces appropriate identity, authorization and lab isolation.
 
-## 5. Proposed business and assistant capabilities
+## 5. Initial business scope and proposed assistant capabilities
 
 Store: login with pre-seeded demo accounts (Alice and Bob), game catalog, cart, orders, digital licenses, customer accounts and inventory.
 
-Assistant: product recommendations, price and availability queries, order and license queries, refund policy questions, refund requests, technical support, and multi-turn chat. Refunds, coupons and support services are possible backend extensions; exact scope is pending review.
+Assistant capabilities are to be defined incrementally. Product recommendations, price and availability queries, order and license queries, and multi-turn chat are candidates. Refunds, coupons and support tickets are explicitly deferred and are not approved initial features (user decision, 2026-12-05). Add them only when a concrete functional or OWASP scenario requirement is defined and approved. Do not proactively implement their endpoints, tables, tools or UI.
 
-Potential RAG sources: refund policy, license policy, privacy policy, FAQs, customer support and internal procedures. Exact document content is pending.
+Potential RAG sources include license policy, privacy policy, FAQs and internal procedures. Refund and support documentation are deferred alongside their related business capabilities. Exact document content is pending.
 
 Prompt management: backend-managed system prompt, optional few-shot examples, configuration and scenario-specific prompts. Guardrails and inference parameters are proposed. No fine-tuning is required for the initial approach.
 
