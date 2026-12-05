@@ -22,17 +22,16 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 - Use distinct database and Docker volumes; no shared runtime data with original SIMA Store.
 - No ordinary commercial endpoint should intentionally bypass identity or authorization.
 
-## Proposed minimal business extensions
-1. Order detail and order status, with ownership checks.
-2. Refund requests, with status, eligibility policy and synthetic audit history.
-3. License activation status if needed by the refund policy.
-4. Catalog search and availability interfaces suitable for assistant tools.
-5. Coupons and support tickets remain optional until scenario requirements justify them.
+## Incremental business extensions
+- Initial implementation is limited to the reusable commercial baseline, without customer self-registration.
+- Order detail, order status, activation status, and additional search/availability interfaces are candidates, not approved additions; implement only when needed.
+- Refunds, coupons and support tickets are explicitly deferred (user decision, 2026-12-05). Do not implement their endpoints, tables, tools, or UI until a concrete requirement is defined and approved.
+- Prefer minimal extensions driven by actual chatbot capabilities and OWASP scenario design.
 
 ## Implementation sequence
 1. Complete source audit, including license validator and tests.
 2. Port and harden the commercial baseline in llm-game-store.
-3. Add required business extensions and tests for authentication, authorization, inventory, orders, refunds and reset.
+3. Test baseline authentication, authorization, inventory, orders, licenses and reset. Add business extensions incrementally only when requirements are defined and approved.
 4. Create Ollama/Mistral chat integration, then system prompt and conversation history.
 5. Add Sentence Transformers/all-MiniLM-L6-v2, ChromaDB and RAG.
 6. Implement constrained commercial tool interfaces and web frontend.
