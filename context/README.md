@@ -10,7 +10,7 @@ This directory is the persistent source of project context. Update it whenever a
 - Repository: `fernandoconislla/llm-game-store`
 - Default branch: `main`
 - Fictional business and application: **LLM Game Store**, a digital video game and activation license store.
-- Assistant name: pending approval. Pixel was rejected by the user; the name should clearly evoke video games. GameMate is the current proposal, not yet approved. Chat implementation is pending.
+- Assistant name: **LevelUp** (approved by the user). Official AI assistant of LLM Game Store. Use the exact spelling LevelUp consistently in the chat, prompts, documentation and AI integration. Chat implementation is pending.
 - Identity decision (2026-12-05): SIMA Store is the original reference project only, not the name of this store or assistant. Use LLM Game Store consistently in the application, API, documentation and demo identities.
 - Purpose: educational, intentionally vulnerable LLM application aligned with OWASP Top 10 for LLM Applications 2026.
 - Reference architecture: AIGoat (https://github.com/AISecurityConsortium/AIGoat).
