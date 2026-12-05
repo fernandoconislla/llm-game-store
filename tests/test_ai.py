@@ -51,7 +51,9 @@ def test_real_transport_contract(client):
     with mock_transport(handler):
         response = client.post("/api/ai/chat", headers=auth, json={"message": "Recommend an RPG."})
     assert response.status_code == 200
-    assert response.json() == {"assistant":"LevelUp","message":"Try a turn-based RPG.","model":"mistral:7b"}
+    body = response.json()
+    assert len(body.pop("conversation_id")) == 32
+    assert body == {"assistant":"LevelUp","message":"Try a turn-based RPG.","model":"mistral:7b"}
 
 
 def test_chat_requires_login(client):

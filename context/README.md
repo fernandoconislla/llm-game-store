@@ -115,3 +115,6 @@ Current status: commercial test suite passed in GitHub Actions on commit 6f90398
 - `main.py`: composition root with dependency injection, no business or AI logic.
 - `tests/`, `context/`, `public/`: regression tests, persistent decisions and static assets.
 - Source separation is implemented; one integrated API process is retained for now, with Ollama as a separate service. No new commercial features or vulnerabilities introduced. Conversation history remains pending. See AI_PLAN.md.
+
+## Conversation Manager (2026-12-05)
+User approved using AIGoat as a reference. LevelUp history implementation added within `orchestrator/`; persistent messages scoped to the authenticated user's conversation. See AI_PLAN.md for design and validation status. Next: check CI and real inference, then define RAG integration.

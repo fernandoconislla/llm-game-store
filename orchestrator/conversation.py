@@ -1,0 +1,95 @@
+"""LevelUp conversation persistence. The transaction provider is injected."""
+from uuid import uuid4
+from datetime import datetime, timezone
+
+from .ollama import InferenceError
+
+MAX_CONVERSATIONS = 20
+MAX_TURNS = 50
+
+
+class ConversationManager:
+    def __init__(self, transaction):
+        self.transaction = transaction
+
+    def initialize(self):
+        with self.transaction() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_conversations (
+                id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_messages (
+                conversation_id TEXT NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+                ordinal INTEGER NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+                content TEXT NOT NULL, created_at TEXT NOT NULL,
+                PRIMARY KEY(conversation_id, ordinal))""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_ai_owner ON ai_conversations(user_id)")
+
+    def _verify(self, db, identity):
+        user_id, generation = identity
+        row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+        if generation != (row[0] if row else 0) or not db.execute(
+            "SELECT 1 FROM users WHERE id=?", (user_id,)
+        ).fetchone():
+            raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue")
+
+    def _owned(self, db, identity, cid):
+        self._verify(db, identity)
+        if not db.execute("SELECT 1 FROM ai_conversations WHERE id=? AND user_id=?",
+                          (cid, identity[0])).fetchone():
+            raise InferenceError(404, "CONVERSATION_NOT_FOUND", "Conversation not found")
+
+    def _capacity(self, db, identity):
+        if db.execute("SELECT COUNT(*) FROM ai_conversations WHERE user_id=?",
+                      (identity[0],)).fetchone()[0] >= MAX_CONVERSATIONS:
+            raise InferenceError(409, "CONVERSATION_LIMIT", "Delete a conversation to start another.")
+
+    def prepare(self, identity, cid):
+        with self.transaction() as db:
+            self._verify(db, identity)
+            if cid is None:
+                self._capacity(db, identity)
+                return []
+            self._owned(db, identity, cid)
+            rows = db.execute("SELECT role,content FROM ai_messages WHERE conversation_id=? ORDER BY ordinal",
+                              (cid,)).fetchall()
+            if len(rows) >= MAX_TURNS * 2:
+                raise InferenceError(409, "TURN_LIMIT", "Start a new conversation.")
+            return [dict(row) for row in rows]
+
+    def append(self, identity, cid, expected, message, reply):
+        with self.transaction() as db:
+            self._verify(db, identity)
+            stamp = datetime.now(timezone.utc).isoformat()
+            if cid is None:
+                self._capacity(db, identity)
+                cid = uuid4().hex
+                db.execute("INSERT INTO ai_conversations(id,user_id,created_at) VALUES(?,?,?)",
+                           (cid, identity[0], stamp))
+            else:
+                self._owned(db, identity, cid)
+            count = db.execute("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", (cid,)).fetchone()[0]
+            if count != expected or count >= MAX_TURNS * 2:
+                raise InferenceError(409, "CONVERSATION_CHANGED", "Conversation changed. Retry your message.")
+            db.executemany("INSERT INTO ai_messages(conversation_id,ordinal,role,content,created_at) VALUES(?,?,?,?,?)",
+                           [(cid,count+1,"user",message,stamp),(cid,count+2,"assistant",reply,stamp)])
+            return cid
+
+    def list(self, identity):
+        with self.transaction() as db:
+            self._verify(db, identity)
+            rows = db.execute("""SELECT c.id,c.created_at,
+                (SELECT content FROM ai_messages WHERE conversation_id=c.id AND ordinal=1) AS title
+                FROM ai_conversations c WHERE user_id=? ORDER BY created_at DESC""", (identity[0],)).fetchall()
+            return [{"id":r["id"],"created_at":r["created_at"],"title":r["title"][:80]} for r in rows]
+
+    def detail(self, identity, cid):
+        with self.transaction() as db:
+            self._owned(db, identity, cid)
+            return {"id": cid, "messages": [dict(r) for r in db.execute(
+                "SELECT role,content,created_at FROM ai_messages WHERE conversation_id=? ORDER BY ordinal",
+                (cid,)).fetchall()]}
+
+    def delete(self, identity, cid):
+        with self.transaction() as db:
+            self._owned(db, identity, cid)
+            db.execute("DELETE FROM ai_conversations WHERE id=? AND user_id=?", (cid,identity[0]))

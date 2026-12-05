@@ -31,3 +31,9 @@ Date: 2026-12-05
 - Root `main.py` composes both packages via the existing authentication dependency. Docker runs `main:app`; `backend.main:app` remains usable as a standalone commercial API. The integrated API paths are unchanged.
 - `service.py` assembles the baseline messages and coordinates inference. `ollama.py` only handles the model HTTP transport. History, retrieval and tools remain pending; no placeholder implementations are added.
 - This is source-level modular separation, not separate API containers. New architecture regression tests and relocated AI contract tests require CI verification.
+
+## Stage 2 — Conversation Manager (2026-12-05)
+- Reference reviewed: AIGoat `app/models/chat_history.py` stores role/content/timestamp scoped by user and challenge for multi-turn evaluation. Its ordinary chat path is not the same as that challenge history. LevelUp instead scopes persisted messages by authenticated owner and independent conversation ID.
+- Implemented `orchestrator/conversation.py` with injected SQLite transaction provider, ai_conversations and ai_messages tables, complete-turn persistence, list/read/delete and cascade on lab reset. No cross-package imports. The composition root connects the transaction and session dependencies.
+- Service assembles system prompt, recent complete pairs and current message; provisional limits 20 conversations per account, 50 turns each and up to six pairs within 2,800 UTF-8 bytes. No exact tokenizer, streaming, RAG or commercial tools yet.
+- Architecture CI before this change passed (run 47583635153). New history tests pending CI. Live model and Docker still unverified.

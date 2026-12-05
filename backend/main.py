@@ -57,7 +57,7 @@ def read_order(db: sqlite3.Connection, order_id: int) -> dict:
 
 def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                seed_demo_data: bool | None = None, reset_secret: str | None = None,
-               extra_router_factory=None) -> FastAPI:
+               extra_router_factory=None, extra_startup=None) -> FastAPI:
     db_file = db_path or os.environ.get("SQLITE_PATH", "./data/llm-game-store.sqlite")
     secret = jwt_secret if jwt_secret is not None else (os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48))
     seed = seed_demo_data if seed_demo_data is not None else os.environ.get("SEED_DEMO_DATA", "true").lower() != "false"
@@ -70,6 +70,8 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         if len(secret) < 32 or secret.startswith("REPLACE_WITH_"):
             raise RuntimeError("JWT signing key must be at least 32 characters long")
         initialize_database(db_file, seed_demo_data=seed)
+        if extra_startup is not None:
+            extra_startup()
         yield
 
     app = FastAPI(
@@ -321,7 +323,16 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     # External modules may reuse the validated session dependency without importing store internals.
     if extra_router_factory is not None:
-        app.include_router(extra_router_factory(get_user))
+        def get_session_identity(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
+            generation = current_reset_generation(db_file)
+            if credentials is None:
+                fail(401, "UNAUTHORIZED", "Sign in to continue")
+            user_id = parse_token(credentials.credentials, secret, expected_generation=generation)
+            if user_id is None:
+                fail(401, "UNAUTHORIZED", "Sign in to continue")
+            return (user_id, generation)
+
+        app.include_router(extra_router_factory(get_session_identity))
 
     # Document the actual validation status (400).
     default_openapi = app.openapi

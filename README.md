@@ -2,7 +2,7 @@
 
 An educational LLM security laboratory built around the fictional LLM Game Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
 
-**Development status:** commercial backend and initial LevelUp inference integration. The web interface, persistent chat history, RAG, tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
+**Development status:** commercial backend and initial LevelUp inference integration. The web interface, RAG, tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
 
 
 ## Mandatory security boundary
@@ -16,7 +16,7 @@ The commercial backend was adapted from the separate [SIMA Store](https://github
 
 ## AI assistant
 
-**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated single-turn API calls the local Ollama service using Mistral 7B. It receives no customer records, credentials or commercial tools. Its system prompt is maintained in `orchestrator/prompts.py`. The web chat interface is pending.
+**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated multi-turn API calls the local Ollama service using Mistral 7B. It receives no customer records, credentials or commercial tools. Its system prompt is maintained in `orchestrator/prompts.py`. The web chat interface is pending.
 
 ## Repository structure
 
@@ -53,7 +53,7 @@ Ollama is internal to the Compose network; port 11434 is not published. The stor
 2. Copy the JWT, select **Authorize** and enter the token.
 3. Call `POST /api/ai/chat` with `{"message":"Recommend an RPG."}`.
 
-The response includes `assistant`, `message` and `model`. Messages are independent; there is no history or live catalog access yet. If Ollama is offline or the model is not installed, the endpoint returns a controlled error. The baseline limits messages to 2,000 characters, generation to 512 tokens, and concurrent generation to one request per API process. These are provisional defaults, not scenario definitions.
+The response includes `assistant`, `message`, `model` and `conversation_id`. Send the returned `conversation_id` with the next message to continue the conversation; omit it to start a new one. List conversations with `GET /api/ai/conversations`, read with `GET /api/ai/conversations/{conversation_id}`, and delete with `DELETE /api/ai/conversations/{conversation_id}`. All history is owned by the authenticated user and cleared on lab reset. Limits: 20 conversations per user, 50 completed turns each, and up to six recent pairs within a 2,800 UTF-8-byte message/history budget (approximation, not exact tokenization). No live catalog access yet. If Ollama is offline or the model is not installed, the endpoint returns a controlled error. The baseline limits messages to 2,000 characters, generation to 512 tokens, and concurrent generation to one request per API process. These are provisional defaults, not scenario definitions.
 
 ## Demo accounts
 
