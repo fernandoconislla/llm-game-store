@@ -98,4 +98,4 @@ Target edition: 2026, as specified by the user. Before finalizing the scenario m
 
 Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
 
-Current status: planning only; no application code has been implemented in this repository.
+Current status: initial commercial backend source added; runtime and container validation pending. See BACKEND_PLAN.md. Chat/AI and scenario implementation remain pending.

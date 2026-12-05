@@ -1,0 +1,62 @@
+# LLM Game Store
+
+An educational LLM security laboratory based on the fictional SIMA Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
+
+**Development status:** initial commercial backend only. The chatbot, RAG, tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
+
+## Start locally
+
+Requires Docker and Docker Compose.
+
+```bash
+git clone https://github.com/fernandoconislla/llm-game-store.git
+cd llm-game-store
+docker compose up --build
+```
+
+- Swagger: http://127.0.0.1:8100/api/docs
+- Catalog: http://127.0.0.1:8100/api/games
+- Use `sudo` before Docker commands on Kali if needed.
+- If port 8100 is in use, set `STORE_PORT=8110` in a local `.env` file (see `.env.example`).
+
+## Demo accounts
+
+| Account | Email | Demo password |
+|---|---|---|
+| Alice | alice@sima-store.test | SimaStoreDemo! |
+| Bob | bob@sima-store.test | SimaStoreDemo! |
+
+The catalog includes 20 titles and fictional platform offers. All prices, purchases and licenses are simulated. No real payments or activation services are used. Covers currently use a temporary placeholder.
+
+## Commercial API
+
+| Method | Path | Auth |
+|---|---|---|
+| POST | /api/auth/login | Demo credentials |
+| GET | /api/me | JWT |
+| GET | /api/games | Optional JWT |
+| GET | /api/games/{id} | Optional JWT |
+| POST | /api/orders | JWT |
+| GET | /api/orders | JWT |
+| GET | /api/library | JWT |
+
+Registration, refunds, coupons, support tickets and the mobile license validator are excluded. Cart selections are sent with checkout; no separate persistent cart API exists at this stage.
+
+## Reset
+
+Restore seeded records and invalidate existing JWTs:
+
+```bash
+docker compose exec api python -c "import os; from backend.db import reset_lab_data; reset_lab_data(os.environ['SQLITE_PATH'])"
+```
+
+The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
+
+## Tests
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Project decisions: [context/README.md](context/README.md).

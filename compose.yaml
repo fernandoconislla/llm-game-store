@@ -1,0 +1,24 @@
+services:
+  api:
+    build: .
+    image: llm-game-store:latest
+    ports:
+      - "127.0.0.1:${STORE_PORT:-8100}:8100"
+    environment:
+      PORT: "8100"
+      SQLITE_PATH: /data/llm-game-store.sqlite
+      JWT_SECRET: ${JWT_SECRET:-}
+      LAB_RESET_SECRET: ${LAB_RESET_SECRET:-}
+      SEED_DEMO_DATA: "true"
+    volumes:
+      - llm_game_store_data:/data
+    restart: "no"
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/api/games', timeout=2).close()"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+volumes:
+  llm_game_store_data:

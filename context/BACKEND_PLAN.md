@@ -1,7 +1,7 @@
 # Commercial backend plan
 
 Date: 2026-12-05
-Status: preliminary static review, not implementation or runtime validation.
+Status: initial commercial backend implemented from reviewed source; runtime tests and Docker validation pending.
 
 ## Source
 Original project: https://github.com/fernandoconislla/sima-store (main). Read-only review of README, repository tree, backend/main.py, backend/security.py, backend/models.py, backend/db.py, compose.yaml and requirements.txt. Original repository unchanged.
@@ -38,4 +38,11 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 7. Verify OWASP 2026 taxonomy and design/validate distinct lab scenarios on the LLM surface; establish the scenario matrix before finalizing tool and document contracts.
 8. Validate deployment, reset, walkthroughs and reproducibility.
 
-No application code has been copied or changed at this stage. Proposed business additions are subject to user approval and scenario design.
+## Initial implementation
+- Ported commercial routes, SQLite seed and inventory/checkout logic; retained 20 games and Alice/Bob.
+- Removed registration, license validator and obsolete Android database migrations.
+- Random default JWT key, optionally configured locally; HTTP reset disabled unless operator configures a secret. Demo license keys are randomized.
+- Local-only Docker port 8100 (configurable), isolated volume, Swagger, CLI reset, regression tests and GitHub Actions workflow.
+- Temporary shared cover placeholder until original catalog images are migrated. Brand controller SVG reused.
+- Cart is a checkout payload, not a dedicated persistent API. No deferred commercial extensions or AI components added.
+- Test and Docker results not yet verified.
