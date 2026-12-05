@@ -14,6 +14,10 @@ An educational LLM security laboratory built around the fictional LLM Game Store
 
 The commercial backend was adapted from the separate [SIMA Store](https://github.com/fernandoconislla/sima-store) Android lab; LLM Game Store is an independent application with its own identity.
 
+## AI assistant
+
+**Pixel** is the name of the planned LLM Game Store AI assistant. The chat interface and AI integration are not implemented yet.
+
 ## Start locally
 
 Requires Docker and Docker Compose.
