@@ -5,3 +5,14 @@
 - Guest browsing, catalog search, detail, demo sign-in, simulated checkout, orders, library and LevelUp are in scope. No registration, payment processor, refunds, coupons or support tickets.
 - RAG retrieves public store documents; optional native tools obtain current commercial data without giving the model access to SQLite, credentials, or another account.
 - No intentional vulnerabilities are part of this prototype.
+
+## Progress and validation: 2026-12-06
+
+| Build or run | Result |
+| --- | --- |
+| [Initial prototype](https://github.com/fernandoconislla/llm-game-store/commit/7bc1f9e0c901ef29a7103b5448db3b5490e37899) | Published separately from `main`. TypeScript/Vite compiled; 45 automated tests passed locally. Chromium mobile viewport (390×844) verified the built storefront, distinct covers, account sign-in, demo checkout, orders, license display, and LevelUp history. The HTTP/SQLite stack was real; model inference was simulated. |
+| [Prototype contract CI](https://github.com/fernandoconislla/llm-game-store/actions/runs/47684344154) | Passed for the initial prototype commit. |
+| [Earlier real runtime baseline](https://github.com/fernandoconislla/llm-game-store/actions/runs/47586106370) | Docker Compose, real Ollama/Mistral, MiniLM, ChromaDB and an authenticated chat response passed before the storefront integration. This run does not certify the prototype commit. |
+| Current prototype real runtime | Added the prototype branch to Docker runtime CI. The test covers the built site and assets, Alice/Bob account data, real embeddings and retrieval, and a two-turn LevelUp conversation over HTTP. Pending run on the revised branch. |
+
+Native commercial tool selection stays opt-in via `OLLAMA_TOOLS_ENABLED`. Contract tests use real SQLite and a simulated model response; this is not proof that the current native model will select tools reliably. Model changes and turning tools on by default are not part of this milestone.

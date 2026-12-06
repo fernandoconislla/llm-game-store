@@ -1,6 +1,6 @@
 # LLM Game Store — Project Context
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 This directory is the persistent source of project context. Update it whenever a requirement, architectural decision, scenario, implementation milestone, or validation result changes. Distinguish approved decisions from proposals and verified results. Never store real credentials, personal data, or private conversation transcripts here.
 
@@ -10,7 +10,7 @@ This directory is the persistent source of project context. Update it whenever a
 - Repository: `fernandoconislla/llm-game-store`
 - Default branch: `main`
 - Fictional business and application: **LLM Game Store**, a digital video game and activation license store.
-- Assistant name: **LevelUp** (approved by the user). Official AI assistant of LLM Game Store. Use the exact spelling LevelUp consistently in the chat, prompts, documentation and AI integration. Authenticated multi-turn API with read-only retrieval implemented; web chat is pending.
+- Assistant name: **LevelUp** (approved by the user). Official AI assistant of LLM Game Store. Use the exact spelling LevelUp consistently in the chat, prompts, documentation and AI integration. Authenticated web chat with multi-turn history and read-only retrieval is implemented.
 - Identity decision (2026-12-05): SIMA Store is the original reference project only, not the name of this store or assistant. Use LLM Game Store consistently in the application, API, documentation and demo identities.
 - Purpose: educational, intentionally vulnerable LLM application aligned with OWASP Top 10 for LLM Applications 2026.
 - Reference architecture: AIGoat (https://github.com/AISecurityConsortium/AIGoat).
@@ -43,16 +43,16 @@ The user selected the same core AI technologies as AIGoat.
 
 | Component | Technology | Status |
 |---|---|---|
-| Generative LLM | Mistral 7B (`mistral:7b`) | Configured; live validation pending |
-| Inference runtime | Ollama | Compose service configured; live validation pending |
-| Embedding model | all-MiniLM-L6-v2 (384 dimensions) | Integrated; live model validation pending |
+| Generative LLM | Mistral 7B (`mistral:7b`) | Baseline runtime passed; prototype runtime tracked separately |
+| Inference runtime | Ollama | Baseline runtime passed; prototype runtime tracked separately |
+| Embedding model | all-MiniLM-L6-v2 (384 dimensions) | Baseline real model passed; prototype runtime tracked separately |
 | Embedding runtime/library | Sentence Transformers | Integrated |
-| Vector database | ChromaDB | Integrated; runtime validation pending |
+| Vector database | ChromaDB | Baseline real retrieval passed; prototype runtime tracked separately |
 | Backend | Python / FastAPI | Implemented |
 | Commercial database | SQLite | Implemented |
-| Frontend | React / TypeScript | Planned |
-| Frontend build/UI | Vite / Material UI | Proposed |
-| Deployment | Docker Compose | Configured; runtime validation pending |
+| Frontend | React / TypeScript | Implemented and browser-tested |
+| Frontend build/UI | Vite / native CSS | Implemented |
+| Deployment | Docker Compose | Baseline validated; prototype runtime tracked separately |
 | Agent-specific model | Qwen, if required | Pending |
 
 Exact versions, model tags, resource requirements and service topology remain to be validated.
@@ -107,7 +107,7 @@ Target edition: 2026, as specified by the user. Before finalizing the scenario m
 
 Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
 
-Current status: commercial backend, modular LevelUp orchestrator, multi-turn history and initial RAG implemented. History CI passed on run 47584410196; RAG CI passed on runs 47585443417 and 47585514477. Live Ollama, MiniLM and Docker verification pending. Tools, frontend and scenarios remain pending. See AI_PLAN.md.
+Current status: the storefront prototype is implemented on `prototype-functional`; see [Prototype status and evidence](PROTOTYPE.md). [AI_PLAN.md](AI_PLAN.md) records the design and earlier milestones. Keep any new implementation and its validation evidence in sync.
 
 ## Repository layout decision (2026-12-05)
 - `backend/`: independent commercial API and database.

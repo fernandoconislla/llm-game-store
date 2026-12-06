@@ -104,7 +104,7 @@ The administrative HTTP reset route is disabled by default; it can be enabled lo
 
 ## Runtime validation
 
-The separate GitHub Actions workflow **Docker and real AI integration** builds the actual image, starts the Compose stack, downloads Mistral 7B, checks real MiniLM embeddings and Chroma retrieval, and exercises LevelUp over HTTP without model mocks. It runs on relevant pushes to main and can be launched manually from Actions. Large model downloads and CPU inference may require substantial runner resources. A successful contract-test run alone does not establish that runtime integration works.
+The separate GitHub Actions workflow **Docker and real AI integration** builds the actual image, starts the Compose stack, downloads Mistral 7B, checks real MiniLM embeddings and Chroma retrieval, and exercises LevelUp over HTTP without model mocks. It runs on relevant pushes to `main` and `prototype-functional`, and can be launched manually from Actions. The current evidence and pending checks are recorded in [context/PROTOTYPE.md](context/PROTOTYPE.md). Large model downloads and CPU inference may require substantial runner resources. A successful contract-test run alone does not establish that runtime integration works.
 
 For a local smoke test after starting the stack and pulling Mistral:
 

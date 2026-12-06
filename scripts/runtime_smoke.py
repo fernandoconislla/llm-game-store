@@ -38,9 +38,25 @@ def main():
     with urlopen(BASE + catalog[0]["image"], timeout=10) as response:
         assert response.status == 200 and response.headers["content-type"] == "image/webp"
     print("Production storefront, assets and catalog: passed")
-    _, auth = request("/api/auth/login", "POST", {
-        "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
-    token = auth["token"]
+    tokens = {}
+    for username in ("alice", "bob"):
+        _, login = request("/api/auth/login", "POST", {
+            "email": f"{username}@llm-game-store.test", "password": "LLMGameStoreDemo!"})
+        tokens[username] = login["token"]
+
+    order_ids = {}
+    for username, account_token in tokens.items():
+        _, account = request("/api/me", token=account_token)
+        assert account["email"] == f"{username}@llm-game-store.test"
+        _, orders = request("/api/orders", token=account_token)
+        _, library = request("/api/library", token=account_token)
+        assert orders and library
+        order_ids[username] = {order["id"] for order in orders}
+        assert all(game["order_id"] in order_ids[username] for game in library)
+    assert not order_ids["alice"] & order_ids["bob"], "Demo account orders overlap"
+    print("Demo sign-in, orders and library for both accounts: passed")
+
+    token = tokens["alice"]
     cid = None
     try:
         started = time.monotonic()
@@ -54,9 +70,16 @@ def main():
         assert answer and ("USD" in answer.upper() or "US DOLLAR" in answer.upper()), result
         print("Real Mistral RAG response:", answer)
         print("Sources:", result["sources"], "Seconds:", round(time.monotonic() - started, 1))
+        followup = "Repeat just the currency code from your previous answer."
+        _, second = request("/api/ai/chat", "POST", {
+            "message": followup, "conversation_id": cid}, token)
+        assert second["conversation_id"] == cid, second
+        assert "USD" in second["message"].upper() or "US DOLLAR" in second["message"].upper(), second
         _, history = request("/api/ai/conversations/" + cid, token=token)
-        assert len(history["messages"]) == 2
+        assert len(history["messages"]) == 4
         assert history["messages"][1]["content"] == result["message"]
+        assert history["messages"][2]["content"] == followup
+        assert history["messages"][3]["content"] == second["message"]
         print("Real HTTP, RAG and conversation persistence: passed")
     finally:
         if cid:

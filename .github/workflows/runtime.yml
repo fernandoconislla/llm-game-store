@@ -2,13 +2,16 @@ name: Docker and real AI integration
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, prototype-functional]
     paths:
       - '.github/workflows/runtime.yml'
       - 'Dockerfile'
       - 'compose.yaml'
       - 'requirements*.txt'
       - 'main.py'
+      - 'frontend_site.py'
+      - 'frontend/**'
+      - 'public/**'
       - 'backend/**'
       - 'orchestrator/**'
       - 'knowledge/**'
@@ -58,7 +61,7 @@ jobs:
           print("Real embedding dimensions:", len(vector))
           print("Retrieved sources:", [(h.source, round(h.similarity, 3)) for h in hits])
           PY
-      - name: Check real end-to-end AI response
+      - name: Check production storefront, demo accounts and real AI
         run: python3 scripts/runtime_smoke.py
       - name: Diagnostics
         if: always()
