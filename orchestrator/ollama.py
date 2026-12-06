@@ -31,6 +31,8 @@ class OllamaClient:
         }
         if tools:
             payload["tools"] = tools
+            payload["options"]["temperature"] = 0
+            payload["options"]["num_predict"] = 192
         try:
             async with httpx.AsyncClient(
                 timeout=httpx.Timeout(180.0, connect=5.0), trust_env=False,

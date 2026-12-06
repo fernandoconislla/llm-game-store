@@ -138,3 +138,36 @@ def test_unsupported_model_preserves_basic_chat(client):
         result = client.post("/api/ai/chat", headers=auth, json={"message": "What do I own?"})
     assert result.status_code == 200
     assert result.json()["message"] == "I do not have live store access."
+
+
+def test_explicit_read_exposes_only_requested_native_tool(client):
+    auth = login(client, "alice")
+    steps = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        steps.append(body)
+        if len(steps) == 1:
+            assert [x["function"]["name"] for x in body["tools"]] == ["get_library"]
+            assert body["options"]["temperature"] == 0
+            return model(call("get_library"))
+        assert "tools" not in body
+        result = json.loads(body["messages"][-1]["content"])
+        assert [x["title"] for x in result["games"]] == ["Grand Theft Auto VI"]
+        return model(content="Grand Theft Auto VI")
+
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=auth, json={
+            "message": "Use the get_library tool and return my titles.",
+        })
+    assert reply.status_code == 200
+    assert reply.json()["message"] == "Grand Theft Auto VI"
+    assert len(steps) == 2
+
+
+def test_explicit_read_does_not_return_unverified_model_text(client):
+    auth = login(client, "alice")
+    with mock_transport(lambda request: model(content="You own a different game.")):
+        reply = client.post("/api/ai/chat", headers=auth, json={"message": "Use get_library now."})
+    assert reply.status_code == 502
+    assert reply.json()["error"] == "AI_TOOL_NOT_SELECTED"

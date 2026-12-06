@@ -4,7 +4,7 @@ import logging
 from starlette.concurrency import run_in_threadpool
 
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported
-from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
+from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, requested_tool, validate
 from .prompts import SYSTEM_PROMPT
 
 CONTEXT_BYTES = 2800
@@ -67,10 +67,20 @@ class LevelUpOrchestrator:
             hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
             messages, sources = build_messages(history, message, hits)
             if self.shop_reads:
-                tool_messages, _ = build_messages(history, message, hits, TOOL_SYSTEM_PROMPT)
+                only = requested_tool(message)
+                prompt = TOOL_SYSTEM_PROMPT
+                if only:
+                    prompt += (
+                        "\nThe customer explicitly asks for " + only + ". Use the supplied function "
+                        "before answering. After receiving its result, answer only from that result "
+                        "and follow the requested reply format."
+                    )
+                tool_messages, tool_sources = build_messages(
+                    history, message, () if only else hits, prompt)
                 try:
                     async with asyncio.timeout(180):
-                        reply = await self._with_tools(identity, tool_messages)
+                        reply = await self._with_tools(identity, tool_messages, only=only)
+                    sources = tool_sources
                 except ToolsUnsupported:
                     reply = await self.inference.generate(messages)
                 except TimeoutError as exc:
@@ -81,10 +91,15 @@ class LevelUpOrchestrator:
                                           len(history), message, reply)
         return {"assistant":"LevelUp","message":reply,"model":self.inference.model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
 
-    async def _with_tools(self, identity, messages):
+    async def _with_tools(self, identity, messages, *, only=None):
+        tools = definitions(only)
         for _ in range(MAX_TOOL_ROUNDS):
-            reply, calls = await self.inference.generate_with_tools(messages, definitions())
+            reply, calls = await self.inference.generate_with_tools(messages, tools)
             if not calls:
+                if only:
+                    logger.info("LevelUp model did not select the requested read-only tool: %s", only)
+                    raise InferenceError(502, "AI_TOOL_NOT_SELECTED",
+                                         "LevelUp could not retrieve this information. Try again or open the relevant store page.")
                 return reply
             if len(calls) > MAX_TOOL_CALLS:
                 raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested too many operations.")
@@ -94,6 +109,8 @@ class LevelUpOrchestrator:
                 if parsed is None:
                     raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested an invalid operation.")
                 name, arguments = parsed
+                if only and (name != only or len(calls) != 1):
+                    raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested an invalid operation.")
                 accepted.append({"function": {"name": name, "arguments": arguments}})
             for call in accepted:
                 function = call["function"]
@@ -105,4 +122,6 @@ class LevelUpOrchestrator:
                 logger.info("LevelUp completed read-only tool: %s", name)
                 tool_messages.append({"role": "tool", "tool_name": name, "content": encode_result(result)})
             messages += [{"role": "assistant", "content": "", "tool_calls": accepted}, *tool_messages]
+            if only:
+                break
         return await self.inference.generate(messages)

@@ -1,5 +1,6 @@
 """Allowlist and argument validation for read-only LevelUp tools."""
 import json
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
@@ -34,9 +35,21 @@ TOOLS = {
 }
 
 
-def definitions():
+def requested_tool(message):
+    """Recognize an explicit, allowlisted read request without model inference."""
+    match = re.match(r"^\s*(?:please\s+)?(?:use|call|run)\s+(?:the\s+)?([a-z_]+)\b",
+                     message, re.IGNORECASE)
+    if not match:
+        return None
+    name = match[1].lower()
+    return name if name in TOOLS else None
+
+
+def definitions(only=None):
     result = []
     for name, (schema, description) in TOOLS.items():
+        if only is not None and name != only:
+            continue
         params = schema.model_json_schema()
         params.pop("title", None)
         result.append({"type": "function", "function": {

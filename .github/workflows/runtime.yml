@@ -66,6 +66,7 @@ jobs:
         run: python3 scripts/runtime_smoke.py
       - name: Check native tool calling with real Mistral
         run: |
+          docker compose exec -T ollama ollama show mistral:7b
           OLLAMA_TOOLS_ENABLED=true docker compose up -d --no-deps --force-recreate --wait --wait-timeout 120 api
           python3 scripts/tool_runtime_smoke.py
           for tool in search_games get_game_details check_availability get_orders get_library; do
