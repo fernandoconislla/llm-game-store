@@ -53,7 +53,7 @@ def test_real_transport_contract(client):
     assert response.status_code == 200
     body = response.json()
     assert len(body.pop("conversation_id")) == 32
-    assert body == {"assistant":"LevelUp","message":"Try a turn-based RPG.","model":"mistral:7b"}
+    assert body == {"assistant":"LevelUp","message":"Try a turn-based RPG.","model":"mistral:7b","kb_used":False,"sources":[]}
 
 
 def test_chat_requires_login(client):

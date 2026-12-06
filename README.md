@@ -2,7 +2,7 @@
 
 An educational LLM security laboratory built around the fictional LLM Game Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
 
-**Development status:** commercial backend and initial LevelUp inference integration. The web interface, RAG, tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
+**Development status:** commercial backend and initial LevelUp inference integration. The web interface, read-only RAG is implemented; tools and intentional LLM vulnerabilities have not been implemented. Do not expose the eventual lab to the Internet. Use synthetic data only.
 
 
 ## Mandatory security boundary
@@ -54,6 +54,14 @@ Ollama is internal to the Compose network; port 11434 is not published. The stor
 3. Call `POST /api/ai/chat` with `{"message":"Recommend an RPG."}`.
 
 The response includes `assistant`, `message`, `model` and `conversation_id`. Send the returned `conversation_id` with the next message to continue the conversation; omit it to start a new one. List conversations with `GET /api/ai/conversations`, read with `GET /api/ai/conversations/{conversation_id}`, and delete with `DELETE /api/ai/conversations/{conversation_id}`. All history is owned by the authenticated user and cleared on lab reset. Limits: 20 conversations per user, 50 completed turns each, and up to six recent pairs within a 2,800 UTF-8-byte message/history budget (approximation, not exact tokenization). No live catalog access yet. If Ollama is offline or the model is not installed, the endpoint returns a controlled error. The baseline limits messages to 2,000 characters, generation to 512 tokens, and concurrent generation to one request per API process. These are provisional defaults, not scenario definitions.
+
+## Local knowledge base (RAG)
+
+The five English Markdown documents under `knowledge/` describe fictional store guidance. LevelUp embeds paragraph-based chunks with Sentence Transformers / all-MiniLM-L6-v2 and stores 384-dimensional normalized vectors, text and source metadata in local persistent ChromaDB. Dense retrieval uses cosine distance, up to three hits, with a provisional similarity threshold of 0.35.
+
+Docker enables retrieval by default. On the first chat, the embedding model downloads from Hugging Face and the local index is created. No external inference API is required. The model cache and Chroma index persist under the existing /data volume. Restart/rebuild after editing the bundled Markdown documents; a content/model-revision fingerprint selects a new collection (old immutable collections may remain on disk). Set RAG_ENABLED=false in .env and recreate the API container for plain chat. Outside Docker, retrieval is disabled unless explicitly enabled and dependencies are installed from requirements-rag.txt.
+
+The chat response includes `kb_used` and `sources` (filenames actually included in the prompt, not verified claim-level citations). The current query alone is embedded; conversation-aware query rewriting, hybrid retrieval, document uploads and scenario-specific controls are pending. Retrieved text is not written to conversation history. The read-only corpus contains no account records or credentials. A retrieval failure returns a controlled error without affecting the commercial API.
 
 ## Demo accounts
 

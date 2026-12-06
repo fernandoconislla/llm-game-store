@@ -118,3 +118,6 @@ Current status: commercial test suite passed in GitHub Actions on commit 6f90398
 
 ## Conversation Manager (2026-12-05)
 User approved using AIGoat as a reference. LevelUp history implementation added within `orchestrator/`; persistent messages scoped to the authenticated user's conversation. See AI_PLAN.md for design and validation status. Next: check CI and real inference, then define RAG integration.
+
+## RAG baseline (2026-12-05)
+Conversation Manager CI passed (47584410196). Added local Sentence Transformers/MiniLM and persistent ChromaDB retrieval, a five-document read-only knowledge corpus, and integration in LevelUp's prompt assembly. See AI_PLAN.md for provisional configuration and tests. Tool calling, frontend and scenario definitions remain pending. No changes to original SIMA Store.
