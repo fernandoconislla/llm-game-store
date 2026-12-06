@@ -114,6 +114,9 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
         for game in GAMES:
             db.execute("""INSERT OR IGNORE INTO games
                 (id,title,description,platform,price_cents,image) VALUES (?,?,?,?,?,?)""", game)
+            # Adopt the original cover without overwriting custom artwork.
+            db.execute("UPDATE games SET image=? WHERE id=? AND title=? AND image=?",
+                       (game[5], game[0], game[1], "/images/game-placeholder.svg"))
         for offer in GAME_OFFERS:
             db.execute("""INSERT OR IGNORE INTO game_offers
                 (game_id,platform,price_cents,stock_total) VALUES (?,?,?,?)""", offer)

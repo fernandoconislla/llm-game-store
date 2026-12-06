@@ -1,15 +1,15 @@
 # LLM Game Store frontend
 
-React + TypeScript + Vite. Node.js 20.19+ or 22.12+.
+React, TypeScript and Vite. Use Node.js 20.19+ or 22.12+.
 
-Start the existing API on port 8100 first, then:
+Start the store API (see the repository README) on port 8800, then for frontend development:
 
 ```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Vite proxies /api and /images to the existing local API. Override STORE_API_TARGET if necessary. npm run build creates dist; preview is for local inspection only. The root public directory is reused for assets. Production Docker integration is not included yet.
+Open http://127.0.0.1:5173. Vite proxies `/api` and `/images` to the API. Set `STORE_API_TARGET` to override the default `http://127.0.0.1:8800`. Run `npm run build` to generate `dist/`; Vite reuses the root `public/` directory for shared assets.
 
-Implemented: public catalog, title search, loading/error/empty states, game detail and platform offers, responsive design. Authentication, cart, orders, library and LevelUp are not implemented yet. No mock purchases or fabricated catalog data. No backend changes. Covers use the current API image paths or a brand fallback.
+The prototype includes title search, game detail and platform offers, account sign-in, single-game demo checkout, order history, licenses in the account library, and LevelUp with conversation history. Data comes from the local store API. Demo accounts are fictional, purchases don't collect payment, and there is no account registration. The frontend keeps the access token in memory only, so refreshing the page requires signing in again. LevelUp needs the API and the configured Ollama model.

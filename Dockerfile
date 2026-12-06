@@ -1,3 +1,11 @@
+FROM node:24-bookworm-slim AS storefront
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+COPY public /build/public
+RUN npm run build
+
 FROM python:3.13-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8800 SQLITE_PATH=/data/llm-game-store.sqlite
@@ -7,7 +15,8 @@ RUN pip install --no-cache-dir torch==2.10.0 --index-url https://download.pytorc
 COPY backend ./backend
 COPY orchestrator ./orchestrator
 COPY knowledge ./knowledge
-COPY main.py ./main.py
+COPY main.py frontend_site.py ./
+COPY --from=storefront /build/frontend/dist ./frontend/dist
 COPY public ./public
 RUN mkdir -p /data
 EXPOSE 8800

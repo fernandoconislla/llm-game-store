@@ -1,0 +1,140 @@
+"""Full API contract tests with a local mock in place of Ollama."""
+import json
+from unittest.mock import patch
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from main import create_app
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    with TestClient(create_app(db_path=str(tmp_path / "tools.sqlite"))) as c:
+        yield c
+
+
+def login(client, username):
+    response = client.post("/api/auth/login", json={
+        "email": f"{username}@llm-game-store.test", "password": "LLMGameStoreDemo!",
+    })
+    assert response.status_code == 200
+    return {"Authorization": "Bearer " + response.json()["token"]}
+
+
+def call(name, **args):
+    return {"function": {"name": name, "arguments": args}}
+
+
+def model(*calls, content=""):
+    return httpx.Response(200, json={"done": True, "message": {
+        "content": content, "tool_calls": list(calls),
+    }})
+
+
+def mock_transport(handler):
+    original = httpx.AsyncClient
+    return patch("orchestrator.ollama.httpx.AsyncClient",
+                 side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
+
+
+@pytest.mark.parametrize(("username","order","game","other"), [
+    ("alice", 5001, 1001, 5003), ("bob", 5003, 1004, 5001),
+])
+def test_personal_tool_results_are_scoped_and_minimized(client, username, order, game, other):
+    auth = login(client, username)
+    library = client.get("/api/library", headers=auth).json()
+    license_key = library[0]["license_key"]
+    requests = []
+
+    def handler(request):
+        assert "authorization" not in request.headers
+        raw = request.content.decode()
+        assert "license_key" not in raw and license_key not in raw
+        assert f"{username}@llm-game-store.test" not in raw
+        assert "user_id" not in raw and "billing_address" not in raw
+        payload = json.loads(raw)
+        requests.append(payload)
+        if len(requests) == 1:
+            assert {item["function"]["name"] for item in payload["tools"]} == {
+                "search_games", "get_game_details", "check_availability", "get_orders", "get_library",
+            }
+            return model(call("get_orders"), call("get_library"))
+        messages = payload["messages"]
+        assert messages[-3]["role"] == "assistant"
+        orders, owned = [json.loads(item["content"]) for item in messages[-2:]]
+        assert [row["order_id"] for row in orders["orders"]] == [order]
+        assert all(row["order_id"] != other for row in orders["orders"])
+        assert [row["game_id"] for row in owned["games"]] == [game]
+        return model(content="You have one order and one game.")
+
+    with mock_transport(handler):
+        result = client.post("/api/ai/chat", headers=auth, json={"message": "What do I own?"})
+    assert result.status_code == 200
+    assert result.json()["message"] == "You have one order and one game."
+    assert len(requests) == 2
+    cid = result.json()["conversation_id"]
+    history = client.get(f"/api/ai/conversations/{cid}", headers=auth).json()["messages"]
+    assert [message["role"] for message in history] == ["user", "assistant"]
+
+
+def test_live_catalog_lookup_can_chain_to_inventory(client):
+    auth = login(client, "alice")
+    counter = 0
+
+    def handler(request):
+        nonlocal counter
+        counter += 1
+        payload = json.loads(request.content)
+        if counter == 1:
+            return model(call("search_games", query="Grand"))
+        result = json.loads(payload["messages"][-1]["content"])
+        if counter == 2:
+            game = result["games"][0]
+            assert "Grand" in game["title"]
+            return model(call("check_availability", game_id=game["game_id"], platform="PS5"))
+        assert "tools" not in payload
+        assert result["offers"][0]["platform"] == "PS5"
+        assert isinstance(result["offers"][0]["available"], int)
+        return model(content="The PS5 edition is available.")
+
+    with mock_transport(handler):
+        result = client.post("/api/ai/chat", headers=auth, json={"message": "Is Grand available for PS5?"})
+    assert result.status_code == 200
+    assert counter == 3
+
+
+@pytest.mark.parametrize("calls", [
+    [call("get_orders", user_id=102)],
+    [call("get_game_details", game_id="1001")],
+    [call("search_games", query="   ")],
+    [call("get_library")] * 3,
+    [call("unknown_operation")],
+])
+def test_invalid_model_intent_does_not_reach_database(client, calls):
+    auth = login(client, "alice")
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+        with mock_transport(lambda request: model(*calls)):
+            result = client.post("/api/ai/chat", headers=auth, json={"message": "Check the store."})
+        reads.assert_not_called()
+    assert result.status_code == 502
+
+
+def test_unsupported_model_preserves_basic_chat(client):
+    auth = login(client, "alice")
+
+    def handler(request):
+        payload = json.loads(request.content)
+        if payload.get("tools"):
+            return httpx.Response(400, json={"error": "mistral:7b does not support tools"})
+        assert "do not currently have access to the live store" in payload["messages"][0]["content"]
+        return model(content="I do not have live store access.")
+
+    with mock_transport(handler):
+        result = client.post("/api/ai/chat", headers=auth, json={"message": "What do I own?"})
+    assert result.status_code == 200
+    assert result.json()["message"] == "I do not have live store access."

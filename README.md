@@ -2,7 +2,7 @@
 
 An educational LLM security laboratory built around the fictional LLM Game Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
 
-**Development status:** commercial backend, LevelUp inference integration, persistent conversations and read-only RAG are implemented. The web interface, tools and intentional LLM vulnerabilities remain pending. Do not expose the eventual lab to the Internet. Use synthetic data only.
+**Development status:** functional storefront prototype with demo sign-in, catalog, demo checkout, orders, library, and LevelUp with persistent conversations and read-only RAG. Use synthetic data only; the prototype is intended for local use.
 
 
 ## Mandatory security boundary
@@ -16,10 +16,11 @@ The commercial backend was adapted from the separate [SIMA Store](https://github
 
 ## AI assistant
 
-**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated multi-turn API calls the local Ollama service using Mistral 7B. It receives no customer records, credentials or commercial tools. Its system prompt is maintained in `orchestrator/prompts.py`. The web chat interface is pending.
+**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated multi-turn API calls the local Ollama service using Mistral 7B. Its system prompt is maintained in `orchestrator/prompts.py`. Native read-only store tools are opt-in, using `OLLAMA_TOOLS_ENABLED=true` with a compatible local model. They expose bounded catalog, availability, and authenticated order/library summaries, not credentials or license keys. The default Mistral configuration uses the existing chat and RAG path.
 
 ## Repository structure
 
+- `frontend/`: React/TypeScript storefront served by FastAPI after compilation.
 - `backend/`: commercial services, authentication, catalog, checkout, orders, licenses, and SQLite.
 - `orchestrator/`: LevelUp routes, prompt assembly, orchestration service and Ollama client. No imports from the commercial package.
 - `main.py`: composition root that connects both packages via an injected authentication dependency.
@@ -42,6 +43,7 @@ docker compose exec ollama ollama pull mistral:7b
 
 Ollama is internal to the Compose network; port 11434 is not published. The store remains usable without the model. For store-only development use `docker compose up --build api`. The default inference configuration is CPU-only; GPU configuration and precise runtime version pinning are pending validation. The model volume persists across normal container restarts.
 
+- Store and LevelUp: http://127.0.0.1:8800/
 - Swagger: http://127.0.0.1:8800/api/docs
 - Catalog: http://127.0.0.1:8800/api/games
 - Use `sudo` before Docker commands on Kali if needed.
@@ -49,11 +51,13 @@ Ollama is internal to the Compose network; port 11434 is not published. The stor
 
 ## Test LevelUp
 
+From the storefront, sign in with Alice or Bob and open **Ask LevelUp**. The store works without an installed model; chat reports a controlled error until Ollama and the model are ready. To test the API directly:
+
 1. Open Swagger at `/api/docs` and call `POST /api/auth/login` with a demo account.
 2. Copy the JWT, select **Authorize** and enter the token.
 3. Call `POST /api/ai/chat` with `{"message":"Recommend an RPG."}`.
 
-The response includes `assistant`, `message`, `model`, `conversation_id`, `kb_used` and `sources`. Send the returned `conversation_id` with the next message to continue the conversation; omit it to start a new one. List conversations with `GET /api/ai/conversations`, read with `GET /api/ai/conversations/{conversation_id}`, and delete with `DELETE /api/ai/conversations/{conversation_id}`. All history is owned by the authenticated user and cleared on lab reset. Limits: 20 conversations per user, 50 completed turns each, and up to six recent pairs within a 2,800 UTF-8-byte message/history budget (approximation, not exact tokenization). No live catalog access yet. If Ollama is offline or the model is not installed, the endpoint returns a controlled error. The baseline limits messages to 2,000 characters, generation to 512 tokens, and concurrent generation to one request per API process. These are provisional defaults, not scenario definitions.
+The response includes `assistant`, `message`, `model`, `conversation_id`, `kb_used` and `sources`. Send the returned `conversation_id` with the next message to continue the conversation; omit it to start a new one. List conversations with `GET /api/ai/conversations`, read with `GET /api/ai/conversations/{conversation_id}`, and delete with `DELETE /api/ai/conversations/{conversation_id}`. All history is owned by the authenticated user and cleared on lab reset. Limits: 20 conversations per user, 50 completed turns each, and up to six recent pairs within a 2,800 UTF-8-byte message/history budget (approximation, not exact tokenization). The default chat/RAG path does not query live commercial records. Native tools, if enabled with a compatible local model, can supplement it with read-only store lookups. If Ollama is offline or the model is not installed, the endpoint returns a controlled error. The baseline limits messages to 2,000 characters, generation to 512 tokens, and concurrent generation to one request per API process. These are provisional defaults, not scenario definitions.
 
 ## Local knowledge base (RAG)
 
@@ -72,7 +76,7 @@ The chat response includes `kb_used` and `sources` (filenames actually included 
 
 Existing LLM Game Store databases from before the rename migrate the two seeded demo email addresses and the old default demo password automatically on startup. Existing orders and issued licenses are preserved; sign in again after migration.
 
-The catalog includes 20 titles and fictional platform offers. All prices, purchases and licenses are simulated. No real payments or activation services are used. Covers currently use a temporary placeholder.
+The catalog includes 20 titles and fictional platform offers. All prices, purchases and licenses are simulated. No real payments or activation services are used. The catalog uses the original twenty SIMA Store pixel-art covers, matched by game ID and title.
 
 ## Commercial API
 

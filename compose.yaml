@@ -12,6 +12,7 @@ services:
       SEED_DEMO_DATA: "true"
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
+      OLLAMA_TOOLS_ENABLED: ${OLLAMA_TOOLS_ENABLED:-false}
       RAG_ENABLED: ${RAG_ENABLED:-true}
       CHROMA_PATH: /data/chroma
       HF_HOME: /data/huggingface

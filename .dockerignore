@@ -6,3 +6,5 @@ __pycache__
 data
 tests
 context
+frontend/node_modules
+frontend/dist

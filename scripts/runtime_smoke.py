@@ -1,6 +1,7 @@
 """Real HTTP smoke test for a running disposable LLM Game Store instance."""
 import json
 import os
+import re
 import time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -24,8 +25,19 @@ def request(path, method="GET", data=None, token=None, timeout=240):
 
 
 def main():
+    with urlopen(BASE + "/", timeout=10) as response:
+        page = response.read().decode()
+        assert response.status == 200 and "LLM Game Store" in page
+    bundle = re.search(r'src="(/assets/[^"]+\.js)"', page)
+    assert bundle, "Missing compiled storefront script"
+    with urlopen(BASE + bundle.group(1), timeout=10) as response:
+        assert response.status == 200 and response.read(1)
     status, catalog = request("/api/games")
-    assert status == 200 and catalog
+    assert status == 200 and len(catalog) == 20
+    assert len({game["image"] for game in catalog}) == 20
+    with urlopen(BASE + catalog[0]["image"], timeout=10) as response:
+        assert response.status == 200 and response.headers["content-type"] == "image/webp"
+    print("Production storefront, assets and catalog: passed")
     _, auth = request("/api/auth/login", "POST", {
         "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
     token = auth["token"]
