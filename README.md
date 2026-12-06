@@ -42,10 +42,10 @@ docker compose exec ollama ollama pull mistral:7b
 
 Ollama is internal to the Compose network; port 11434 is not published. The store remains usable without the model. For store-only development use `docker compose up --build api`. The default inference configuration is CPU-only; GPU configuration and precise runtime version pinning are pending validation. The model volume persists across normal container restarts.
 
-- Swagger: http://127.0.0.1:8100/api/docs
-- Catalog: http://127.0.0.1:8100/api/games
+- Swagger: http://127.0.0.1:8800/api/docs
+- Catalog: http://127.0.0.1:8800/api/games
 - Use `sudo` before Docker commands on Kali if needed.
-- If port 8100 is in use, set `STORE_PORT=8110` in a local `.env` file (see `.env.example`).
+- If port 8800 is in use, set `STORE_PORT=8801` in a local `.env` file (see `.env.example`).
 
 ## Test LevelUp
 
@@ -97,6 +97,19 @@ docker compose exec api python -c "import os; from backend.db import reset_lab_d
 ```
 
 The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
+
+## Runtime validation
+
+The separate GitHub Actions workflow **Docker and real AI integration** builds the actual image, starts the Compose stack, downloads Mistral 7B, checks real MiniLM embeddings and Chroma retrieval, and exercises LevelUp over HTTP without model mocks. It runs on relevant pushes to main and can be launched manually from Actions. Large model downloads and CPU inference may require substantial runner resources. A successful contract-test run alone does not establish that runtime integration works.
+
+For a local smoke test after starting the stack and pulling Mistral:
+
+```bash
+docker compose exec -T api python -c "from orchestrator.embeddings import EmbeddingService; v=EmbeddingService().embed_text('Digital game licenses'); assert len(v)==384; print('MiniLM: 384 dimensions')"
+python scripts/runtime_smoke.py
+```
+
+If you have overridden STORE_PORT, export it before running the smoke script. Run this against a fresh disposable lab; it creates and deletes its own test conversation. It does not reset or delete existing customer records.
 
 ## Tests
 

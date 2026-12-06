@@ -1,0 +1,71 @@
+name: Docker and real AI integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/runtime.yml'
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - 'requirements*.txt'
+      - 'main.py'
+      - 'backend/**'
+      - 'orchestrator/**'
+      - 'knowledge/**'
+      - 'scripts/runtime_smoke.py'
+permissions:
+  contents: read
+concurrency:
+  group: runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      STORE_PORT: '8800'
+      RAG_ENABLED: 'true'
+      OLLAMA_MODEL: mistral:7b
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect runner resources
+        run: |
+          free -h
+          df -h
+          docker compose version
+          docker compose config --quiet
+      - name: Build and start real stack
+        run: docker compose up -d --build --wait --wait-timeout 120
+      - name: Download Mistral
+        run: |
+          for i in $(seq 1 30); do
+            if docker compose exec -T ollama ollama list; then break; fi
+            sleep 2
+          done
+          docker compose exec -T ollama ollama pull mistral:7b
+          docker compose exec -T ollama ollama list
+      - name: Check real MiniLM and Chroma retrieval
+        run: |
+          docker compose exec -T api python - <<'PY'
+          from orchestrator.rag import RagPipeline
+          pipeline = RagPipeline.from_env()
+          assert pipeline is not None
+          vector = pipeline.embedder.embed_text("What currency is used for checkout?")
+          assert len(vector) == 384, len(vector)
+          hits = pipeline.retrieve("What currency is used for checkout?")
+          assert hits, "No relevant documents retrieved"
+          assert any("USD" in h.content for h in hits), hits
+          print("Real embedding dimensions:", len(vector))
+          print("Retrieved sources:", [(h.source, round(h.similarity, 3)) for h in hits])
+          PY
+      - name: Check real end-to-end AI response
+        run: python3 scripts/runtime_smoke.py
+      - name: Diagnostics
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=100
+          docker stats --no-stream || true
+      - name: Remove isolated CI stack
+        if: always()
+        run: docker compose down -v --remove-orphans

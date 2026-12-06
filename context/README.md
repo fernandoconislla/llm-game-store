@@ -107,7 +107,7 @@ Target edition: 2026, as specified by the user. Before finalizing the scenario m
 
 Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
 
-Current status: commercial backend, modular LevelUp orchestrator, multi-turn history and initial RAG implemented. History CI passed on run 47584410196; RAG CI pending. Live Ollama, MiniLM and Docker verification pending. Tools, frontend and scenarios remain pending. See AI_PLAN.md.
+Current status: commercial backend, modular LevelUp orchestrator, multi-turn history and initial RAG implemented. History CI passed on run 47584410196; RAG CI passed on runs 47585443417 and 47585514477. Live Ollama, MiniLM and Docker verification pending. Tools, frontend and scenarios remain pending. See AI_PLAN.md.
 
 ## Repository layout decision (2026-12-05)
 - `backend/`: independent commercial API and database.
@@ -121,3 +121,7 @@ User approved using AIGoat as a reference. LevelUp history implementation added 
 
 ## RAG baseline (2026-12-05)
 Conversation Manager CI passed (47584410196). Added local Sentence Transformers/MiniLM and persistent ChromaDB retrieval, a five-document read-only knowledge corpus, and integration in LevelUp's prompt assembly. See AI_PLAN.md for provisional configuration and tests. Tool calling, frontend and scenario definitions remain pending. No changes to original SIMA Store.
+
+## Port and validation decision (2026-12-05)
+- User approved host and container API port 8800, configurable host mapping via STORE_PORT, to coexist with SIMA Store on 8100. Keep Ollama internal on 11434 and Chroma/SQLite embedded. Ports 8801–8809 reserved conceptually; none exposed by default.
+- Before tool calling, validate real Docker build, MiniLM, Chroma and Mistral inference via a dedicated runtime workflow; unit/contract CI remains separate. Runtime results pending.

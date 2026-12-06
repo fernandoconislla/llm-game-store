@@ -50,7 +50,7 @@ Original project: https://github.com/fernandoconislla/sima-store (main). Read-on
 - Ported commercial routes, SQLite seed and inventory/checkout logic; retained 20 games and Alice/Bob.
 - Removed registration, license validator and obsolete Android database migrations.
 - Random default JWT key, optionally configured locally; HTTP reset disabled unless operator configures a secret. Demo license keys are randomized.
-- Local-only Docker port 8100 (configurable), isolated volume, Swagger, CLI reset, regression tests and GitHub Actions workflow.
+- Local-only Docker port 8800 (configurable), isolated volume, Swagger, CLI reset, regression tests and GitHub Actions workflow.
 - Temporary shared cover placeholder until original catalog images are migrated. Brand controller SVG reused.
 - Cart is a checkout payload, not a dedicated persistent API. No deferred commercial extensions or AI components added.
 - Baseline automated commercial tests passed. Docker deployment and regression tests after AI integration remain to be verified.
