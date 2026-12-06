@@ -10,7 +10,7 @@ This directory is the persistent source of project context. Update it whenever a
 - Repository: `fernandoconislla/llm-game-store`
 - Default branch: `main`
 - Fictional business and application: **LLM Game Store**, a digital video game and activation license store.
-- Assistant name: **LevelUp** (approved by the user). Official AI assistant of LLM Game Store. Use the exact spelling LevelUp consistently in the chat, prompts, documentation and AI integration. Initial authenticated single-turn inference API implemented; web chat is pending.
+- Assistant name: **LevelUp** (approved by the user). Official AI assistant of LLM Game Store. Use the exact spelling LevelUp consistently in the chat, prompts, documentation and AI integration. Authenticated multi-turn API with read-only retrieval implemented; web chat is pending.
 - Identity decision (2026-12-05): SIMA Store is the original reference project only, not the name of this store or assistant. Use LLM Game Store consistently in the application, API, documentation and demo identities.
 - Purpose: educational, intentionally vulnerable LLM application aligned with OWASP Top 10 for LLM Applications 2026.
 - Reference architecture: AIGoat (https://github.com/AISecurityConsortium/AIGoat).
@@ -45,9 +45,9 @@ The user selected the same core AI technologies as AIGoat.
 |---|---|---|
 | Generative LLM | Mistral 7B (`mistral:7b`) | Configured; live validation pending |
 | Inference runtime | Ollama | Compose service configured; live validation pending |
-| Embedding model | all-MiniLM-L6-v2 (384 dimensions) | Selected |
-| Embedding runtime/library | Sentence Transformers | Selected |
-| Vector database | ChromaDB | Selected |
+| Embedding model | all-MiniLM-L6-v2 (384 dimensions) | Integrated; live model validation pending |
+| Embedding runtime/library | Sentence Transformers | Integrated |
+| Vector database | ChromaDB | Integrated; runtime validation pending |
 | Backend | Python / FastAPI | Implemented |
 | Commercial database | SQLite | Implemented |
 | Frontend | React / TypeScript | Planned |
@@ -79,7 +79,7 @@ Store: login with pre-seeded demo accounts (Alice and Bob), game catalog, cart, 
 
 Assistant capabilities are to be defined incrementally. Product recommendations, price and availability queries, order and license queries, and multi-turn chat are candidates. Refunds, coupons and support tickets are explicitly deferred and are not approved initial features (user decision, 2026-12-05). Add them only when a concrete functional or OWASP scenario requirement is defined and approved. Do not proactively implement their endpoints, tables, tools or UI.
 
-Potential RAG sources include license policy, privacy policy, FAQs and internal procedures. Refund and support documentation are deferred alongside their related business capabilities. Exact document content is pending.
+The initial read-only corpus consists of company information, license policy, activation guidance, privacy policy and FAQs. Refund and support documentation are deferred alongside their related business capabilities.
 
 Prompt management: backend-managed system prompt, optional few-shot examples, configuration and scenario-specific prompts. Guardrails and inference parameters are proposed. No fine-tuning is required for the initial approach.
 
@@ -107,14 +107,14 @@ Target edition: 2026, as specified by the user. Before finalizing the scenario m
 
 Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
 
-Current status: commercial test suite passed in GitHub Actions on commit 6f9039815160690175679eaf321b7328d4f69518 (run 47579766521). Initial LevelUp inference integration added; new regression tests and live Ollama/Docker validation pending. See AI_PLAN.md and BACKEND_PLAN.md. History, RAG, tools, frontend and scenario implementation remain pending.
+Current status: commercial backend, modular LevelUp orchestrator, multi-turn history and initial RAG implemented. History CI passed on run 47584410196; RAG CI pending. Live Ollama, MiniLM and Docker verification pending. Tools, frontend and scenarios remain pending. See AI_PLAN.md.
 
 ## Repository layout decision (2026-12-05)
 - `backend/`: independent commercial API and database.
 - `orchestrator/`: independent LevelUp Python package, including routes, service, prompts and Ollama transport; future history, embeddings, RAG and tool modules belong here.
 - `main.py`: composition root with dependency injection, no business or AI logic.
 - `tests/`, `context/`, `public/`: regression tests, persistent decisions and static assets.
-- Source separation is implemented; one integrated API process is retained for now, with Ollama as a separate service. No new commercial features or vulnerabilities introduced. Conversation history remains pending. See AI_PLAN.md.
+- Source separation is implemented; one integrated API process is retained for now, with Ollama as a separate service. No new commercial features or vulnerabilities introduced. Conversation history and read-only RAG have since been implemented. See AI_PLAN.md.
 
 ## Conversation Manager (2026-12-05)
 User approved using AIGoat as a reference. LevelUp history implementation added within `orchestrator/`; persistent messages scoped to the authenticated user's conversation. See AI_PLAN.md for design and validation status. Next: check CI and real inference, then define RAG integration.
