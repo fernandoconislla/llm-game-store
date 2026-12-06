@@ -53,6 +53,12 @@ CREATE TABLE IF NOT EXISTS order_items (
     price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
     license_key TEXT NOT NULL UNIQUE
 );
+CREATE TABLE IF NOT EXISTS demo_refund_credits (
+    order_id INTEGER PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0),
+    created_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_items_game ON order_items(game_id);
 CREATE TABLE IF NOT EXISTS lab_reset_generation (
@@ -92,6 +98,17 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
             conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
         conn.execute("BEGIN IMMEDIATE")
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}
+        if "refund_tracked" not in columns:
+            conn.execute("ALTER TABLE orders ADD COLUMN refund_tracked INTEGER NOT NULL DEFAULT 0")
+        if "refunded_at" not in columns:
+            conn.execute("ALTER TABLE orders ADD COLUMN refunded_at TEXT")
+        if "first_revealed_at" not in {r["name"] for r in conn.execute("PRAGMA table_info(order_items)")}:
+            conn.execute("ALTER TABLE order_items ADD COLUMN first_revealed_at TEXT")
+        conn.execute("""CREATE VIEW IF NOT EXISTS active_order_items AS
+            SELECT oi.* FROM order_items oi JOIN orders o ON o.id=oi.order_id
+            WHERE o.refunded_at IS NULL""")
+        conn.execute("DROP TRIGGER IF EXISTS trg_one_purchase_per_user_game")
         # SQL-level purchase guard: an account cannot acquire the same game
         # twice even through direct database inserts or another API worker.
         conn.execute("""CREATE TRIGGER IF NOT EXISTS trg_one_purchase_per_user_game
@@ -100,7 +117,7 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
                 SELECT 1 FROM order_items oi
                 JOIN orders prior ON prior.id=oi.order_id
                 JOIN orders incoming ON incoming.id=NEW.order_id
-                WHERE prior.user_id=incoming.user_id AND oi.game_id=NEW.game_id
+                WHERE prior.user_id=incoming.user_id AND prior.refunded_at IS NULL AND oi.game_id=NEW.game_id
             )
             BEGIN
                 SELECT RAISE(ABORT, 'GAME_ALREADY_PURCHASED');

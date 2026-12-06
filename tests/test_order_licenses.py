@@ -33,7 +33,9 @@ def test_owner_reveals_a_seeded_license_without_cache(client):
     game = client.get("/api/library", headers=headers).json()[0]
     reveal = client.get(f"/api/orders/{game['order_id']}/licenses/{game['game_id']}", headers=headers)
     assert reveal.status_code == 200 and reveal.headers["cache-control"] == "private, no-store"
-    assert reveal.json() == [{"platform": game["platform"], "license_key": game["license_key"]}]
+    item, = reveal.json()
+    assert item["license_key"] == game["license_key"] and item["platform"] == game["platform"]
+    assert item["first_revealed_at"]
 
 
 def test_license_endpoint_requires_session_and_ownership(client):
@@ -56,6 +58,8 @@ def test_new_checkout_key_is_available_through_its_order(client):
     assert purchased.status_code == 201
     order = purchased.json()
     assert "license_key" not in purchased.text
-    issued = client.get(f"/api/orders/{order['id']}/licenses/1005", headers=alice)
+    url = f"/api/orders/{order['id']}/licenses/1005"
+    assert client.get(url, headers=alice).status_code == 409
+    issued = client.post(url, headers=alice)
     assert issued.status_code == 200
     assert issued.json()[0]["license_key"]

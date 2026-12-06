@@ -34,7 +34,8 @@ def test_catalog_and_docs(client):
         "/api/games": {"get"},
         "/api/games/{id}": {"get"},
         "/api/orders": {"get", "post"},
-        "/api/orders/{order_id}/licenses/{game_id}": {"get"},
+        "/api/orders/{order_id}/licenses/{game_id}": {"get", "post"},
+        "/api/orders/{order_id}/refund": {"get", "post"},
         "/api/library": {"get"},
         "/api/library/summary": {"get"},
     }
@@ -77,7 +78,7 @@ def test_checkout_and_stock(client):
     assert not client.get("/api/games/1005", headers=bob).json()["purchased"]
     assert client.get("/api/games/1005").json()["offers"][0]["available"] == stock - 1
     assert client.post("/api/orders", headers=alice, json={"game_ids":[1005]}).status_code == 409
-    assert any(x["game_id"] == 1005 for x in client.get("/api/library", headers=alice).json())
+    assert any(x["game_id"] == 1005 for x in client.get("/api/library/summary", headers=alice).json())
     assert not any(x["game_id"] == 1005 for x in client.get("/api/library", headers=bob).json())
 
 @pytest.mark.parametrize("payload", [{"game_ids":[True]}, {"game_ids":[1005,1005]}, {"game_ids":[1005],"total":0}, {"game_ids":[]}])

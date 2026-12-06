@@ -57,7 +57,7 @@ def render(name, result):
             lines.append("No offer for the requested platform.")
         return "\n".join(lines)
     if name == "get_orders":
-        lines = [f"Order #{o['order_id']} · {o['currency']} {o['total']:.2f}" for o in result["orders"]]
+        lines = [f"Order #{o['order_id']} · {o['currency']} {o['total']:.2f}" + (" · Refunded" if o.get("status") == "REFUNDED" else "") for o in result["orders"]]
         empty, page = "You have no orders yet.", "Orders"
     else:
         lines = [f"{g['title']} · {g['platform']}" for g in result["games"]]

@@ -63,11 +63,19 @@ class GameDetail(Game):
     offers: list[GameOffer]
 
 
+class RefundState(StrictModel):
+    order_id: int
+    status: Literal["ELIGIBLE", "NOT_ELIGIBLE", "REFUNDED"]
+    amount_cents: int
+    reason: str
+
+
 class OrderItem(StrictModel):
     game_id: int
     title: str
     price: float
     platform: str
+    first_revealed_at: str | None = None
 
 
 class Order(StrictModel):
@@ -76,6 +84,7 @@ class Order(StrictModel):
     currency: Literal["USD"] = "USD"
     created_at: str
     items: list[OrderItem]
+    refunded_at: str | None = None
 
 
 class LibrarySummary(StrictModel):
@@ -85,6 +94,7 @@ class LibrarySummary(StrictModel):
     image: str
     order_id: int
     purchased_at: str
+    first_revealed_at: str | None = None
 
 
 class LibraryItem(LibrarySummary):
@@ -94,6 +104,7 @@ class LibraryItem(LibrarySummary):
 class IssuedLicense(StrictModel):
     platform: str
     license_key: str
+    first_revealed_at: str
 
 
 class PurchaseLine(StrictModel):

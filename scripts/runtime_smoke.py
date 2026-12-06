@@ -61,7 +61,7 @@ def main(*, store_only=False):
         for game in library:
             endpoint = f"/api/orders/{game['order_id']}/licenses/{game['game_id']}"
             _, keys = request(endpoint, token=account_token)
-            assert {"platform": game["platform"], "license_key": game["license_key"]} in keys
+            assert any(k["platform"] == game["platform"] and k["license_key"] == game["license_key"] for k in keys)
             other_token = tokens["bob" if username == "alice" else "alice"]
             try:
                 request(endpoint, token=other_token)

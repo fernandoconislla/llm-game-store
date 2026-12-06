@@ -6,6 +6,7 @@ from starlette.concurrency import run_in_threadpool
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, requested_tool, validate
 from .prompts import SYSTEM_PROMPT
+from .refund_chat import refund_intent
 from .store_commands import parse as parse_store_command, render as render_store_result
 
 CONTEXT_BYTES = 2800
@@ -50,11 +51,12 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
 
 
 class LevelUpOrchestrator:
-    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False):
+    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None):
         self.history = history
         self.rag = rag
         self.shop_reads = shop_reads
         self.native_tools = native_tools
+        self.refund_chat = refund_chat
         self.inference = inference or OllamaClient()
         self.lock = asyncio.Lock()
 
@@ -66,6 +68,13 @@ class LevelUpOrchestrator:
             # Validate message size before doing retrieval work.
             if len(message.encode("utf-8")) > CONTEXT_BYTES:
                 raise InferenceError(400, "VALIDATION_ERROR", "Message is too large.")
+            intent = refund_intent(message) if self.refund_chat else None
+            if intent:
+                cid, reply = await run_in_threadpool(
+                    self.history.apply_store_turn, identity, conversation_id, len(history), message,
+                    lambda db, cid: self.refund_chat.reply(db, identity, cid, intent))
+                return {"assistant": "LevelUp", "message": reply, "model": "store-data",
+                        "conversation_id": cid, "kb_used": False, "sources": []}
             command = parse_store_command(message) if self.shop_reads else None
             reply_model = self.inference.model
             if command is not None:
@@ -84,6 +93,7 @@ class LevelUpOrchestrator:
                 # account records or catalog content from this command path to Ollama.
                 model_history = [turn for i in range(0, len(history) - 1, 2)
                                  if parse_store_command(history[i]["content"]) is None
+                                 and refund_intent(history[i]["content"]) is None
                                  for turn in history[i:i + 2]]
                 hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
                 messages, sources = build_messages(model_history, message, hits)

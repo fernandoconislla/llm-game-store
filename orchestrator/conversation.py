@@ -22,6 +22,11 @@ class ConversationManager:
                 ordinal INTEGER NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant')),
                 content TEXT NOT NULL, created_at TEXT NOT NULL,
                 PRIMARY KEY(conversation_id, ordinal))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS refund_chat_offers (
+                conversation_id TEXT PRIMARY KEY REFERENCES ai_conversations(id) ON DELETE CASCADE,
+                order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                amount_cents INTEGER NOT NULL, expires_at TEXT NOT NULL)""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_ai_owner ON ai_conversations(user_id)")
 
     def _verify(self, db, identity):
@@ -57,6 +62,13 @@ class ConversationManager:
             return [dict(row) for row in rows]
 
     def append(self, identity, cid, expected, message, reply):
+        return self._record(identity, cid, expected, message, lambda db, cid: reply)[0]
+
+    def apply_store_turn(self, identity, cid, expected, message, operation):
+        """Append a server-generated receipt in the same transaction as the operation."""
+        return self._record(identity, cid, expected, message, operation)
+
+    def _record(self, identity, cid, expected, message, operation):
         with self.transaction() as db:
             self._verify(db, identity)
             stamp = datetime.now(timezone.utc).isoformat()
@@ -70,9 +82,10 @@ class ConversationManager:
             count = db.execute("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", (cid,)).fetchone()[0]
             if count != expected or count >= MAX_TURNS * 2:
                 raise InferenceError(409, "CONVERSATION_CHANGED", "Conversation changed. Retry your message.")
+            reply = operation(db, cid)
             db.executemany("INSERT INTO ai_messages(conversation_id,ordinal,role,content,created_at) VALUES(?,?,?,?,?)",
                            [(cid,count+1,"user",message,stamp),(cid,count+2,"assistant",reply,stamp)])
-            return cid
+            return cid, reply
 
     def list(self, identity):
         with self.transaction() as db:

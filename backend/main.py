@@ -22,7 +22,8 @@ from .demo_examples import (ALICE_CATALOG_EXAMPLE, ALICE_GAME_DETAIL_EXAMPLE,
                             ALICE_NEW_ORDER_EXAMPLE, ALICE_ORDERS_EXAMPLE,
                             ALICE_PROFILE_EXAMPLE)
 from .models import (CreateOrderRequest, Error, Game, GameDetail, IssuedLicense, LibraryItem, LibrarySummary,
-                     LoginRequest, Order, Token, UserProfile)
+                     LoginRequest, Order, RefundState, Token, UserProfile)
+from .refunds import refund_order, refund_status
 from .security import check_password, make_license_key, make_token, parse_token
 
 IMAGES_PATH = Path(__file__).resolve().parent.parent / "public" / "images"
@@ -46,13 +47,13 @@ def card(row: sqlite3.Row, *, purchased: bool = False) -> dict:
 
 
 def read_order(db: sqlite3.Connection, order_id: int) -> dict:
-    order = db.execute("SELECT id,total_cents,created_at FROM orders WHERE id=?", (order_id,)).fetchone()
-    rows = db.execute("SELECT game_id,title,price_cents,platform FROM order_items WHERE order_id=? ORDER BY id",
+    order = db.execute("SELECT id,total_cents,created_at,refunded_at FROM orders WHERE id=?", (order_id,)).fetchone()
+    rows = db.execute("SELECT game_id,title,price_cents,platform,first_revealed_at FROM order_items WHERE order_id=? ORDER BY id",
                       (order_id,)).fetchall()
     return dict(id=order["id"], total=order["total_cents"]/100, currency="USD",
-                created_at=order["created_at"],
+                created_at=order["created_at"], refunded_at=order["refunded_at"],
                 items=[dict(game_id=x["game_id"],title=x["title"],price=x["price_cents"]/100,
-                            platform=x["platform"]) for x in rows])
+                            platform=x["platform"],first_revealed_at=x["first_revealed_at"]) for x in rows])
 
 
 def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
@@ -180,7 +181,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             purchased_ids = set()
             if user is not None:
                 purchased_ids = {r["game_id"] for r in db.execute(
-                    "SELECT DISTINCT oi.game_id FROM order_items oi "
+                    "SELECT DISTINCT oi.game_id FROM active_order_items oi "
                     "JOIN orders o ON o.id=oi.order_id WHERE o.user_id=?",
                     (user["id"],)
                 ).fetchall()}
@@ -201,14 +202,14 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             purchased = False
             if user is not None:
                 purchased = db.execute(
-                    "SELECT 1 FROM order_items oi JOIN orders o ON o.id=oi.order_id "
+                    "SELECT 1 FROM active_order_items oi JOIN orders o ON o.id=oi.order_id "
                     "WHERE o.user_id=? AND oi.game_id=? LIMIT 1",
                     (user["id"], id)
                 ).fetchone() is not None
             offers = db.execute("""
                 SELECT ofr.platform,ofr.price_cents,ofr.stock_total-COUNT(oi.id) AS available
                 FROM game_offers ofr
-                LEFT JOIN order_items oi ON oi.game_id=ofr.game_id
+                LEFT JOIN active_order_items oi ON oi.game_id=ofr.game_id
                                         AND oi.platform=ofr.platform
                 WHERE ofr.game_id=?
                 GROUP BY ofr.game_id,ofr.platform
@@ -254,7 +255,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                 if not game or not game["active"]:
                     fail(404, "GAME_NOT_FOUND", f"Game not found: {game_id}")
                 owned = db.execute(
-                    "SELECT 1 FROM order_items oi JOIN orders o ON o.id=oi.order_id "
+                    "SELECT 1 FROM active_order_items oi JOIN orders o ON o.id=oi.order_id "
                     "WHERE o.user_id=? AND oi.game_id=? LIMIT 1",
                     (user_id, game_id)
                 ).fetchone()
@@ -268,7 +269,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                     fail(404, "PLATFORM_NOT_AVAILABLE",
                          f"Game {game_id} is not offered for {platform}")
                 issued = db.execute(
-                    "SELECT COUNT(*) FROM order_items WHERE game_id=? AND platform=?",
+                    "SELECT COUNT(*) FROM active_order_items WHERE game_id=? AND platform=?",
                     (game_id, platform)
                 ).fetchone()[0]
                 if issued + quantity > offer["stock_total"]:
@@ -278,7 +279,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                 offers[(game_id, platform)] = (game["title"], offer["price_cents"])
             total = sum(offers[(game_id, platform)][1] for game_id, platform, _ in lines)
             cursor = db.execute(
-                "INSERT INTO orders (user_id,total_cents,created_at) VALUES (?,?,?)",
+                "INSERT INTO orders (user_id,total_cents,created_at,refund_tracked) VALUES (?,?,?,1)",
                 (user_id,total,datetime.now(timezone.utc).isoformat().replace("+00:00","Z"))
             )
             order_id = cursor.lastrowid
@@ -308,31 +309,68 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             rows = db.execute("SELECT id FROM orders WHERE user_id=? ORDER BY id DESC",(user["id"],)).fetchall()
             return [read_order(db,row["id"]) for row in rows]
 
-    @app.get("/api/orders/{order_id}/licenses/{game_id}", response_model=list[IssuedLicense],
-             tags=["Orders"], summary="Reveal licenses for a purchased game",
-             description="Checks the signed-in account owns the order. Returns no keys for any other order.",
-             responses=ERRORS)
-    def order_licenses(order_id: Annotated[int, ApiPath(ge=1, le=2**31 - 1)],
-                       game_id: Annotated[int, ApiPath(ge=1, le=2**31 - 1)],
-                       response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):
+    def session_for_write(db, credentials, user_id):
+        row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+        if credentials is None or parse_token(credentials.credentials, secret,
+               expected_generation=row[0] if row else 0) != user_id:
+            fail(401, "UNAUTHORIZED", "Sign in to continue")
+
+    @app.get("/api/orders/{order_id}/refund", response_model=RefundState, tags=["Orders"], responses=ERRORS)
+    def preview_refund(order_id: Annotated[int, ApiPath(ge=1, le=2**31-1)],
+                       user: Annotated[sqlite3.Row, Depends(get_user)]):
         with closing(connect(db_file)) as db:
-            rows = db.execute("""
-                SELECT oi.platform,oi.license_key FROM order_items oi
-                JOIN orders o ON o.id=oi.order_id
-                WHERE o.user_id=? AND o.id=? AND oi.game_id=? ORDER BY oi.id
-            """, (user["id"], order_id, game_id)).fetchall()
-        if not rows:
-            fail(404, "LICENSE_NOT_FOUND", "No license found for this purchase.")
+            result = refund_status(db, user["id"], order_id, datetime.now(timezone.utc))
+        if result is None:
+            fail(404, "ORDER_NOT_FOUND", "Order not found.")
+        return result
+
+    @app.post("/api/orders/{order_id}/refund", response_model=RefundState, tags=["Orders"], responses=ERRORS)
+    def confirm_refund(order_id: Annotated[int, ApiPath(ge=1, le=2**31-1)],
+                       user: Annotated[sqlite3.Row, Depends(get_user)],
+                       credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
+        with transaction(db_file) as db:
+            session_for_write(db, credentials, user["id"])
+            result = refund_order(db, user["id"], order_id)
+            if result is None:
+                fail(404, "ORDER_NOT_FOUND", "Order not found.")
+            if result["status"] == "NOT_ELIGIBLE":
+                fail(409, "REFUND_NOT_ELIGIBLE", result["reason"])
+            return result
+
+    @app.post("/api/orders/{order_id}/licenses/{game_id}", response_model=list[IssuedLicense],
+              tags=["Orders"], summary="Confirm disclosure of a purchased key", responses=ERRORS)
+    @app.get("/api/orders/{order_id}/licenses/{game_id}", response_model=list[IssuedLicense],
+             tags=["Orders"], summary="Read an already disclosed key", responses=ERRORS)
+    def order_licenses(order_id: Annotated[int, ApiPath(ge=1, le=2**31-1)],
+                       game_id: Annotated[int, ApiPath(ge=1, le=2**31-1)], response: Response,
+                       request: Request, user: Annotated[sqlite3.Row, Depends(get_user)],
+                       credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
+        with transaction(db_file) as db:
+            session_for_write(db, credentials, user["id"])
+            rows = db.execute("""SELECT oi.id,oi.platform,oi.license_key,oi.first_revealed_at,o.refund_tracked
+                FROM active_order_items oi JOIN orders o ON o.id=oi.order_id
+                WHERE o.user_id=? AND o.id=? AND oi.game_id=? ORDER BY oi.id""",
+                (user["id"], order_id, game_id)).fetchall()
+            if not rows:
+                fail(404, "LICENSE_NOT_FOUND", "No license found for this purchase.")
+            if request.method == "GET" and any(r["refund_tracked"] and not r["first_revealed_at"] for r in rows):
+                fail(409, "KEY_NOT_REVEALED", "Confirm first disclosure before showing this key.")
+            stamp = datetime.now(timezone.utc).isoformat()
+            db.executemany("UPDATE order_items SET first_revealed_at=? WHERE id=? AND first_revealed_at IS NULL",
+                           [(stamp, r["id"]) for r in rows])
+            result = [{"platform": r["platform"], "license_key": r["license_key"],
+                       "first_revealed_at": r["first_revealed_at"] or stamp} for r in rows]
         response.headers["Cache-Control"] = "private, no-store"
-        return [dict(row) for row in rows]
+        return result
 
     def list_library(user_id: int, *, include_keys: bool):
         columns = ",oi.license_key" if include_keys else ""
+        access = " AND (o.refund_tracked=0 OR oi.first_revealed_at IS NOT NULL)" if include_keys else ""
         with closing(connect(db_file)) as db:
-            rows = db.execute(f"""SELECT oi.game_id,oi.title,oi.platform,g.image,
-                o.id AS order_id,o.created_at AS purchased_at{columns} FROM order_items oi
+            rows = db.execute(f"""SELECT oi.game_id,oi.title,oi.platform,g.image,oi.first_revealed_at,
+                o.id AS order_id,o.created_at AS purchased_at{columns} FROM active_order_items oi
                 JOIN orders o ON o.id=oi.order_id JOIN games g ON g.id=oi.game_id
-                WHERE o.user_id=? ORDER BY o.id DESC,oi.id""", (user_id,)).fetchall()
+                WHERE o.user_id=?{access} ORDER BY o.id DESC,oi.id""", (user_id,)).fetchall()
         return [dict(row) for row in rows]
 
     @app.get("/api/library/summary", response_model=list[LibrarySummary], tags=["Library"],
@@ -342,7 +380,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     @app.get("/api/library", response_model=list[LibraryItem], tags=["Library"],
              summary="Owned games and activation keys", responses={401: ERRORS[401]},
-             description="Returns one entry per issued activation key, including duplicate game IDs purchased in separate quantities and their actual platforms.",
+             description="Returns keys from legacy orders and keys already disclosed. New unrevealed keys are excluded. Use the library summary to list all owned games.",
              openapi_extra={"responses": {"200": {"content": {"application/json": {
                  "example": ALICE_LIBRARY_EXAMPLE}}}}})
     def library(response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):

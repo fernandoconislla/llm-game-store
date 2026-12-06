@@ -22,6 +22,7 @@ on:
       - 'knowledge/**'
       - 'scripts/runtime_smoke.py'
       - 'scripts/tool_runtime_smoke.py'
+      - 'scripts/refund_smoke.py'
 permissions:
   contents: read
 concurrency:
@@ -79,6 +80,8 @@ jobs:
           for tool in search_games get_game_details check_availability get_orders get_library; do
             docker compose logs --no-color api | grep -F "LevelUp completed read-only tool: $tool" >/dev/null
           done
+      - name: Verify demo refund and denial through LevelUp
+        run: python3 scripts/refund_smoke.py
       - name: Diagnostics
         if: always()
         run: |

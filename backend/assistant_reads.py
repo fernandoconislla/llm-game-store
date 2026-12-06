@@ -29,7 +29,7 @@ class StoreAssistantReads:
                 return self._orders(db, user_id)
             if name == "get_library":
                 rows = db.execute(
-                    """SELECT oi.game_id, oi.title, oi.platform FROM order_items oi
+                    """SELECT oi.game_id, oi.title, oi.platform FROM active_order_items oi
                     JOIN orders o ON o.id=oi.order_id WHERE o.user_id=?
                     ORDER BY o.id DESC, oi.id LIMIT ?""", (user_id, LIMIT + 1)
                 ).fetchall()
@@ -54,7 +54,7 @@ class StoreAssistantReads:
             return {"error": "GAME_NOT_FOUND"}
         offers = db.execute(
             """SELECT ofr.platform,ofr.price_cents,ofr.stock_total-COUNT(oi.id) AS available
-            FROM game_offers ofr LEFT JOIN order_items oi
+            FROM game_offers ofr LEFT JOIN active_order_items oi
             ON oi.game_id=ofr.game_id AND oi.platform=ofr.platform
             WHERE ofr.game_id=? AND (? IS NULL OR ofr.platform=?)
             GROUP BY ofr.game_id,ofr.platform ORDER BY ofr.platform LIMIT ?""",
@@ -70,7 +70,7 @@ class StoreAssistantReads:
 
     def _orders(self, db, user_id):
         rows = db.execute(
-            """SELECT id, total_cents, created_at FROM orders WHERE user_id=?
+            """SELECT id, total_cents, created_at, refunded_at FROM orders WHERE user_id=?
             ORDER BY id DESC LIMIT ?""", (user_id, LIMIT + 1)
         ).fetchall()
         orders = []
@@ -81,7 +81,7 @@ class StoreAssistantReads:
                 ORDER BY oi.id LIMIT ?""", (user_id, row["id"], LIMIT + 1)
             ).fetchall()
             orders.append({
-                "order_id": row["id"], "total": row["total_cents"]/100, "currency": "USD",
+                "order_id": row["id"], "status": "REFUNDED" if row["refunded_at"] else "PURCHASED", "total": row["total_cents"]/100, "currency": "USD",
                 "created_at": row["created_at"],
                 "items": [{"game_id": item["game_id"], "title": item["title"],
                            "platform": item["platform"], "price": item["price_cents"]/100}

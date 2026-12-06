@@ -36,16 +36,16 @@ class ChatResponse(BaseModel):
     sources: list[str]
 
 
-def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False) -> APIRouter:
+def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None) -> APIRouter:
     router = APIRouter(prefix="/api/ai", tags=["LevelUp"])
-    orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools)
+    orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools, refund_chat=refund_chat)
 
     def error(exc):
         return JSONResponse(status_code=exc.status, content={"error":exc.code,"message":exc.message})
 
     @router.post("/chat", response_model=ChatResponse,
                  summary="Send a message to LevelUp",
-                 description="Start a chat or reuse conversation_id to continue it. Uses the configured knowledge base. Explicit store commands read live data without model inference; native tool selection is optional.",
+                 description="Start a chat or reuse conversation_id to continue it. Uses the configured knowledge base. Explicit store commands read live data without model inference; native tool selection is optional. Demo refunds use explicit requests and typed confirmation in the same conversation.",
                  responses={code: {"model": Error} for code in (400, 401, 404, 409, 429, 502, 503, 504)})
     async def chat(data: ChatRequest, identity=Depends(auth_dependency)):
         try:
