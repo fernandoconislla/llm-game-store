@@ -37,7 +37,9 @@ def main():
     assert len({game["image"] for game in catalog}) == 20
     with urlopen(BASE + catalog[0]["image"], timeout=10) as response:
         assert response.status == 200 and response.headers["content-type"] == "image/webp"
-    print("Production storefront, assets and catalog: passed")
+    with urlopen(BASE + "/chat", timeout=10) as response:
+        assert response.status == 200 and bundle.group(1) in response.read().decode()
+    print("Production storefront, standalone chat shell, assets and catalog: passed")
     tokens = {}
     for username in ("alice", "bob"):
         _, login = request("/api/auth/login", "POST", {

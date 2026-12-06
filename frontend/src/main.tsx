@@ -171,30 +171,49 @@ function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
     <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="chat-input">Message LevelUp</label><textarea id="chat-input" placeholder="Ask LevelUp…" rows={2} maxLength={2000} value={draft} disabled={pending||restoring} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||restoring||!draft.trim()}>Send</button></form>
   </section>;
 }
+const standalone = /^\/chat\/?$/.test(location.pathname);
+const landingRoute = standalone ? '#/levelup' : '#/';
+
+function pageRoute() {
+  if (standalone) return location.hash === '#/login' ? '#/login' : landingRoute;
+  return location.hash || landingRoute;
+}
+
 function App(){
   const [session,setSession]=useState<Session|null>(null);
-  const [route,setRoute]=useState(location.hash||'#/');
+  const [route,setRoute]=useState(pageRoute);
   const [revision,setRevision]=useState(0);
-  const returnRoute=useRef('#/');
-  useEffect(()=>{const listener=()=>setRoute(location.hash||'#/');addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
-  const onExpired=useCallback(()=>{setSession(null);if(location.hash!=='#/login')returnRoute.current=location.hash||'#/';location.hash='#/login'},[]);
-  const onLogin=()=>{returnRoute.current=route;location.hash='#/login'};
+  const returnRoute=useRef(landingRoute);
+  useEffect(()=>{
+    if (standalone) document.title='LevelUp | LLM Game Store';
+    const listener=()=>setRoute(pageRoute());
+    addEventListener('hashchange',listener);
+    return()=>removeEventListener('hashchange',listener);
+  },[]);
+  const onExpired=useCallback(()=>{setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
+  const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/library','#/levelup'].includes(route);
   const nav=[['#/','Store'],['#/library','Library'],['#/orders','Orders'],['#/levelup','LevelUp']];
+  function signedIn(value:Session){
+    setSession(value);
+    location.hash=returnRoute.current;
+    returnRoute.current=landingRoute;
+  }
   return <>
-    <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
-      <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><button className="secondary" onClick={()=>{setSession(null);location.hash='#/'}}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+    <header><div className="header-inner"><a href={standalone?'/chat':'#/'} aria-label={standalone?'LevelUp home':'LLM Game Store home'}><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
+      <nav aria-label="Main navigation">{standalone?<a href="/">Open store</a>:nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
+      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><button className="secondary" onClick={()=>{setSession(null);location.hash=landingRoute}}>Sign out</button></>:!standalone&&<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
     <main>{id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
-      :route==='#/login'?<SignIn onSuccess={value=>{setSession(value);location.hash=returnRoute.current==='#/login'?'#/':returnRoute.current;returnRoute.current='#/'}}/>
-      :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
+      :route==='#/login'?<SignIn onSuccess={signedIn}/>
+      :accountSection?!session?standalone?<section className="auth-panel"><span className="eyebrow">STORE ASSISTANT</span><h1>LevelUp</h1><p>Ask about games, licensing and using the store. Sign in to keep your conversations and access your account information.</p><button onClick={onLogin}>Sign in to LevelUp</button></section>
+        :<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
         :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
         :route==='#/library'?<Library key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
         :<LevelUp key={session.account.id} session={session} onExpired={onExpired}/>
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
-    <footer><span>LLM Game Store</span><span>Educational lab · Simulated purchases</span></footer>
+    <footer><span>{standalone?'LevelUp':'LLM Game Store'}</span><span>{standalone?'LLM Game Store assistant':'Educational lab · Simulated purchases'}</span></footer>
   </>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);

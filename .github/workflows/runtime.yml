@@ -16,6 +16,7 @@ on:
       - 'orchestrator/**'
       - 'knowledge/**'
       - 'scripts/runtime_smoke.py'
+      - 'scripts/tool_runtime_smoke.py'
 permissions:
   contents: read
 concurrency:
@@ -63,6 +64,13 @@ jobs:
           PY
       - name: Check production storefront, demo accounts and real AI
         run: python3 scripts/runtime_smoke.py
+      - name: Check native tool calling with real Mistral
+        run: |
+          OLLAMA_TOOLS_ENABLED=true docker compose up -d --no-deps --force-recreate --wait --wait-timeout 120 api
+          python3 scripts/tool_runtime_smoke.py
+          for tool in search_games get_game_details check_availability get_orders get_library; do
+            docker compose logs --no-color api | grep -F "LevelUp completed read-only tool: $tool" >/dev/null
+          done
       - name: Diagnostics
         if: always()
         run: |

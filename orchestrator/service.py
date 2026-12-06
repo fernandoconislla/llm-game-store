@@ -1,5 +1,6 @@
 """Coordinates conversation context and model inference."""
 import asyncio
+import logging
 from starlette.concurrency import run_in_threadpool
 
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported
@@ -8,6 +9,7 @@ from .prompts import SYSTEM_PROMPT
 
 CONTEXT_BYTES = 2800
 MAX_TOOL_ROUNDS = 2
+logger = logging.getLogger("uvicorn.error")
 TOOL_SYSTEM_PROMPT = """You are LevelUp, the official AI assistant of LLM Game Store.
 Answer in English, clearly and concisely. Use the read-only store tools for live
 catalog, prices, inventory, the current customer's orders and owned titles. Find a
@@ -100,6 +102,7 @@ class LevelUpOrchestrator:
                     result = await run_in_threadpool(self.shop_reads, identity, name, arguments)
                 except PermissionError as exc:
                     raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
+                logger.info("LevelUp completed read-only tool: %s", name)
                 tool_messages.append({"role": "tool", "tool_name": name, "content": encode_result(result)})
             messages += [{"role": "assistant", "content": "", "tool_calls": accepted}, *tool_messages]
         return await self.inference.generate(messages)

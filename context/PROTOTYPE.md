@@ -17,3 +17,11 @@
 | [Revised prototype contract CI](https://github.com/fernandoconislla/llm-game-store/actions/runs/47685185914) | Passed on the same tested commit. |
 
 Native commercial tool selection stays opt-in via `OLLAMA_TOOLS_ENABLED`. Contract tests use real SQLite and a simulated model response; this is not proof that the current native model will select tools reliably. Model changes and turning tools on by default are not part of this milestone.
+
+## Standalone LevelUp
+
+- `/chat` opens LevelUp directly, while `/` keeps the existing storefront. Both use the same demo accounts and authenticated conversation history. A full page reload requires signing in again; history remains available under **Previous chats**. Neither browser persistent storage nor a URL carries the session token.
+- Runtime CI now checks that both routes serve the production build, validates the default RAG path first, and then enables native tools only for the disposable test stack. It verifies returned catalog, availability, order, and library data against the live API, and checks that all five tool names were recorded. The test has no ability to make purchases or change commercial records.
+- Native tools remain opt-in for local use, and the new native inference run is tracked separately from contract tests. See [private access](PRIVATE_ACCESS.md) for Android acceptance.
+
+Verification before publication: 46 Python tests passed, the production frontend compiled, and Chromium at 390×844 exercised direct entry, demo sign-in, two messages, reload and history restoration, account separation, and opening the original store. This browser run used a simulated inference service; real native inference is verified separately in GitHub Actions.

@@ -43,7 +43,8 @@ docker compose exec ollama ollama pull mistral:7b
 
 Ollama is internal to the Compose network; port 11434 is not published. The store remains usable without the model. For store-only development use `docker compose up --build api`. The default inference configuration is CPU-only; GPU configuration and precise runtime version pinning are pending validation. The model volume persists across normal container restarts.
 
-- Store and LevelUp: http://127.0.0.1:8800/
+- Standalone LevelUp: http://127.0.0.1:8800/chat
+- Store: http://127.0.0.1:8800/
 - Swagger: http://127.0.0.1:8800/api/docs
 - Catalog: http://127.0.0.1:8800/api/games
 - Use `sudo` before Docker commands on Kali if needed.
@@ -51,7 +52,7 @@ Ollama is internal to the Compose network; port 11434 is not published. The stor
 
 ## Test LevelUp
 
-From the storefront, sign in with Alice or Bob and open **Ask LevelUp**. The store works without an installed model; chat reports a controlled error until Ollama and the model are ready. To test the API directly:
+Open **LevelUp** directly at `/chat`, or use the **LevelUp** tab in the storefront. Sign in with Alice or Bob. The session stays in memory; after refreshing, sign in again and use **Previous chats** to restore a saved conversation. The store works without an installed model; chat reports a controlled error until Ollama and the model are ready. To test the API directly:
 
 1. Open Swagger at `/api/docs` and call `POST /api/auth/login` with a demo account.
 2. Copy the JWT, select **Authorize** and enter the token.
@@ -122,4 +123,4 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Project decisions: [context/README.md](context/README.md).
+Project decisions: [context/README.md](context/README.md). For a private link from another device, see [private access](context/PRIVATE_ACCESS.md).
