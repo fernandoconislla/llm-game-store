@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, Path as ApiPath, Query, Request, status
+from fastapi import Depends, FastAPI, Header, Path as ApiPath, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -21,7 +21,7 @@ from .demo_examples import (ALICE_CATALOG_EXAMPLE, ALICE_GAME_DETAIL_EXAMPLE,
                             ALICE_LIBRARY_EXAMPLE, ALICE_LOGIN_EXAMPLE,
                             ALICE_NEW_ORDER_EXAMPLE, ALICE_ORDERS_EXAMPLE,
                             ALICE_PROFILE_EXAMPLE)
-from .models import (CreateOrderRequest, Error, Game, GameDetail, LibraryItem,
+from .models import (CreateOrderRequest, Error, Game, GameDetail, IssuedLicense, LibraryItem, LibrarySummary,
                      LoginRequest, Order, Token, UserProfile)
 from .security import check_password, make_license_key, make_token, parse_token
 
@@ -308,18 +308,46 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             rows = db.execute("SELECT id FROM orders WHERE user_id=? ORDER BY id DESC",(user["id"],)).fetchall()
             return [read_order(db,row["id"]) for row in rows]
 
+    @app.get("/api/orders/{order_id}/licenses/{game_id}", response_model=list[IssuedLicense],
+             tags=["Orders"], summary="Reveal licenses for a purchased game",
+             description="Checks the signed-in account owns the order. Returns no keys for any other order.",
+             responses=ERRORS)
+    def order_licenses(order_id: Annotated[int, ApiPath(ge=1, le=2**31 - 1)],
+                       game_id: Annotated[int, ApiPath(ge=1, le=2**31 - 1)],
+                       response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):
+        with closing(connect(db_file)) as db:
+            rows = db.execute("""
+                SELECT oi.platform,oi.license_key FROM order_items oi
+                JOIN orders o ON o.id=oi.order_id
+                WHERE o.user_id=? AND o.id=? AND oi.game_id=? ORDER BY oi.id
+            """, (user["id"], order_id, game_id)).fetchall()
+        if not rows:
+            fail(404, "LICENSE_NOT_FOUND", "No license found for this purchase.")
+        response.headers["Cache-Control"] = "private, no-store"
+        return [dict(row) for row in rows]
+
+    def list_library(user_id: int, *, include_keys: bool):
+        columns = ",oi.license_key" if include_keys else ""
+        with closing(connect(db_file)) as db:
+            rows = db.execute(f"""SELECT oi.game_id,oi.title,oi.platform,g.image,
+                o.id AS order_id,o.created_at AS purchased_at{columns} FROM order_items oi
+                JOIN orders o ON o.id=oi.order_id JOIN games g ON g.id=oi.game_id
+                WHERE o.user_id=? ORDER BY o.id DESC,oi.id""", (user_id,)).fetchall()
+        return [dict(row) for row in rows]
+
+    @app.get("/api/library/summary", response_model=list[LibrarySummary], tags=["Library"],
+             summary="Owned games without activation keys", responses={401: ERRORS[401]})
+    def library_summary(user: Annotated[sqlite3.Row, Depends(get_user)]):
+        return list_library(user["id"], include_keys=False)
+
     @app.get("/api/library", response_model=list[LibraryItem], tags=["Library"],
              summary="Owned games and activation keys", responses={401: ERRORS[401]},
              description="Returns one entry per issued activation key, including duplicate game IDs purchased in separate quantities and their actual platforms.",
              openapi_extra={"responses": {"200": {"content": {"application/json": {
                  "example": ALICE_LIBRARY_EXAMPLE}}}}})
-    def library(user: Annotated[sqlite3.Row, Depends(get_user)]):
-        with closing(connect(db_file)) as db:
-            rows = db.execute("""SELECT oi.game_id,oi.title,oi.platform,g.image,oi.license_key,
-                o.id AS order_id,o.created_at AS purchased_at FROM order_items oi
-                JOIN orders o ON o.id=oi.order_id JOIN games g ON g.id=oi.game_id
-                WHERE o.user_id=? ORDER BY o.id DESC,oi.id""",(user["id"],)).fetchall()
-        return [dict(r) for r in rows]
+    def library(response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):
+        response.headers["Cache-Control"] = "private, no-store"
+        return list_library(user["id"], include_keys=True)
 
     # External modules may reuse the validated session dependency without importing store internals.
     if extra_router_factory is not None:

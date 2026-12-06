@@ -56,7 +56,22 @@ def main(*, store_only=False):
         assert orders and library
         order_ids[username] = {order["id"] for order in orders}
         assert all(game["order_id"] in order_ids[username] for game in library)
+        _, summary = request("/api/library/summary", token=account_token)
+        assert summary and all("license_key" not in item for item in summary)
+        for game in library:
+            endpoint = f"/api/orders/{game['order_id']}/licenses/{game['game_id']}"
+            _, keys = request(endpoint, token=account_token)
+            assert {"platform": game["platform"], "license_key": game["license_key"]} in keys
+            other_token = tokens["bob" if username == "alice" else "alice"]
+            try:
+                request(endpoint, token=other_token)
+            except RuntimeError as exc:
+                assert "HTTP 404" in str(exc)
+            else:
+                raise AssertionError("A different account received a license.")
     assert not order_ids["alice"] & order_ids["bob"], "Demo account orders overlap"
+    print("On-demand licenses available only to the order owner: passed")
+
     print("Demo sign-in, orders and library for both accounts: passed")
 
     command_chat = None

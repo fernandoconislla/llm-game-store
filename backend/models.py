@@ -78,14 +78,22 @@ class Order(StrictModel):
     items: list[OrderItem]
 
 
-class LibraryItem(StrictModel):
+class LibrarySummary(StrictModel):
     game_id: int
     title: str
     platform: str
     image: str
-    license_key: str
     order_id: int
     purchased_at: str
+
+
+class LibraryItem(LibrarySummary):
+    license_key: str
+
+
+class IssuedLicense(StrictModel):
+    platform: str
+    license_key: str
 
 
 class PurchaseLine(StrictModel):

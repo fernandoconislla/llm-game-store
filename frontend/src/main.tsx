@@ -1,6 +1,6 @@
 import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { request, coverUrl, day, price, ApiError, type Account, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type LibraryItem, type Order } from './api';
+import { request, coverUrl, day, price, ApiError, type Account, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type LibraryItem, type Order } from './api';
 import './styles.css';
 
 type Session={token:string; account:Account};
@@ -75,7 +75,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
     <div className="offers">{game.offers.map(o=><div className="offer" key={o.platform}><strong>{o.platform}</strong><span>{o.available>0?'In stock':'Out of stock'}</span><strong className="price">{price(o.price)}</strong>
       {!game.purchased&&!order&&o.available>0&&(confirm===o.platform?<div className="actions"><button disabled={!!pending} onClick={()=>void purchase(o.platform)}>{pending?'Placing order…':'Confirm demo purchase'}</button><button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button></div>:<button disabled={!!pending} onClick={()=>session?setConfirm(o.platform):onLogin()}>{session?'Buy (demo)':'Sign in to buy'}</button>)}
     </div>)}</div>
-    {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/library">View your library →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/library">View your library →</a></p>:<p>Demo purchases only. No actual payment required.</p>}
+    {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/orders">View your order →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/library">View your library →</a></p>:<p>Demo purchases only. No actual payment required.</p>}
     {error&&<ErrorNotice error={error}/>}
   </div></section>}</Resource></>;
 }
@@ -108,13 +108,42 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
     <div className="demo-accounts"><h2>Try a demo account</h2><p>These accounts contain fictional store data.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continue as Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continue as Bob</button></div></div>
   </section>;
 }
+function LicenseReveal({session,order,game,onExpired}:{session:Session;order:number;game:number;onExpired:AuthRequired}) {
+  const [keys,setKeys]=useState<IssuedLicense[]>();
+  const [waiting,setWaiting]=useState(false);
+  const [error,setError]=useState('');
+  const active=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{active.current?.abort()},[]);
+  async function toggle() {
+    if(keys){setKeys(undefined);return;}
+    if(active.current)return;
+    const controller=new AbortController();
+    active.current=controller;
+    setWaiting(true);
+    setError('');
+    try {
+      const result=await request<IssuedLicense[]>(`/api/orders/${order}/licenses/${game}`,{token:session.token,signal:controller.signal});
+      if(!controller.signal.aborted)setKeys(result);
+    } catch(e) {
+      if(!controller.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else setError(message(e));}
+    } finally {
+      active.current=null;
+      if(!controller.signal.aborted)setWaiting(false);
+    }
+  }
+  return <div className="license-reveal">
+    <button type="button" className="secondary" disabled={waiting} aria-expanded={!!keys} onClick={()=>void toggle()}>{waiting?'Loading key…':keys?'Hide license key':'Show license key'}</button>
+    {keys&&<ul aria-label="Activation keys">{keys.map((item,i)=><li key={i}><span>{item.platform}: </span><code>{item.license_key}</code></li>)}</ul>}
+    {error&&<ErrorNotice error={error}/>}
+  </div>;
+}
 function Orders({session,revision,onExpired}:{session:Session;revision:number;onExpired:AuthRequired}) {
   const resource=useResource<Order[]>('/api/orders',session.token,revision,onExpired);
-  return <section><span className="eyebrow">YOUR ACCOUNT</span><h1>Orders</h1><Resource resource={resource} label="orders">{orders=>orders.length?<div className="list-stack">{orders.map(order=><article className="list-card" key={order.id}><div className="list-heading"><h2>Order #{order.id}</h2><span className="price">{price(order.total)}</span></div><p>{day(order.created_at)}</p><ul>{order.items.map(item=><li key={item.game_id}><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span></li>)}</ul></article>)}</div>:<p className="notice">You haven’t placed any orders yet.</p>}</Resource></section>;
+  return <section><span className="eyebrow">YOUR ACCOUNT</span><h1>Orders</h1><Resource resource={resource} label="orders">{orders=>orders.length?<div className="list-stack">{orders.map(order=><article className="list-card" key={order.id}><div className="list-heading"><h2>Order #{order.id}</h2><span className="price">{price(order.total)}</span></div><p>{day(order.created_at)}</p><ul>{order.items.map((item,i)=><li key={i}><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span><LicenseReveal session={session} order={order.id} game={item.game_id} onExpired={onExpired}/></li>)}</ul></article>)}</div>:<p className="notice">You haven’t placed any orders yet.</p>}</Resource></section>;
 }
 function Library({session,revision,onExpired}:{session:Session;revision:number;onExpired:AuthRequired}) {
-  const resource=useResource<LibraryItem[]>('/api/library',session.token,revision,onExpired);
-  return <section><span className="eyebrow">YOUR COLLECTION</span><h1>Library</h1><Resource resource={resource} label="library">{games=>games.length?<div className="list-stack">{games.map(game=><article className="list-card library-card" key={game.game_id}><Cover game={game}/><div><h2><a href={'#/games/'+game.game_id}>{game.title}</a></h2><p>{game.platform} · Purchased {day(game.purchased_at)}</p><details><summary>Show license key</summary><code>{game.license_key}</code></details></div></article>)}</div>:<p className="notice">No games in your library yet.</p>}</Resource></section>;
+  const resource=useResource<LibraryItem[]>('/api/library/summary',session.token,revision,onExpired);
+  return <section><span className="eyebrow">YOUR COLLECTION</span><h1>Library</h1><Resource resource={resource} label="library">{games=>games.length?<div className="list-stack">{games.map((game,i)=><article className="list-card library-card" key={game.order_id+'-'+game.game_id+'-'+i}><Cover game={game}/><div><h2><a href={'#/games/'+game.game_id}>{game.title}</a></h2><p>{game.platform} · Purchased {day(game.purchased_at)}</p><LicenseReveal session={session} order={game.order_id} game={game.game_id} onExpired={onExpired}/></div></article>)}</div>:<p className="notice">No games in your library yet.</p>}</Resource></section>;
 }
 function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   const [messages,setMessages]=useState<ChatTurn[]>([]);

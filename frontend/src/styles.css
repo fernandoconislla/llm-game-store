@@ -44,3 +44,6 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .store-shortcuts { margin: .75rem 0; }
 .store-shortcuts summary { cursor: pointer; }
 .store-shortcuts > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.license-reveal { margin-top: .6rem; }
+.license-reveal code { overflow-wrap: anywhere; }

@@ -28,8 +28,17 @@ def test_catalog_and_docs(client):
     schema = client.get("/api/openapi.json").json()
     assert schema["info"]["title"] == "LLM Game Store API"
     paths = {p: methods for p, methods in schema["paths"].items() if not p.startswith("/api/ai/")}
-    assert len(paths) == 6
-    assert sum(len(methods) for methods in paths.values()) == 7
+    assert {path: set(operations) for path, operations in paths.items()} == {
+        "/api/auth/login": {"post"},
+        "/api/me": {"get"},
+        "/api/games": {"get"},
+        "/api/games/{id}": {"get"},
+        "/api/orders": {"get", "post"},
+        "/api/orders/{order_id}/licenses/{game_id}": {"get"},
+        "/api/library": {"get"},
+        "/api/library/summary": {"get"},
+    }
+    assert paths["/api/orders/{order_id}/licenses/{game_id}"]["get"]["security"] == [{"HTTPBearer": []}]
     assert "/api/auth/register" not in paths
     assert client.post("/api/auth/register", json={}).status_code == 404
 

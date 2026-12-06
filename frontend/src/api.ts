@@ -3,7 +3,8 @@ export interface Offer { platform:string; price:number; currency:string; availab
 export interface GameDetail extends Game { description:string; platform:string; offers:Offer[] }
 export interface Account { id:number; name:string; email:string }
 export interface Order { id:number; total:number; currency:string; created_at:string; items:{game_id:number;title:string;price:number;platform:string}[] }
-export interface LibraryItem { game_id:number; title:string; platform:string; image:string; license_key:string; order_id:number; purchased_at:string }
+export interface LibraryItem { game_id:number; title:string; platform:string; image:string; order_id:number; purchased_at:string }
+export interface IssuedLicense { platform:string; license_key:string }
 export interface ChatReply { assistant:string; message:string; conversation_id:string; kb_used:boolean; sources:string[] }
 export interface ChatTurn { role:'user'|'assistant'; content:string }
 export interface ConversationSummary { id:string; title:string; created_at:string }
