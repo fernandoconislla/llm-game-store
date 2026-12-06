@@ -6,6 +6,7 @@ from starlette.concurrency import run_in_threadpool
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, requested_tool, validate
 from .prompts import SYSTEM_PROMPT
+from .store_commands import parse as parse_store_command, render as render_store_result
 
 CONTEXT_BYTES = 2800
 MAX_TOOL_ROUNDS = 2
@@ -49,10 +50,11 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
 
 
 class LevelUpOrchestrator:
-    def __init__(self, history, inference=None, rag=None, shop_reads=None):
+    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False):
         self.history = history
         self.rag = rag
         self.shop_reads = shop_reads
+        self.native_tools = native_tools
         self.inference = inference or OllamaClient()
         self.lock = asyncio.Lock()
 
@@ -64,32 +66,51 @@ class LevelUpOrchestrator:
             # Validate message size before doing retrieval work.
             if len(message.encode("utf-8")) > CONTEXT_BYTES:
                 raise InferenceError(400, "VALIDATION_ERROR", "Message is too large.")
-            hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
-            messages, sources = build_messages(history, message, hits)
-            if self.shop_reads:
-                only = requested_tool(message)
-                prompt = TOOL_SYSTEM_PROMPT
-                if only:
-                    prompt += (
-                        "\nThe customer explicitly asks for " + only + ". Use the supplied function "
-                        "before answering. After receiving its result, answer only from that result "
-                        "and follow the requested reply format."
-                    )
-                tool_messages, tool_sources = build_messages(
-                    history, message, () if only else hits, prompt)
-                try:
-                    async with asyncio.timeout(180):
-                        reply = await self._with_tools(identity, tool_messages, only=only)
-                    sources = tool_sources
-                except ToolsUnsupported:
-                    reply = await self.inference.generate(messages)
-                except TimeoutError as exc:
-                    raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
+            command = parse_store_command(message) if self.shop_reads else None
+            reply_model = self.inference.model
+            if command is not None:
+                name, args = command
+                reply_model, sources = "store-data", []
+                if args is None:
+                    reply = name
+                else:
+                    try:
+                        result = await run_in_threadpool(self.shop_reads, identity, name, args)
+                    except PermissionError as exc:
+                        raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
+                    reply = render_store_result(name, result)
             else:
-                reply = await self.inference.generate(messages)
+                # Keep exact store replies visible in the saved chat, but never feed
+                # account records or catalog content from this command path to Ollama.
+                model_history = [turn for i in range(0, len(history) - 1, 2)
+                                 if parse_store_command(history[i]["content"]) is None
+                                 for turn in history[i:i + 2]]
+                hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
+                messages, sources = build_messages(model_history, message, hits)
+                if self.shop_reads and self.native_tools:
+                    only = requested_tool(message)
+                    prompt = TOOL_SYSTEM_PROMPT
+                    if only:
+                        prompt += (
+                            "\nThe customer explicitly asks for " + only + ". Use the supplied function "
+                            "before answering. After receiving its result, answer only from that result "
+                            "and follow the requested reply format."
+                        )
+                    tool_messages, tool_sources = build_messages(
+                        model_history, message, () if only else hits, prompt)
+                    try:
+                        async with asyncio.timeout(180):
+                            reply = await self._with_tools(identity, tool_messages, only=only)
+                        sources = tool_sources
+                    except ToolsUnsupported:
+                        reply = await self.inference.generate(messages)
+                    except TimeoutError as exc:
+                        raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
+                else:
+                    reply = await self.inference.generate(messages)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply)
-        return {"assistant":"LevelUp","message":reply,"model":self.inference.model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
+        return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
 
     async def _with_tools(self, identity, messages, *, only=None):
         tools = definitions(only)

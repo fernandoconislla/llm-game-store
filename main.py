@@ -13,8 +13,9 @@ def create_app(*, rag=None, **kwargs):
     path = kwargs.get("db_path") or os.environ.get("SQLITE_PATH", "./data/llm-game-store.sqlite")
     history = ConversationManager(lambda: transaction(path))
     pipeline = rag if rag is not None else RagPipeline.from_env()
-    shop_reads = StoreAssistantReads(path) if os.getenv("OLLAMA_TOOLS_ENABLED", "").lower() == "true" else None
-    app = create_store_app(extra_router_factory=lambda auth: create_chat_router(auth, history, pipeline, shop_reads),
+    shop_reads = StoreAssistantReads(path)
+    native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "").lower() == "true"
+    app = create_store_app(extra_router_factory=lambda auth: create_chat_router(auth, history, pipeline, shop_reads, native_tools=native_tools),
                            extra_startup=history.initialize, **kwargs)
     app.openapi_tags.append({
         "name": "LevelUp", "description": "AI assistant, independent of commercial services",

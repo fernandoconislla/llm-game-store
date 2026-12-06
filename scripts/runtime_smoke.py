@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 import time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -24,7 +25,7 @@ def request(path, method="GET", data=None, token=None, timeout=240):
         raise RuntimeError(f"{method} {path}: HTTP {exc.code}: {raw}") from exc
 
 
-def main():
+def main(*, store_only=False):
     with urlopen(BASE + "/", timeout=10) as response:
         page = response.read().decode()
         assert response.status == 200 and "LLM Game Store" in page
@@ -58,6 +59,41 @@ def main():
     assert not order_ids["alice"] & order_ids["bob"], "Demo account orders overlap"
     print("Demo sign-in, orders and library for both accounts: passed")
 
+    command_chat = None
+    try:
+        def command(message):
+            nonlocal command_chat
+            _, result = request("/api/ai/chat", "POST", {
+                "message": message, "conversation_id": command_chat}, tokens["alice"])
+            command_chat = result["conversation_id"]
+            assert result["model"] == "store-data" and not result["kb_used"], result
+            return result["message"]
+
+        _, matching = request("/api/games?q=Nightreign")
+        card, = matching
+        game_id = card["id"]
+        assert f"{card['title']} (ID {game_id})" in command("/search Nightreign")
+        assert card["title"] in command(f"/game {game_id}")
+        _, game = request(f"/api/games/{game_id}")
+        ps5 = next(o for o in game["offers"] if o["platform"] == "PS5")
+        assert f"{ps5['available']} in stock" in command(f"/stock {game_id} PS5")
+        orders = command("/orders")
+        assert all(f"#{oid} " in orders for oid in order_ids["alice"])
+        assert all(f"#{oid} " not in orders for oid in order_ids["bob"])
+        _, library = request("/api/library", token=tokens["alice"])
+        titles = command("/library")
+        assert all(g["title"] in titles and g["license_key"] not in titles for g in library)
+        _, history = request("/api/ai/conversations/" + command_chat, token=tokens["alice"])
+        assert len(history["messages"]) == 10, history
+        print("Direct live catalog, inventory, scoped orders and library in LevelUp: passed")
+    finally:
+        if command_chat:
+            request("/api/ai/conversations/" + command_chat, "DELETE", token=tokens["alice"])
+
+
+    if store_only:
+        return
+
     token = tokens["alice"]
     cid = None
     try:
@@ -90,4 +126,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(store_only="--store-only" in sys.argv[1:])

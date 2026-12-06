@@ -126,6 +126,7 @@ function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   const [pending,setPending]=useState(false);
   const [error,setError]=useState('');
   const controller=useRef<AbortController|null>(null);
+  const chatInput=useRef<HTMLTextAreaElement|null>(null);
   useEffect(()=>()=>{controller.current?.abort()},[]);
   async function send(event:FormEvent) {
     event.preventDefault();
@@ -158,6 +159,10 @@ function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   function reset() { setConversation(undefined);setMessages([]);setDraft('');setError(''); }
   return <section className="chat-panel"><div className="list-heading"><div><span className="eyebrow">STORE ASSISTANT</span><h1>LevelUp</h1></div><button className="secondary" disabled={pending||restoring||(!messages.length&&!draft)} onClick={reset}>New chat</button></div>
     <p>Ask about games, licensing and using the store.</p>
+    <details className="store-shortcuts"><summary>Live store lookups</summary>
+      <p>Pick a shortcut, complete the title or ID if needed, then send. These replies come directly from the store.</p>
+      <div>{[['Search games','/search '],['Game details','/game '],['Check stock','/stock '],['My orders','/orders'],['My library','/library']].map(([label,command])=><button key={command} type="button" className="secondary" disabled={pending||restoring} onClick={()=>{setDraft(command);chatInput.current?.focus();}}>{label}</button>)}</div>
+    </details>
     {history.data&&history.data.length>0&&<label className="history-picker">Previous chats<select value={conversation??''} disabled={pending||restoring} onChange={e=>void restore(e.target.value)}><option value="" disabled>Choose a conversation</option>{history.data.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
     {history.error&&<ErrorNotice error={history.error} retry={history.retry}/>}
     {restoring&&<p role="status">Loading conversation…</p>}
@@ -168,7 +173,7 @@ function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
     </div>
     {pending&&<p role="status">LevelUp is thinking…</p>}
     {error&&<ErrorNotice error={error}/>}
-    <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="chat-input">Message LevelUp</label><textarea id="chat-input" placeholder="Ask LevelUp…" rows={2} maxLength={2000} value={draft} disabled={pending||restoring} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||restoring||!draft.trim()}>Send</button></form>
+    <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="chat-input">Message LevelUp</label><textarea ref={chatInput} id="chat-input" placeholder="Ask LevelUp…" rows={2} maxLength={2000} value={draft} disabled={pending||restoring} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||restoring||!draft.trim()}>Send</button></form>
   </section>;
 }
 const standalone = /^\/chat\/?$/.test(location.pathname);

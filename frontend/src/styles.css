@@ -40,3 +40,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .history-picker{display:flex;align-items:center;gap:12px;margin:0 0 16px}
 .history-picker select{min-width:0;max-width:min(70%,400px);border:1px solid #ffffff55;border-radius:5px;padding:.5rem;background:#151815;color:white;font:inherit}
 .history-picker select:focus-visible{outline:3px solid var(--primary);outline-offset:4px}
+
+.store-shortcuts { margin: .75rem 0; }
+.store-shortcuts summary { cursor: pointer; }
+.store-shortcuts > div { display: flex; flex-wrap: wrap; gap: .5rem; }
