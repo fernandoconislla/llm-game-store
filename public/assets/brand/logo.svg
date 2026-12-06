@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 450" role="img" aria-label="LLM Game Store"><g transform="translate(-32 -5) scale(.51)"><g stroke-linejoin="round" stroke-linecap="round">
+<path d="M371 139C408 109 462 105 508 126C579 95 657 125 692 177C770 177 826 238 827 309C883 351 902 422 870 483C855 518 828 537 797 550C779 621 710 658 642 643L570 643L570 721L482 721L432 636L306 636C226 636 167 584 160 515C105 476 95 400 133 346C120 276 165 214 229 202C254 150 314 121 371 139Z" fill="#39FF14"/>
+<path d="M229 202L292 265H362L414 213V129M133 346H224L279 401M160 515H255L303 467M306 636V566L364 508M692 177L644 225H581M827 309H745L699 263M870 483H782L730 431M642 643V574L693 523M508 126V192" fill="none" stroke="#151815" stroke-width="28"/>
+<circle cx="362" cy="265" r="24" fill="#151815"/>
+<circle cx="279" cy="401" r="24" fill="#151815"/>
+<circle cx="303" cy="467" r="24" fill="#151815"/>
+<circle cx="364" cy="508" r="24" fill="#151815"/>
+<circle cx="581" cy="225" r="24" fill="#151815"/>
+<circle cx="699" cy="263" r="24" fill="#151815"/>
+<circle cx="730" cy="431" r="24" fill="#151815"/>
+<circle cx="693" cy="523" r="24" fill="#151815"/>
+<circle cx="508" cy="192" r="24" fill="#151815"/>
+<path d="M428 278Q405 265 389 281Q376 294 376 318V532Q376 560 395 569Q410 577 432 564L660 437Q686 422 686 404Q686 386 660 371Z" fill="#151815"/>
+<path d="M448 337Q438 332 438 345V492Q438 504 450 498L581 423Q594 415 581 407Z" fill="#FFFFFF"/>
+<path d="M780 557C761 612 708 644 648 627L601 627V578H688L730 536Z" fill="#FFFFFF"/>
+<circle cx="292" cy="265" r="8" fill="#FFFFFF"/>
+<circle cx="224" cy="346" r="8" fill="#FFFFFF"/>
+<circle cx="745" cy="309" r="8" fill="#FFFFFF"/>
+</g></g><text x="470" y="239" font-family="Arial,sans-serif" font-weight="900" font-size="235" letter-spacing="20" fill="#FFFFFF">LLM</text><text x="479" y="340" font-family="Arial,sans-serif" font-weight="800" font-size="108" letter-spacing="12" fill="#39FF14">GAME STORE</text></svg>
