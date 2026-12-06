@@ -7,13 +7,28 @@ COMMANDS = {
     "search": ("search_games", "Use /search followed by a game title (up to 80 characters)."),
     "game": ("get_game_details", "Use /game followed by the ID from a catalog search."),
     "stock": ("check_availability", "Use /stock followed by a game ID and optionally PS5, Xbox Series X|S or PC."),
+    "order": ("get_order_summary", "Use /order for your latest order, or /order followed by its ID."),
     "orders": ("get_orders", "Use /orders without any arguments."),
     "library": ("get_library", "Use /library without any arguments."),
 }
 
 
+LATEST_ORDER = re.compile(
+    r"(?:please )?(?:summarize|show|resúmeme|resume|muestra) (?:me )?(?:my (?:latest|last) order|mi último pedido)[.!?]?",
+    re.IGNORECASE,
+)
+ORDER_BY_ID = re.compile(
+    r"(?:please )?(?:summarize|show|resúmeme|resume|muestra) (?:my order|order|el pedido|mi pedido) #?([0-9]{1,10})[.!?]?",
+    re.IGNORECASE,
+)
+
+
 def parse(message):
-    match = re.fullmatch(r"/(search|game|stock|orders|library)(?:[ \t]+([^\r\n]*))?", message, re.IGNORECASE)
+    if LATEST_ORDER.fullmatch(message):
+        message = "/order"
+    elif natural := ORDER_BY_ID.fullmatch(message):
+        message = "/order " + natural[1]
+    match = re.fullmatch(r"/(search|game|stock|order|orders|library)(?:[ \t]+([^\r\n]*))?", message, re.IGNORECASE)
     if not match:
         return None
     command, value = match[1].lower(), (match[2] or "").strip()
@@ -28,6 +43,10 @@ def parse(message):
         if parts[2]:
             platforms = {p.casefold(): p for p in ("PS5", "Xbox Series X|S", "PC")}
             arguments["platform"] = platforms.get(parts[2].casefold(), parts[2])
+    elif command == "order":
+        if value and not re.fullmatch(r"#?[0-9]{1,10}", value):
+            return usage, None
+        arguments = {"order_id": int(value.lstrip("#"))} if value else {}
     elif value:
         return usage, None
     else:
@@ -55,6 +74,17 @@ def render(name, result):
                      for o in result["offers"])
         if not result["offers"]:
             lines.append("No offer for the requested platform.")
+        return "\n".join(lines)
+    if name == "get_order_summary":
+        if result.get("error") == "ORDER_NOT_FOUND":
+            return "Order not found in your account. Open Orders to check the number."
+        status = "Refunded" if result["status"] == "REFUNDED" else "Purchased"
+        lines = [f"Order #{result['order_id']} · {result['created_at'][:10]} · {status}",
+                 f"Total: {result['currency']} {result['total']:.2f}"]
+        lines.extend(f"{item['title']} · {item['platform']}" for item in result["items"])
+        if result["has_more_items"]:
+            lines.append("Open Orders to see all items.")
+        lines.append("For billing details, open Account. For activation keys, open Orders.")
         return "\n".join(lines)
     if name == "get_orders":
         lines = [f"Order #{o['order_id']} · {o['currency']} {o['total']:.2f}" + (" · Refunded" if o.get("status") == "REFUNDED" else "") for o in result["orders"]]

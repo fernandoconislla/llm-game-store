@@ -1,6 +1,6 @@
 import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { request, coverUrl, day, price, ApiError, type Account, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type LibraryItem, type Order, type RefundState } from './api';
+import { request, coverUrl, day, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type LibraryItem, type Order, type RefundState } from './api';
 import './styles.css';
 
 type Session={token:string; account:Account};
@@ -94,7 +94,7 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
     try {
       const {token}=await request<{token:string}>('/api/auth/login',{signal:c.signal,body:{email:demo??email,password:demo?'LLMGameStoreDemo!':password}});
       const account=await request<Account>('/api/me',{token,signal:c.signal});
-      if(!c.signal.aborted)onSuccess({token,account});
+      if(!c.signal.aborted)onSuccess({token,account:{id:account.id,name:account.name,email:account.email}});
     } catch(e) { if(!c.signal.aborted)setError(message(e)); }
     finally { if(!c.signal.aborted)setPending(false); }
   }
@@ -181,6 +181,16 @@ function Library({session,revision,onExpired}:{session:Session;revision:number;o
   const resource=useResource<LibraryItem[]>('/api/library/summary',session.token,revision,onExpired);
   return <section><span className="eyebrow">YOUR COLLECTION</span><h1>Library</h1><Resource resource={resource} label="library">{games=>games.length?<div className="list-stack">{games.map((game,i)=><article className="list-card library-card" key={game.order_id+'-'+game.game_id+'-'+i}><Cover game={game}/><div><h2><a href={'#/games/'+game.game_id}>{game.title}</a></h2><p>{game.platform} · Purchased {day(game.purchased_at)}</p><LicenseReveal session={session} order={game.order_id} game={game.game_id} initialReveal={game.first_revealed_at} onExpired={onExpired}/></div></article>)}</div>:<p className="notice">No games in your library yet.</p>}</Resource></section>;
 }
+function AccountDetails({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
+  const resource=useResource<AccountProfile>('/api/me',session.token,0,onExpired);
+  return <section className="auth-panel"><span className="eyebrow">YOUR ACCOUNT</span><h1>Account</h1>
+    <Resource resource={resource} label="account">{profile=><dl>
+      <dt>Name</dt><dd>{profile.name}</dd><dt>Email</dt><dd>{profile.email}</dd>
+      <dt>Phone</dt><dd>{profile.phone??'Not set'}</dd>
+      <dt>Billing address</dt><dd>{profile.billing_address??'Not set'}</dd>
+    </dl>}</Resource>
+  </section>;
+}
 function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   const [messages,setMessages]=useState<ChatTurn[]>([]);
   const [conversation,setConversation]=useState<string>();
@@ -226,7 +236,7 @@ function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
     <p>Ask about games, licensing and using the store.</p>
     <details className="store-shortcuts"><summary>Live store lookups</summary>
       <p>Pick a shortcut, complete the title or ID if needed, then send. For demo refunds, type “Refund order #…” with the number from Orders.</p>
-      <div>{[['Search games','/search '],['Game details','/game '],['Check stock','/stock '],['My orders','/orders'],['My library','/library']].map(([label,command])=><button key={command} type="button" className="secondary" disabled={pending||restoring} onClick={()=>{setDraft(command);chatInput.current?.focus();}}>{label}</button>)}</div>
+      <div>{[['Search games','/search '],['Game details','/game '],['Check stock','/stock '],['Latest order','/order'],['My orders','/orders'],['My library','/library']].map(([label,command])=><button key={command} type="button" className="secondary" disabled={pending||restoring} onClick={()=>{setDraft(command);chatInput.current?.focus();}}>{label}</button>)}</div>
     </details>
     {history.data&&history.data.length>0&&<label className="history-picker">Previous chats<select value={conversation??''} disabled={pending||restoring} onChange={e=>void restore(e.target.value)}><option value="" disabled>Choose a conversation</option>{history.data.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
     {history.error&&<ErrorNotice error={history.error} retry={history.retry}/>}
@@ -245,7 +255,7 @@ const standalone = /^\/chat\/?$/.test(location.pathname);
 const landingRoute = standalone ? '#/levelup' : '#/';
 
 function pageRoute() {
-  if (standalone) return location.hash === '#/login' ? '#/login' : landingRoute;
+  if (standalone) return ['#/login','#/account','#/orders'].includes(location.hash) ? location.hash : landingRoute;
   return location.hash || landingRoute;
 }
 
@@ -263,7 +273,7 @@ function App(){
   const onExpired=useCallback(()=>{setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
-  const accountSection=['#/orders','#/library','#/levelup'].includes(route);
+  const accountSection=['#/orders','#/library','#/levelup','#/account'].includes(route);
   const nav=[['#/','Store'],['#/library','Library'],['#/orders','Orders'],['#/levelup','LevelUp']];
   function signedIn(value:Session){
     setSession(value);
@@ -272,13 +282,14 @@ function App(){
   }
   return <>
     <header><div className="header-inner"><a href={standalone?'/chat':'#/'} aria-label={standalone?'LevelUp home':'LLM Game Store home'}><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
-      <nav aria-label="Main navigation">{standalone?<a href="/">Open store</a>:nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><button className="secondary" onClick={()=>{setSession(null);location.hash=landingRoute}}>Sign out</button></>:!standalone&&<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      <nav aria-label="Main navigation">{standalone?<><a href="#/levelup">LevelUp</a><a href="#/orders">Orders</a><a href="/">Open store</a></>:nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
+      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>{setSession(null);location.hash=landingRoute}}>Sign out</button></>:!standalone&&<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
     <main>{id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?standalone?<section className="auth-panel"><span className="eyebrow">STORE ASSISTANT</span><h1>LevelUp</h1><p>Ask about games, licensing and using the store. Sign in to keep your conversations and access your account information.</p><button onClick={onLogin}>Sign in to LevelUp</button></section>
         :<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
+        :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
         :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
         :route==='#/library'?<Library key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
         :<LevelUp key={session.account.id} session={session} onExpired={onExpired}/>

@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, requested_tool, validate
-from .prompts import SYSTEM_PROMPT
+from .prompts import PRIVACY_GUIDANCE, SYSTEM_PROMPT
 from .refund_chat import refund_intent
 from .store_commands import parse as parse_store_command, render as render_store_result
 
@@ -96,10 +96,10 @@ class LevelUpOrchestrator:
                                  and refund_intent(history[i]["content"]) is None
                                  for turn in history[i:i + 2]]
                 hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
-                messages, sources = build_messages(model_history, message, hits)
+                messages, sources = build_messages(model_history, message, hits, SYSTEM_PROMPT + PRIVACY_GUIDANCE)
                 if self.shop_reads and self.native_tools:
                     only = requested_tool(message)
-                    prompt = TOOL_SYSTEM_PROMPT
+                    prompt = TOOL_SYSTEM_PROMPT + PRIVACY_GUIDANCE
                     if only:
                         prompt += (
                             "\nThe customer explicitly asks for " + only + ". Use the supplied function "

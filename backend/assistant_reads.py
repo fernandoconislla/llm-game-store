@@ -25,6 +25,9 @@ class StoreAssistantReads:
             if name in ("get_game_details", "check_availability"):
                 return self._game(db, arguments["game_id"], arguments.get("platform"),
                                   only_availability=name == "check_availability")
+            if name == "get_order_summary":
+                orders = self._orders(db, user_id, order_id=arguments.get("order_id"), limit=1)["orders"]
+                return orders[0] if orders else {"error": "ORDER_NOT_FOUND"}
             if name == "get_orders":
                 return self._orders(db, user_id)
             if name == "get_library":
@@ -68,13 +71,13 @@ class StoreAssistantReads:
             result["description"] = game["description"][:500]
         return result
 
-    def _orders(self, db, user_id):
+    def _orders(self, db, user_id, *, order_id=None, limit=LIMIT):
         rows = db.execute(
-            """SELECT id, total_cents, created_at, refunded_at FROM orders WHERE user_id=?
-            ORDER BY id DESC LIMIT ?""", (user_id, LIMIT + 1)
+            """SELECT id, total_cents, created_at, refunded_at FROM orders WHERE user_id=? AND (? IS NULL OR id=?)
+            ORDER BY id DESC LIMIT ?""", (user_id, order_id, order_id, limit + 1)
         ).fetchall()
         orders = []
-        for row in rows[:LIMIT]:
+        for row in rows[:limit]:
             items = db.execute(
                 """SELECT oi.game_id,oi.title,oi.platform,oi.price_cents FROM order_items oi
                 JOIN orders o ON o.id=oi.order_id WHERE o.user_id=? AND o.id=?
@@ -88,4 +91,4 @@ class StoreAssistantReads:
                           for item in items[:LIMIT]],
                 "has_more_items": len(items) > LIMIT,
             })
-        return {"orders": orders, "has_more": len(rows) > LIMIT}
+        return {"orders": orders, "has_more": len(rows) > limit}

@@ -2,6 +2,7 @@ export interface Game { id:number; title:string; price:number; currency:string; 
 export interface Offer { platform:string; price:number; currency:string; available:number }
 export interface GameDetail extends Game { description:string; platform:string; offers:Offer[] }
 export interface Account { id:number; name:string; email:string }
+export interface AccountProfile extends Account { phone:string|null; billing_address:string|null }
 export interface Order { id:number; total:number; currency:string; created_at:string; refunded_at:string|null; items:{game_id:number;title:string;price:number;platform:string;first_revealed_at:string|null}[] }
 export interface LibraryItem { game_id:number; title:string; platform:string; image:string; order_id:number; purchased_at:string; first_revealed_at:string|null }
 export interface IssuedLicense { platform:string; license_key:string; first_revealed_at:string }

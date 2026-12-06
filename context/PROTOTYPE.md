@@ -60,3 +60,9 @@ For new single-game purchases, an eligible order can be refunded within 14 days 
 Local evidence: 67 Python checks passed; TypeScript and the production React bundle compiled; the store and refund smoke tests passed over real FastAPI/SQLite. Chromium exercised typed chat confirmation, a visible `Refunded` order, disclosure from Orders, and denial through the web and LevelUp. These refund tests do not require model inference. The GitHub runtime workflow independently verifies ordinary Mistral/RAG chat together with the new live refund smoke.
 
 GitHub Actions on [`0744e24`](https://github.com/fernandoconislla/llm-game-store/commit/0744e248d51d9caec522b7babda63e1d630857c9) passed [all 67 backend checks](https://github.com/fernandoconislla/llm-game-store/actions/runs/47706159835) and [the Docker runtime](https://github.com/fernandoconislla/llm-game-store/actions/runs/47706159825). The Docker run separately confirmed real Mistral/RAG chat and persisted history, then tested both outcomes of the deterministic refund workflow over HTTP. No permanent deployment or real payment is part of this revision.
+
+## Private order summaries in LevelUp
+
+LevelUp can summarize the authenticated customer's latest or specific order without moving billing details, contact details, or activation keys into chat. Account shows the owner's profile with a private, uncached response. Orders keeps keys behind the existing reveal flow. See [LLM02 and the draft LLM03](OWASP_LLM_2026.md). LLM03 is not implemented.
+
+Local evidence: 70 Python tests passed, including a synthetic billing-address marker checked in both Ollama requests and persisted chat, live HTTP store/refund smoke tests, the production React build, and Chromium navigation from standalone chat to Account and Orders in the same session. The model-transport regression test uses simulated inference; Docker CI independently verifies ordinary Mistral chat and the direct summary.

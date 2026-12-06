@@ -160,7 +160,8 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
              responses={401: ERRORS[401]},
              openapi_extra={"responses": {"200": {"content": {"application/json": {
                  "example": ALICE_PROFILE_EXAMPLE}}}}})
-    def me(user: Annotated[sqlite3.Row, Depends(get_user)]):
+    def me(response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):
+        response.headers["Cache-Control"] = "private, no-store"
         return dict(user)
 
     @app.get("/api/games", response_model=list[Game], tags=["Games"],

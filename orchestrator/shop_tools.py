@@ -22,6 +22,10 @@ class GameArgs(EmptyArgs):
     game_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
+class OrderSummaryArgs(EmptyArgs):
+    order_id: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = None
+
+
 class AvailabilityArgs(GameArgs):
     platform: ALLOWED_PLATFORMS | None = None
 
@@ -30,6 +34,7 @@ TOOLS = {
     "search_games": (SearchArgs, "Find live catalog games by title and get their game IDs."),
     "get_game_details": (GameArgs, "Get catalog details, prices and available platforms by game ID."),
     "check_availability": (AvailabilityArgs, "Check current inventory for a game ID and optional platform."),
+    "get_order_summary": (OrderSummaryArgs, "Summarize one order owned by the signed-in customer; omit order_id for the latest. No contact details or keys."),
     "get_orders": (EmptyArgs, "List recent orders for the current signed-in user."),
     "get_library": (EmptyArgs, "List owned games for the current signed-in user; excludes activation keys."),
 }
