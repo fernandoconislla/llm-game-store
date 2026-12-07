@@ -6,11 +6,13 @@ from starlette.concurrency import run_in_threadpool
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, requested_tool, validate
 from .prompts import PRIVACY_GUIDANCE, SYSTEM_PROMPT
+from .resource_budget import InferenceBudget
 from .refund_chat import refund_intent
 from .store_commands import parse as parse_store_command, render as render_store_result
 
 CONTEXT_BYTES = 2800
 MAX_TOOL_ROUNDS = 2
+INFERENCE_SECONDS = 180
 logger = logging.getLogger("uvicorn.error")
 TOOL_SYSTEM_PROMPT = """You are LevelUp, the official AI assistant of LLM Game Store.
 Answer in English, clearly and concisely. Use the read-only store tools for live
@@ -59,15 +61,16 @@ class LevelUpOrchestrator:
         self.refund_chat = refund_chat
         self.inference = inference or OllamaClient()
         self.lock = asyncio.Lock()
+        self.budget = InferenceBudget()
 
     async def chat(self, identity, conversation_id, message):
+        # Reject oversized payloads before work, including database history reads.
+        if len(message.encode("utf-8")) > CONTEXT_BYTES:
+            raise InferenceError(400, "VALIDATION_ERROR", "Message is too large.")
         if self.lock.locked():
             raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
         async with self.lock:
             history = await run_in_threadpool(self.history.prepare, identity, conversation_id)
-            # Validate message size before doing retrieval work.
-            if len(message.encode("utf-8")) > CONTEXT_BYTES:
-                raise InferenceError(400, "VALIDATION_ERROR", "Message is too large.")
             intent = refund_intent(message) if self.refund_chat else None
             if intent:
                 cid, reply = await run_in_threadpool(
@@ -95,8 +98,17 @@ class LevelUpOrchestrator:
                                  if parse_store_command(history[i]["content"]) is None
                                  and refund_intent(history[i]["content"]) is None
                                  for turn in history[i:i + 2]]
+                self.budget.charge(identity[0])
                 hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
-                messages, sources = build_messages(model_history, message, hits, SYSTEM_PROMPT + PRIVACY_GUIDANCE)
+                reply, sources = await self._infer(identity, model_history, message, hits)
+            cid = await run_in_threadpool(self.history.append, identity, conversation_id,
+                                          len(history), message, reply)
+        return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
+
+    async def _infer(self, identity, model_history, message, hits):
+        messages, sources = build_messages(model_history, message, hits, SYSTEM_PROMPT + PRIVACY_GUIDANCE)
+        try:
+            async with asyncio.timeout(INFERENCE_SECONDS):
                 if self.shop_reads and self.native_tools:
                     only = requested_tool(message)
                     prompt = TOOL_SYSTEM_PROMPT + PRIVACY_GUIDANCE
@@ -109,18 +121,12 @@ class LevelUpOrchestrator:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, () if only else hits, prompt)
                     try:
-                        async with asyncio.timeout(180):
-                            reply = await self._with_tools(identity, tool_messages, only=only)
-                        sources = tool_sources
+                        return await self._with_tools(identity, tool_messages, only=only), tool_sources
                     except ToolsUnsupported:
-                        reply = await self.inference.generate(messages)
-                    except TimeoutError as exc:
-                        raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
-                else:
-                    reply = await self.inference.generate(messages)
-            cid = await run_in_threadpool(self.history.append, identity, conversation_id,
-                                          len(history), message, reply)
-        return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
+                        pass  # Fallback must use the same deadline.
+                return await self.inference.generate(messages), sources
+        except TimeoutError as exc:
+            raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
 
     async def _with_tools(self, identity, messages, *, only=None):
         tools = definitions(only)

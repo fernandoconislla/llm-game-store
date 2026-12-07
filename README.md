@@ -14,6 +14,26 @@ An educational LLM security laboratory built around the fictional LLM Game Store
 
 The commercial backend was adapted from the separate [SIMA Store](https://github.com/fernandoconislla/sima-store) Android lab; LLM Game Store is an independent application with its own identity.
 
+## OWASP scenario lab
+
+Start the storefront locally, then open **OWASP Lab** in the footer or visit
+`http://localhost:8800/owasp-lab/` (use your configured store port).
+The lab has ten Spanish exercises, each with a fictional comparison and runnable
+reference checks. It works without signing in and makes no calls to Ollama, the
+store API, or the commercial database. The illustrative failure paths are not
+live vulnerabilities. Use localhost or HTTPS so the browser can run its built-in
+integrity check.
+
+Run the reference tests with Node.js 24:
+
+```sh
+node --test tests/owasp-lab/scenarios.test.mjs
+```
+
+See the [scenario designs and implementation status](context/OWASP_LLM_2026.md)
+for the differences between a local simulation and defenses verified in the
+storefront. A passing lab simulation is not a runtime security certification.
+
 ## AI assistant
 
 **LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated multi-turn API calls the local Ollama service using Mistral 7B. Its system prompt is maintained in `orchestrator/prompts.py`. Native read-only store tools are opt-in, using `OLLAMA_TOOLS_ENABLED=true` with a compatible local model. They expose bounded catalog, availability, and authenticated order/library summaries, not credentials or license keys. The default Mistral configuration uses the existing chat and RAG path.

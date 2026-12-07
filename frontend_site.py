@@ -1,4 +1,4 @@
-"""Serve the compiled storefront and standalone LevelUp shell."""
+"""Serve the built storefront, LevelUp, and isolated educational lab."""
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -17,6 +17,10 @@ def mount_frontend(app: FastAPI) -> None:
     assets = BUILD_DIR / "assets"
     if assets.is_dir():
         app.mount("/assets", StaticFiles(directory=assets), name="storefront-assets")
+
+    lab = BUILD_DIR / "owasp-lab"
+    if (lab / "index.html").is_file():
+        app.mount("/owasp-lab", StaticFiles(directory=lab, html=True), name="owasp-lab")
 
     @app.get("/chat", include_in_schema=False)
     @app.get("/", include_in_schema=False)

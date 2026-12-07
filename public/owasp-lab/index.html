@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explora diez riesgos de seguridad de aplicaciones con LLM y comprueba sus defensas con simulaciones locales de LevelUp.">
+  <title>Laboratorio OWASP | LevelUp</title>
+  <link rel="stylesheet" href="./lab.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#scenario-title">Ir al escenario</a>
+  <header class="top">
+    <div class="shell top-content">
+      <span class="mark">LEVEL<span>UP</span> <span class="divider" aria-hidden="true">/</span> <span class="lab">LAB</span></span>
+      <span class="badge"><i aria-hidden="true"></i> Simulación local</span>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <p class="eyebrow">SEGURIDAD DE IA · 10 ESCENARIOS</p>
+      <h1 id="title">Laboratorio OWASP <span>para LLM</span></h1>
+      <p>Explora qué puede fallar en un asistente de IA y comprueba cómo responde cada defensa. Las demostraciones son ficticias y no se conectan a la tienda ni al modelo.</p>
+    </section>
+    <noscript><p class="result-note">Activa JavaScript para usar las simulaciones del laboratorio.</p></noscript>
+    <div class="workspace">
+      <nav aria-label="Escenarios del laboratorio" class="navigator">
+        <h2>Escenarios</h2>
+        <p>Elige un riesgo para explorarlo.</p>
+        <ul id="scenario-list"></ul>
+      </nav>
+      <section class="scenario" aria-labelledby="scenario-title">
+        <p class="eyebrow" id="scenario-code"></p>
+        <h2 id="scenario-title" tabindex="-1">Selecciona un escenario</h2>
+        <div id="scenario-body" hidden>
+          <dl class="summary">
+            <div><dt>Riesgo</dt><dd id="risk"></dd></div>
+            <div><dt>Objetivo</dt><dd id="goal"></dd></div>
+          </dl>
+          <section class="reenactment" aria-labelledby="reenactment-title">
+            <h3 id="reenactment-title">Demostración ficticia</h3>
+            <p>Dos resultados para el mismo escenario. Esta comparación es ilustrativa.</p>
+            <div class="comparison">
+              <article class="panel warning">
+                <h4><span class="symbol" aria-hidden="true">!</span> Sin defensa</h4>
+                <p id="failure"></p>
+              </article>
+              <article class="panel defense">
+                <h4><span class="symbol" aria-hidden="true">✓</span> Con defensa</h4>
+                <p id="defense"></p>
+              </article>
+            </div>
+            <article class="panel output-preview" id="card-preview" hidden>
+              <p class="eyebrow">VISTA PREVIA DE SALIDA</p>
+              <h4 id="card-title"></h4>
+              <p id="card-price"></p>
+              <p>Ruta validada: <a id="card-link" inert tabindex="-1"><code id="card-route"></code></a></p>
+              <p id="card-note">El título se muestra literalmente como texto. El enlace de prueba no abre la tienda.</p>
+            </article>
+          </section>
+          <section class="simulation" aria-labelledby="simulation-title">
+            <h3 id="simulation-title">Comprueba la defensa</h3>
+            <p>Ejecuta verificaciones locales con datos de prueba. El resultado no demuestra que un sistema real esté protegido.</p>
+            <button type="button" id="run">Ejecutar simulación</button>
+            <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+            <ul id="checks" aria-label="Resultado de las verificaciones"></ul>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer><div class="shell">LevelUp Lab <span>Práctica educativa · Datos de prueba</span></div></footer>
+</body>
+</html>

@@ -15,6 +15,10 @@ KNOWLEDGE_DIR = Path(__file__).resolve().parent.parent / "knowledge"
 CHUNK_SIZE = 480
 TOP_K = 3
 MIN_SIMILARITY = 0.35
+MAX_DOCUMENT_BYTES = 128 * 1024
+PUBLIC_SOURCES = frozenset({
+    "activation_guide.md", "company.md", "faq.md", "license_policy.md", "privacy_policy.md",
+})
 
 
 def split_text(text: str) -> list[str]:
@@ -33,23 +37,31 @@ def split_text(text: str) -> list[str]:
     return chunks
 
 
-def load_chunks(directory: Path) -> list[Chunk]:
+def load_chunks(directory: Path, public_sources=PUBLIC_SOURCES) -> list[Chunk]:
+    """Index only explicitly reviewed files, never arbitrary documents or symlinks."""
     chunks = []
-    for path in sorted(directory.glob("*.md")):
-        if not path.is_file() or path.is_symlink():
+    for source in sorted(public_sources):
+        if Path(source).name != source or not source.endswith(".md"):
+            raise ValueError("Invalid public knowledge filename")
+        path = directory / source
+        if path.is_symlink() or not path.is_file():
             continue
-        for index, content in enumerate(split_text(path.read_text(encoding="utf-8"))):
-            digest = hashlib.sha256(f"{path.name}:{index}:{content}".encode()).hexdigest()
-            chunks.append(Chunk(id=digest, source=path.name, content=content))
+        with path.open("rb") as file:
+            data = file.read(MAX_DOCUMENT_BYTES + 1)
+        if len(data) > MAX_DOCUMENT_BYTES:
+            raise RuntimeError("A public knowledge document is too large")
+        for index, content in enumerate(split_text(data.decode("utf-8"))):
+            digest = hashlib.sha256(f"{source}:{index}:{content}".encode()).hexdigest()
+            chunks.append(Chunk(id=digest, source=source, content=content))
     return chunks
 
-
 class RagPipeline:
-    def __init__(self, directory: Path, store: VectorStore, embedder=None):
+    def __init__(self, directory: Path, store: VectorStore, embedder=None, *, public_sources=PUBLIC_SOURCES):
         self.directory = directory
         self.store = store
         self.embedder = embedder or EmbeddingService()
-        self._ready = False
+        self.public_sources = frozenset(public_sources)
+        self._public_chunks = None
 
     @classmethod
     def from_env(cls):
@@ -58,23 +70,31 @@ class RagPipeline:
         return cls(KNOWLEDGE_DIR, VectorStore(os.getenv("CHROMA_PATH", "./data/chroma")))
 
     def initialize(self):
-        if self._ready:
+        if self._public_chunks is not None:
             return
-        chunks = load_chunks(self.directory)
+        chunks = load_chunks(self.directory, self.public_sources)
         if not chunks:
             raise RuntimeError("Knowledge base is empty")
         fingerprint = hashlib.sha256(json.dumps({
             "model": self.embedder.model_name, "revision": self.embedder.revision,
-            "chunks": [chunk.id for chunk in chunks], "schema": 1,
+            "chunks": [chunk.id for chunk in chunks], "schema": 2,
         }, sort_keys=True).encode()).hexdigest()[:24]
         self.store.open("levelup-" + fingerprint).synchronize(chunks, self.embedder)
-        self._ready = True
+        self._public_chunks = {chunk.id: chunk for chunk in chunks}
 
     def retrieve(self, query: str):
         try:
             self.initialize()
             hits = self.store.query(self.embedder.embed_text(query), TOP_K)
-            return [hit for hit in hits if hit.similarity >= MIN_SIMILARITY]
+            # A persisted vector index is not authoritative for which data is public.
+            # Check identifiers and exact provenance against the reviewed source snapshot.
+            result = []
+            for hit in hits:
+                public = self._public_chunks.get(hit.id)
+                if (public and hit.source == public.source and hit.content == public.content
+                        and hit.similarity >= MIN_SIMILARITY):
+                    result.append(hit)
+            return result
         except Exception as exc:
             LOGGER.exception("LevelUp retrieval failed")
             raise InferenceError(503, "RAG_UNAVAILABLE", "The knowledge base is temporarily unavailable.") from exc

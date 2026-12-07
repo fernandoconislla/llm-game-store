@@ -68,3 +68,23 @@ LevelUp can summarize the authenticated customer's latest or specific order with
 Local evidence: 70 Python tests passed, including a synthetic billing-address marker checked in both Ollama requests and persisted chat, live HTTP store/refund smoke tests, the production React build, and Chromium navigation from standalone chat to Account and Orders in the same session. The model-transport regression test uses simulated inference; Docker CI independently verifies ordinary Mistral chat and the direct summary.
 
 GitHub Actions verification of [`63bcbab`](https://github.com/fernandoconislla/llm-game-store/commit/63bcbabb8dbc2d80bd133ea45ff717a60cfacb3c): [70 backend and model-transport checks passed](https://github.com/fernandoconislla/llm-game-store/actions/runs/47707806009), and [the Docker integration passed](https://github.com/fernandoconislla/llm-game-store/actions/runs/47707806102). The Docker job checked the authenticated direct order summary without the demo address or key, Mistral/RAG conversation and history separately, and both demo refund outcomes. The optional model-native tool path is covered with a controlled Ollama transport in contract tests, not certified by an experimental live-tool run. No permanent deployment was provisioned.
+
+## Estado del laboratorio OWASP
+
+- La tienda ofrece **OWASP Lab** en el pie de página; la ruta es `/owasp-lab/`.
+  Los diez ejercicios se ejecutan con datos aislados en el navegador. Los
+  desenlaces defectuosos son recreaciones inertes, no vías de ataque de la tienda.
+- LLM01 y LLM02 conservan sus flujos defensivos reales. LLM06 y LLM09 tienen
+  controles concretos adicionales en el orquestador: admisión de inferencia por
+  cuenta y plazos acotados; lista revisada de fuentes públicas y validación de
+  resultados recuperados. Estos controles no son límites distribuidos ni un
+  detector de secretos dentro de documentos aprobados.
+- Para ejecutar las comprobaciones del laboratorio: `node --test tests/owasp-lab/scenarios.test.mjs`.
+  [Definiciones y alcance escenario por escenario](OWASP_LLM_2026.md#estado-actual-de-la-aplicación-y-del-laboratorio).
+
+**Validación local:** compilación TypeScript/Vite; 74 pruebas Python y 13 pruebas
+Node aprobadas; los diez ejercicios comprobados en Chromium (390 px y 1280 px)
+contra FastAPI, sin errores del navegador ni llamadas externas o al API desde
+el laboratorio. Las comprobaciones HTTP del catálogo y las cuentas demo,
+la consulta directa de LevelUp y el flujo de devolución también pasaron. Esta
+verificación local no ejecutó inferencia con Ollama.

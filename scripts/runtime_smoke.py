@@ -41,6 +41,14 @@ def main(*, store_only=False):
     with urlopen(BASE + "/chat", timeout=10) as response:
         assert response.status == 200 and bundle.group(1) in response.read().decode()
     print("Production storefront, standalone chat shell, assets and catalog: passed")
+    with urlopen(BASE + "/owasp-lab/", timeout=10) as response:
+        lab = response.read().decode()
+        assert response.status == 200 and 'id="scenario-list"' in lab
+        assert "connect-src 'none'" in lab
+    for name in ("app.mjs", "scenarios.mjs", "lab.css"):
+        with urlopen(BASE + "/owasp-lab/" + name, timeout=10) as response:
+            assert response.status == 200 and response.read(1), name
+    print("Built OWASP Lab shell and assets: passed")
     tokens = {}
     for username in ("alice", "bob"):
         _, login = request("/api/auth/login", "POST", {

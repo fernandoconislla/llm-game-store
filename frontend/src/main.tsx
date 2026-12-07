@@ -294,7 +294,7 @@ function App(){
         :route==='#/library'?<Library key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
         :<LevelUp key={session.account.id} session={session} onExpired={onExpired}/>
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
-    <footer><span>{standalone?'LevelUp':'LLM Game Store'}</span><span>{standalone?'LLM Game Store assistant':'Educational lab · Simulated purchases'}</span></footer>
+    <footer><span>{standalone?'LevelUp':'LLM Game Store'}</span><a href="/owasp-lab/">OWASP Lab</a><span>{standalone?'LLM Game Store assistant':'Educational lab · Simulated purchases'}</span></footer>
   </>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);

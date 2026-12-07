@@ -41,7 +41,9 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
     orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools, refund_chat=refund_chat)
 
     def error(exc):
-        return JSONResponse(status_code=exc.status, content={"error":exc.code,"message":exc.message})
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
+        return JSONResponse(status_code=exc.status, headers=headers,
+                            content={"error": exc.code, "message": exc.message})
 
     @router.post("/chat", response_model=ChatResponse,
                  summary="Send a message to LevelUp",
@@ -51,8 +53,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
         try:
             return await orchestrator.chat(identity, data.conversation_id, data.message)
         except InferenceError as exc:
-            return JSONResponse(status_code=exc.status, content={
-                "error": exc.code, "message": exc.message})
+            return error(exc)
 
     @router.get("/conversations", responses={401: {"model": Error}})
     def conversations(identity=Depends(auth_dependency)):
