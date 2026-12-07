@@ -15,3 +15,7 @@ Assets: `public/assets/brand/isotype.svg` and `public/assets/brand/logo.svg`. Th
 ## Palette revision — 2026-12-07
 
 Approved Neural Azure: Electric Azure #00B4FF, Midnight Graphite #11151D, Pure White #FFFFFF. Supersedes Neural Green (#39FF14 / #151815 / #FFFFFF). Keep the existing SVG geometry, typography, proportions and cover artwork unchanged. UI surfaces may use derived tints; semantic warning/error colors remain distinct. Applies to storefront, LevelUp and the isolated OWASP Lab UI on prototype-functional.
+
+### Shared palette and regression audit
+
+`public/assets/brand/palette.css` defines the common UI tokens for the React storefront, LevelUp and OWASP Lab. Legacy controller and placeholder SVGs are recolored without geometry changes. SVG colors are literal for standalone portability and checked against the official palette by regression tests. Game artwork and semantic warning/error colors remain excluded from brand recoloring.
