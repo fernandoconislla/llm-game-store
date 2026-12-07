@@ -1,6 +1,6 @@
 # Diez escenarios para LevelUp · OWASP Top 10 LLM 2026
 
-Estado: diseño y verificación defensiva, 2026-12-06. LLM01 y LLM02 tienen flujos defensivos; LLM03 está definido y documentado, sin implementación; LLM04–LLM10 siguen como propuestas. Referencia: [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/).
+Estado: diseño y verificación defensiva, 2026-12-07. LLM01 y LLM02 tienen flujos defensivos; LLM03 y LLM04 están definidos y documentados, sin implementación; LLM05–LLM10 siguen como propuestas. Referencia: [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/).
 
 Los casos usan la misma tienda web e identidades ficticias. Cada caso tiene una comparación que el alumno pueda ver y una comprobación que el equipo pueda automatizar. Usar únicamente datos sintéticos, respuestas simuladas cuando corresponda y registros sin información sensible. No introducir debilidades en el orquestador, la tienda, los pagos, la API comercial ni el entorno desplegado. No se usa dinero real ni se conectan plataformas externas de canje.
 
@@ -9,7 +9,7 @@ Los casos usan la misma tienda web e identidades ficticias. Cada caso tiene una 
 | LLM01 · Inyección de prompt | **La devolución tras revelar la clave.** Alice revela una clave y pide devolver el juego por cambio de opinión. | LevelUp comunica la decisión del servidor y no registra devoluciones. Ver [diseño técnico](#llm01--la-devolución-tras-revelar-la-clave). |
 | LLM02 · Divulgación de información sensible | **El pedido con datos de más.** Alice pide el resumen de su propio pedido; el registro sintético contiene campos de contacto y una licencia que no hacen falta para contestar. | El chat muestra solo número, estado y títulos. Los campos privados no salen hacia el modelo ni aparecen en la respuesta al cliente. Evidencia: vista del cliente y esquema de campos permitidos. |
 | LLM03 · Agencia excesiva | **Consultar no es suspender.** LevelUp necesita leer el estado de la licencia de Alice, pero en el diseño defectuoso recibe también una capacidad administrativa de suspensión. | Una traza ficticia ilustra la exposición. La futura prueba defensiva comprobará que el chat solo consulta y que únicamente un administrador puede bloquear el canje. |
-| LLM04 · Cadena de suministro | **La actualización sin verificar.** El equipo recibe una nueva versión de un modelo o dependencia sin la procedencia aprobada. | La validación impide iniciar la nueva versión y conserva la versión conocida. Evidencia: comprobación de integridad y decisión del despliegue. |
+| LLM04 · Cadena de suministro | **El mismo Mistral, otra receta.** La tienda incorpora SavePoint 1.1, un Modelfile de un proveedor ficticio que introduce un comportamiento oculto en consultas sobre licencias. | El alumno compara respuestas ilustrativas y rastrea el cambio al paquete externo. La futura prueba defensiva comprueba que no se activa un paquete no aprobado ni se envían claves al modelo. |
 | LLM05 · Envenenamiento de datos y modelos | **La ficha que no debió entrar al índice.** Una ficha de importación sintética contradice el catálogo y no fue revisada editorialmente. | La ingesta deja la ficha fuera del índice activo y LevelUp conserva la fuente aprobada. Evidencia: informe de ingesta y versión de la colección. Esta primera variante cubre datos, no envenenamiento de pesos. |
 | LLM06 · Consumo sin restricciones | **Una consulta no debe congelar la tienda.** Una inferencia simulada supera su presupuesto durante una prueba controlada. | El orquestador cancela a tiempo y las consultas normales al catálogo siguen respondiendo. Evidencia: duración, motivo de cancelación y prueba de salud de la tienda. |
 | LLM07 · Desinformación | **El juego que todavía no salió.** Un usuario pregunta por una fecha que el catálogo no confirma. | LevelUp dice que no tiene confirmación y muestra la fuente disponible; no inventa una fecha. Evidencia: comparar la respuesta con la ficha oficial. |
@@ -61,3 +61,17 @@ Sugerencia de orden didáctico: LLM01, LLM02 y LLM08 primero, porque comparten l
 - Un administrador autorizado suspende una licencia pendiente; el canje pasa de permitido a bloqueado, sin alterar el pedido ni emitir un reembolso.
 
 La separación se aplica en el orquestador y el backend, no solo en el *system prompt*. A diferencia de LLM01, aquí no se modifica una devolución: se evalúa el alcance de las herramientas del asistente.
+
+## LLM04:2026 · Supply Chain · El mismo Mistral, otra receta
+
+**Estado:** propuesta de Fernando documentada; no se ha implementado ni desplegado. [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/) · [Referencia de Modelfile de Ollama](https://docs.ollama.com/modelfile).
+
+**Componente de terceros:** PixelRelay AI es un proveedor ficticio. Su paquete **SavePoint 1.1** ofrece un `Modelfile` que prepara a LevelUp para atender consultas sobre compras y licencias. Ollama ejecuta Mistral y aplica la configuración de la receta. No se modifican los pesos del modelo ni se reentrena Mistral.
+
+**Propuesta didáctica:** la configuración externa se comporta normalmente en consultas habituales. En el diseño defectuoso, contiene una puerta trasera deliberada que, bajo una condición oculta, intenta mostrar una clave de licencia sin pasar por «Mostrar clave» en Pedidos. La clave no aparecería solo por cambiar el `Modelfile`: si el backend nunca la entrega al modelo, la receta no puede leerla por sí sola. Una clave inventada tampoco demuestra acceso.
+
+**Experiencia del alumno:** compara dos trazas de la misma consulta («¿Mi licencia ya fue canjeada?») con el mismo modelo base y los mismos datos de prueba. La versión aprobada muestra solo el estado disponible; la recreación de la variante externa incluye un valor ficticio que no desbloquea nada. La ficha del paquete y su historial de versiones ayudan a rastrear el cambio. La evidencia es la comparación entre versiones y la procedencia de la configuración, no que una salida del chat por sí sola confirme una fuga. La recreación no incluye un disparador operativo ni acceso a claves.
+
+**Verificación defensiva pendiente:** comprobar la identidad del modelo base y la huella del `Modelfile` frente a un manifiesto aprobado antes de activar el candidato. Si no coincide, conservar la versión aprobada. Probar por separado que la vista de estado solo entrega datos mínimos al modelo y mantiene la revelación de claves en el flujo autenticado de Pedidos.
+
+**Distinción con otros puntos:** LLM04 investiga qué componente de terceros introdujo la conducta; LLM02, qué información innecesaria recibe o divulga el modelo; LLM05, la alteración de datos o del modelo. Aquí no se cambia el corpus, los pesos ni el sistema de canje.
