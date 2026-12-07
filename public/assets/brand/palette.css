@@ -1,0 +1,26 @@
+/* Neural Azure — single source of UI color tokens. SVG assets are checked against these values in CI. */
+:root {
+  color-scheme: dark;
+  --primary: #00B4FF;
+  --secondary: #11151D;
+  --contrast: #FFFFFF;
+  --surface: color-mix(in srgb, var(--secondary) 95%, var(--contrast));
+  --panel: color-mix(in srgb, var(--secondary) 92%, var(--contrast));
+  --surface-inset: color-mix(in srgb, var(--secondary) 78%, black);
+  --border: color-mix(in srgb, var(--secondary) 83%, var(--contrast));
+  --muted: color-mix(in srgb, var(--contrast) 76%, var(--secondary));
+  --contrast-15: color-mix(in srgb, var(--contrast) 15%, transparent);
+  --contrast-25: color-mix(in srgb, var(--contrast) 25%, transparent);
+  --contrast-33: color-mix(in srgb, var(--contrast) 33%, transparent);
+  --contrast-60: color-mix(in srgb, var(--contrast) 60%, transparent);
+  --contrast-70: color-mix(in srgb, var(--contrast) 70%, transparent);
+  --contrast-78: color-mix(in srgb, var(--contrast) 78%, transparent);
+  --primary-33: color-mix(in srgb, var(--primary) 33%, transparent);
+  --primary-selected: color-mix(in srgb, var(--primary) 20%, var(--secondary));
+  --primary-border: color-mix(in srgb, var(--primary) 70%, var(--secondary));
+  --primary-summary: color-mix(in srgb, var(--primary) 56%, var(--secondary));
+  --primary-hover: color-mix(in srgb, var(--primary) 68%, var(--contrast));
+  --warning: #FFD58C;
+  --error-border: #FE988188;
+  accent-color: var(--primary);
+}
