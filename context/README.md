@@ -107,7 +107,7 @@ Target edition: 2026, as specified by the user. Before finalizing the scenario m
 
 Update this directory alongside project changes, with dated decisions and evidence. Split into focused files (architecture, requirements, scenarios, development status, decision log) when complexity warrants it. Record what was actually implemented and tested separately from what is merely proposed. Read this context before resuming development in a new session.
 
-Current status: the storefront prototype is implemented on `prototype-functional`; see [Prototype status and evidence](PROTOTYPE.md). [AI_PLAN.md](AI_PLAN.md) records the design and earlier milestones. Keep any new implementation and its validation evidence in sync.
+Current status: the storefront prototype is implemented on `main`; see [Prototype status and evidence](PROTOTYPE.md). [AI_PLAN.md](AI_PLAN.md) records the design and earlier milestones. Keep any new implementation and its validation evidence in sync.
 
 ## Repository layout decision (2026-12-05)
 - `backend/`: independent commercial API and database.
