@@ -1,0 +1,8 @@
+# CI-only overlay: second DNS origin for the same real Ollama server.
+# Do not publish Ollama or use this overlay in a normal deployment.
+services:
+  ollama:
+    networks:
+      default:
+        aliases:
+          - ollama-settings-test

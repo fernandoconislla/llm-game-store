@@ -51,3 +51,5 @@ Date: 2026-12-05
 
 ## Runtime Ollama configuration (2026-12-07)
 Implemented server-side persistent connection/model selection, operator authorization and approved-origin discovery with immutable per-turn client snapshots; see LLM_SETTINGS.md. RAG and native tool enablement are unchanged. New regression tests pending CI; external host acceptance remains pending.
+
+Runtime settings contract CI passed on run 47904583803. Added real Docker smoke coverage for discovering, selecting a model tag during the same conversation, API restart persistence and restore; external LAN/HTTPS and alternative model-weight tests remain pending. Frontend stays assigned separately.

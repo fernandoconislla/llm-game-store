@@ -23,6 +23,8 @@ on:
       - 'scripts/runtime_smoke.py'
       - 'scripts/tool_runtime_smoke.py'
       - 'scripts/refund_smoke.py'
+      - 'scripts/llm_settings_smoke.py'
+      - 'tests/compose.llm-settings.yaml'
 permissions:
   contents: read
 concurrency:
@@ -37,8 +39,15 @@ jobs:
       RAG_ENABLED: 'true'
       OLLAMA_MODEL: mistral:7b
       OLLAMA_TOOLS_ENABLED: 'false'
+      COMPOSE_FILE: compose.yaml:tests/compose.llm-settings.yaml
+      OLLAMA_ALLOWED_ORIGINS: http://ollama-settings-test:11434
     steps:
       - uses: actions/checkout@v4
+      - name: Generate disposable settings operator code
+        run: |
+          code="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          echo "::add-mask::$code"
+          printf 'LAB_SETTINGS_SECRET=%s\n' "$code" >> "$GITHUB_ENV"
       - name: Inspect runner resources
         run: |
           free -h
@@ -71,6 +80,13 @@ jobs:
           PY
       - name: Check production storefront, demo accounts and real AI
         run: python3 scripts/runtime_smoke.py
+      - name: Discover, switch and persist a real Ollama connection
+        run: |
+          docker compose exec -T ollama ollama cp mistral:7b levelup-settings-smoke:latest
+          python3 scripts/llm_settings_smoke.py switch
+          docker compose restart api
+          docker compose up -d --no-deps --wait --wait-timeout 120 api
+          python3 scripts/llm_settings_smoke.py restore
       - name: Check native tool calling with real Mistral
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.check_native_tools }}
         run: |

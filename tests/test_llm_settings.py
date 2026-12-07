@@ -142,3 +142,57 @@ def test_removed_origin_fails_closed(app, monkeypatch):
         assert c.get(BASE + "/settings", headers=HEADERS).status_code == 403
         assert c.post("/api/ai/chat", headers=login(c), json={"message":"Hello"}).status_code == 403
         assert c.delete(BASE + "/settings", headers=HEADERS).status_code == 200
+
+
+@pytest.mark.parametrize("failure,status,code", [
+    ("timeout",504,"LLM_CONNECTION_TIMEOUT"),
+    ("offline",503,"LLM_CONNECTION_FAILED"),
+    ("invalid",502,"LLM_INVALID_SERVER"),
+    ("large",502,"LLM_INVALID_SERVER"),
+])
+def test_discovery_errors_are_controlled(app, failure, status, code):
+    _, api = app
+    def handler(request):
+        if failure == "timeout":
+            raise httpx.ReadTimeout("private diagnostic", request=request)
+        if failure == "offline":
+            raise httpx.ConnectError("private diagnostic", request=request)
+        if failure == "large":
+            return httpx.Response(200, content=b"x" * (512 * 1024 + 1))
+        return httpx.Response(200, json={"version": []})
+    with TestClient(api) as c, transport(handler):
+        before = c.get(BASE + "/settings", headers=HEADERS).json()
+        response = c.put(BASE + "/settings", headers=HEADERS,
+                         json={"base_url": REMOTE, "model": "qwen3:8b"})
+        assert response.status_code == status, response.text
+        assert response.json()["error"] == code
+        assert response.headers["cache-control"] == "no-store"
+        assert "private diagnostic" not in response.text
+        assert c.get(BASE + "/settings", headers=HEADERS).json() == before
+
+
+def test_https_and_empty_models(app):
+    _, api = app
+    urls = []
+    def handler(request):
+        urls.append(str(request.url))
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "test"})
+        return httpx.Response(200, json={"models": []})
+    with TestClient(api) as c, transport(handler):
+        reply = c.post(BASE + "/test", headers=HEADERS, json={"base_url": "https://ollama.lab.test/"})
+        assert reply.status_code == 200
+        assert reply.json()["models"] == []
+        assert urls == ["https://ollama.lab.test/api/version", "https://ollama.lab.test/api/tags"]
+        assert c.put(BASE + "/settings", headers=HEADERS,
+                     json={"base_url": "https://ollama.lab.test", "model": "qwen3:8b"}).status_code == 400
+
+
+def test_direct_commands_work_when_saved_model_unavailable(app):
+    _, api = app
+    with TestClient(api) as c, transport(discover):
+        assert c.put(BASE + "/settings", headers=HEADERS,
+                     json={"base_url": REMOTE, "model": "qwen3:8b"}).status_code == 200
+        with transport(lambda r: pytest.fail("Direct store command called Ollama")):
+            result = c.post("/api/ai/chat", headers=login(c), json={"message":"/library"})
+            assert result.status_code == 200 and result.json()["model"] == "store-data"
