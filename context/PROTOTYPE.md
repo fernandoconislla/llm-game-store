@@ -92,3 +92,5 @@ verificación local no ejecutó inferencia con Ollama.
 ## Brand update — 2026-12-07
 
 Neural Azure approved; replaces the original green identity. Existing SVG paths and layout, game covers, commercial logic, LevelUp behavior and OWASP exercise logic are unchanged. Storefront and isolated lab styles updated; browser validation pending.
+
+Follow-up palette audit: legacy controller and placeholder SVGs aligned, shared CSS tokens introduced, and static regression tests added. Browser and CI verification must be recorded separately; no functional or backend changes.
