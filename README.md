@@ -144,3 +144,7 @@ python -m pytest -q
 ```
 
 Project decisions: [context/README.md](context/README.md). For a private link from another device, see [private access](context/PRIVATE_ACCESS.md).
+
+## Lab Settings: external Ollama
+
+Backend API supports dynamic selection of an authorized Ollama server and installed model. Configure `LAB_SETTINGS_SECRET` and `OLLAMA_ALLOWED_ORIGINS` in `.env` before enabling operator access; see [the frontend/backend contract](context/LLM_SETTINGS.md). The store stays on port 8800. Ollama can run on a different machine accessible by the API container. The frontend settings screen is a separate pending task. Existing native tool opt-in remains unchanged.

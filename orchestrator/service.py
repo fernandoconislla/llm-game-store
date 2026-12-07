@@ -53,13 +53,14 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
 
 
 class LevelUpOrchestrator:
-    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None):
+    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None):
         self.history = history
         self.rag = rag
         self.shop_reads = shop_reads
         self.native_tools = native_tools
         self.refund_chat = refund_chat
         self.inference = inference or OllamaClient()
+        self.inference_factory = inference_factory
         self.lock = asyncio.Lock()
         self.budget = InferenceBudget()
 
@@ -79,7 +80,7 @@ class LevelUpOrchestrator:
                 return {"assistant": "LevelUp", "message": reply, "model": "store-data",
                         "conversation_id": cid, "kb_used": False, "sources": []}
             command = parse_store_command(message) if self.shop_reads else None
-            reply_model = self.inference.model
+            reply_model = "store-data"
             if command is not None:
                 name, args = command
                 reply_model, sources = "store-data", []
@@ -99,13 +100,17 @@ class LevelUpOrchestrator:
                                  and refund_intent(history[i]["content"]) is None
                                  for turn in history[i:i + 2]]
                 self.budget.charge(identity[0])
+                # Capture one immutable connection/model for all calls in this turn.
+                inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
+                reply_model = inference.model
                 hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
-                reply, sources = await self._infer(identity, model_history, message, hits)
+                reply, sources = await self._infer(identity, model_history, message, hits, inference=inference)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply)
         return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
 
-    async def _infer(self, identity, model_history, message, hits):
+    async def _infer(self, identity, model_history, message, hits, *, inference=None):
+        inference = inference or self.inference
         messages, sources = build_messages(model_history, message, hits, SYSTEM_PROMPT + PRIVACY_GUIDANCE)
         try:
             async with asyncio.timeout(INFERENCE_SECONDS):
@@ -121,17 +126,18 @@ class LevelUpOrchestrator:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, () if only else hits, prompt)
                     try:
-                        return await self._with_tools(identity, tool_messages, only=only), tool_sources
+                        return await self._with_tools(identity, tool_messages, only=only, inference=inference), tool_sources
                     except ToolsUnsupported:
                         pass  # Fallback must use the same deadline.
-                return await self.inference.generate(messages), sources
+                return await inference.generate(messages), sources
         except TimeoutError as exc:
             raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
 
-    async def _with_tools(self, identity, messages, *, only=None):
+    async def _with_tools(self, identity, messages, *, only=None, inference=None):
+        inference = inference or self.inference
         tools = definitions(only)
         for _ in range(MAX_TOOL_ROUNDS):
-            reply, calls = await self.inference.generate_with_tools(messages, tools)
+            reply, calls = await inference.generate_with_tools(messages, tools)
             if not calls:
                 if only:
                     logger.info("LevelUp model did not select the requested read-only tool: %s", only)
@@ -161,4 +167,4 @@ class LevelUpOrchestrator:
             messages += [{"role": "assistant", "content": "", "tool_calls": accepted}, *tool_messages]
             if only:
                 break
-        return await self.inference.generate(messages)
+        return await inference.generate(messages)

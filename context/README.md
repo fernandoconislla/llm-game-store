@@ -125,3 +125,6 @@ Conversation Manager CI passed (47584410196). Added local Sentence Transformers/
 ## Port and validation decision (2026-12-05)
 - User approved host and container API port 8800, configurable host mapping via STORE_PORT, to coexist with SIMA Store on 8100. Keep Ollama internal on 11434 and Chroma/SQLite embedded. Ports 8801–8809 reserved conceptually; none exposed by default.
 - Before tool calling, validate real Docker build, MiniLM, Chroma and Mistral inference via a dedicated runtime workflow; unit/contract CI remains separate. Runtime results pending.
+
+## Runtime model configuration (2026-12-07)
+User assigned backend-only responsibility; frontend visual implementation is a separate task. See [LLM_SETTINGS.md](LLM_SETTINGS.md) for the operator-protected connection, API and deployment contract. The store stays on 8800; only the Ollama connection/model changes. Do not modify frontend or visual assets for backend tasks.

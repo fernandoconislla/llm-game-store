@@ -1,0 +1,116 @@
+"""Operator-only API for discovering and selecting an approved Ollama server."""
+import hmac
+import os
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from .llm_settings import LLMConfig, MODEL_PATTERN
+from .ollama import InferenceError
+
+
+class ConnectionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    base_url: str = Field(min_length=1, max_length=512)
+
+
+class SettingsRequest(ConnectionRequest):
+    model: str = Field(min_length=1, max_length=200)
+
+
+class SettingsResponse(BaseModel):
+    provider: str = "ollama"
+    base_url: str
+    model: str
+    source: str
+    allowed_origins: list[str]
+    native_tools_enabled: bool
+
+
+class DiscoveryResponse(BaseModel):
+    status: str
+    base_url: str
+    version: str
+    models: list[str]
+
+
+def create_settings_router(settings, *, secret=None, native_tools=False):
+    code = secret if secret is not None else os.getenv("LAB_SETTINGS_SECRET", "")
+    if code and (len(code) < 32 or code.startswith("REPLACE_WITH_")):
+        raise RuntimeError("LAB_SETTINGS_SECRET must have at least 32 characters")
+    router = APIRouter(prefix="/api/lab/llm", tags=["Lab Settings"])
+
+    def authorize(x_lab_settings_code: Annotated[str | None, Header()] = None):
+        if not code:
+            raise InferenceError(404, "NOT_FOUND", "Not found")
+        if not x_lab_settings_code or not hmac.compare_digest(
+            x_lab_settings_code.encode(), code.encode()
+        ):
+            raise InferenceError(403, "LAB_SETTINGS_FORBIDDEN", "Invalid lab settings code")
+
+    def error(exc):
+        return JSONResponse(status_code=exc.status,
+                            content={"error": exc.code, "message": exc.message},
+                            headers={"Cache-Control": "no-store"})
+
+    def protected(x_lab_settings_code: Annotated[str | None, Header()] = None):
+        # Return the error to the route instead of changing the application-wide handler.
+        try:
+            authorize(x_lab_settings_code)
+        except InferenceError as exc:
+            return exc
+        return None
+
+    def read():
+        config, source = settings.current()
+        return SettingsResponse(base_url=config.base_url, model=config.model, source=source,
+                                allowed_origins=sorted(settings.allowed_origins),
+                                native_tools_enabled=native_tools)
+
+    @router.get("/settings", response_model=SettingsResponse)
+    def get_settings(response: Response, denied=Depends(protected)):
+        if denied:
+            return error(denied)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return read()
+        except InferenceError as exc:
+            return error(exc)
+
+    @router.post("/test", response_model=DiscoveryResponse)
+    async def test_connection(data: ConnectionRequest, response: Response, denied=Depends(protected)):
+        if denied:
+            return error(denied)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return await settings.discover(data.base_url)
+        except InferenceError as exc:
+            return error(exc)
+
+    @router.put("/settings", response_model=SettingsResponse)
+    async def save_settings(data: SettingsRequest, response: Response, denied=Depends(protected)):
+        if denied:
+            return error(denied)
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            if not MODEL_PATTERN.fullmatch(data.model):
+                raise InferenceError(400, "LLM_INVALID_MODEL", "Invalid model name.")
+            result = await settings.discover(data.base_url)
+            if data.model not in result["models"]:
+                raise InferenceError(400, "LLM_MODEL_NOT_FOUND", "Select a model installed on this Ollama server.")
+            settings.save(LLMConfig(result["base_url"], data.model))
+            return read()
+        except InferenceError as exc:
+            return error(exc)
+
+    @router.delete("/settings", response_model=SettingsResponse)
+    def reset_settings(response: Response, denied=Depends(protected)):
+        if denied:
+            return error(denied)
+        response.headers["Cache-Control"] = "no-store"
+        settings.reset()
+        return read()
+
+    return router

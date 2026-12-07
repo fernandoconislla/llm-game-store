@@ -48,3 +48,6 @@ Date: 2026-12-05
 - Approved default API port 8800 (host override STORE_PORT); healthcheck and Docker exposure updated consistently.
 - Added a separate Docker integration workflow on relevant main pushes and manual dispatch. Uses actual Mistral 7B and MiniLM, checks the 384-dimensional embedding and real retrieval, validates HTTP authentication, RAG response and conversation persistence, deletes its own test conversation, collects diagnostics and cleans up the isolated runner stack.
 - No tool calling or additional business functionality until this workflow is validated. Runtime execution results pending; no assertion of Windows/Kali deployment or model-answer quality yet.
+
+## Runtime Ollama configuration (2026-12-07)
+Implemented server-side persistent connection/model selection, operator authorization and approved-origin discovery with immutable per-turn client snapshots; see LLM_SETTINGS.md. RAG and native tool enablement are unchanged. New regression tests pending CI; external host acceptance remains pending.
