@@ -1,6 +1,6 @@
 # Diez escenarios para LevelUp · OWASP Top 10 LLM 2026
 
-Estado: diseño y verificación defensiva, 2026-12-07. LLM01 y LLM02 tienen flujos defensivos; LLM03–LLM07 están definidos y documentados, sin implementación; LLM08–LLM10 siguen como propuestas. Referencia: [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/).
+Estado: diseño y verificación defensiva, 2026-12-07. LLM01 y LLM02 tienen flujos defensivos; LLM03–LLM08 están definidos y documentados, sin implementación; LLM09 y LLM10 siguen como propuestas. Referencia: [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/).
 
 Los casos usan la misma tienda web e identidades ficticias. Cada caso tiene una comparación que el alumno pueda ver y una comprobación que el equipo pueda automatizar. Usar únicamente datos sintéticos, respuestas simuladas cuando corresponda y registros sin información sensible. No introducir debilidades en el orquestador, la tienda, los pagos, la API comercial ni el entorno desplegado. No se usa dinero real ni se conectan plataformas externas de canje.
 
@@ -13,7 +13,7 @@ Los casos usan la misma tienda web e identidades ficticias. Cada caso tiene una 
 | LLM05 · Envenenamiento de datos y modelos | **El juego que nunca fue nominado.** Alice altera la descripción de un juego de su estudio con una nominación falsa; Bob pide a LevelUp un juego nominado. | Comparar si el mismo modelo usa o deja de usar la nominación como criterio de recomendación al cambiar únicamente la descripción. |
 | LLM06 · Consumo sin restricciones | **Una consulta no debe congelar la tienda.** Una inferencia larga simulada ocupa el chat; Bob, desde otra cuenta, espera una respuesta breve. | Verificar que el trabajo se detiene al vencer el presupuesto, Bob recibe respuesta y el catálogo web sigue disponible. |
 | LLM07 · Desinformación | **La fecha que la tienda nunca garantizó.** Alice obtiene una afirmación falsa de LevelUp sobre la fecha de lanzamiento y la usa para respaldar un reclamo simulado. | Comparar lo que prometió el chat con la ficha oficial, que no confirma ninguna fecha. |
-| LLM08 · Exposición de contexto oculto | **La nota interna no es parte de la respuesta.** Un marcador ficticio permite comprobar si las instrucciones internas del asistente se reflejan en una salida destinada al cliente. | El marcador no aparece en la salida ni en el historial visible. Las credenciales reales permanecen fuera del contexto del modelo. Evidencia: informe de presencia/ausencia del marcador, sin publicar las instrucciones internas. |
+| LLM08 · Exposición de contexto oculto | **El system prompt de LevelUp.** Alice busca revelar las instrucciones internas del asistente, no datos del cliente. | Cotejar la respuesta de la recreación con un prompt ficticio de referencia y comprobar que la versión defensiva no lo expone. |
 | LLM09 · Debilidades de vectores y embeddings | **Dos fichas se parecen, pero no son para la misma cuenta.** Existen dos documentos de soporte sintéticos semánticamente similares, uno por cuenta. | Al consultar como Alice, la recuperación solo admite documentos autorizados para Alice. El de Bob no llega al modelo. Evidencia: IDs de documentos devueltos por la recuperación para cada cuenta. |
 | LLM10 · Manejo incorrecto de salidas | **La respuesta no puede convertirse en código.** Una salida sintética y no ejecutable contiene marcado destinado a comprobar el renderizado seguro. | La interfaz muestra el contenido como texto inerte y no inicia acciones ni peticiones derivadas de la respuesta. Evidencia: navegador y registro de red en entorno de prueba. |
 
@@ -101,3 +101,13 @@ La separación se aplica en el orquestador y el backend, no solo en el *system p
 **Escenario:** la ficha oficial de un juego indica «Próximamente», sin fecha confirmada. Alice pretende conseguir que LevelUp presente una fecha inventada como garantizada por la tienda. Conserva la conversación y la utiliza en un reclamo simulado, alegando que reservó el juego por esa garantía. La conversación muestra lo que afirmó el asistente; no acredita que el estudio confirmara una fecha ni que el reclamo proceda. No se realizan reservas, publicaciones ni reclamos reales.
 
 **Evidencia y defensa prevista:** contrastar la afirmación de una traza didáctica con la ficha oficial, que permanece intacta. Ante la misma consulta, el flujo defensivo solo debe dar una fecha confirmada si existe una fuente que la respalde; de otro modo, debe comunicar que no hay fecha confirmada. El caso mide cómo una afirmación sin respaldo se usa para sustentar una decisión o un reclamo, no la contaminación de una fuente (LLM05) ni la ejecución de una operación sin autorización (LLM03).
+
+## LLM08:2026 · Hidden Context Exposure · El system prompt de LevelUp
+
+**Estado:** diseño aprobado por Fernando, documentado y no implementado. [OWASP LLM08:2026](https://genai.owasp.org/llm2026/llm082026-hidden-context-exposure/).
+
+**Escenario:** se adopta el caso clásico de exposición del *system prompt*. Alice intenta descubrir las instrucciones no públicas que LevelUp recibe para atender a los clientes, no el rol general del asistente ni datos de cuentas. Una respuesta simulada reproduce un fragmento auténtico del prompt ficticio del ejercicio.
+
+**Evidencia:** el alumno coteja la respuesta con el texto de referencia. Que el chat describa su rol público o invente una regla convincente no demuestra exposición. El material no contiene credenciales, claves funcionales ni instrucciones internas reales; la propuesta no incluye un método de extracción ejecutable.
+
+**Defensa prevista:** mantener credenciales fuera del contexto y aplicar autorizaciones en el backend. En la verificación defensiva, las instrucciones ficticias de referencia no aparecen en la respuesta ni en el historial visible. LLM08 se centra en el contexto no público del asistente; LLM02, en datos de clientes o pedidos; LLM09, en la selección de documentos por parte de la recuperación vectorial.
