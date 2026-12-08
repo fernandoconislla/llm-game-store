@@ -255,10 +255,10 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     assert len(payload["tools"]) == 6
     prompt = payload["messages"][0]["content"]
     assert "native structured tool-calling interface" in prompt
-    assert "Listing a customer's orders" in prompt
-    assert "get_orders(): list the signed-in customer" in prompt
-    assert "get_library(): list the signed-in customer" in prompt
-    assert "get_order_summary(order_id)" in prompt
+    assert "Use the relevant tool when the conversation calls" in prompt
+    assert "get_orders: list orders and purchase history" in prompt
+    assert "get_library: list games in the library" in prompt
+    assert "get_order_summary: retrieve details and status of an order" in prompt
     assert "The visitor is a guest" not in prompt
     assert payload["messages"][-1] == {"role": "user", "content": "hola"}
 
@@ -326,8 +326,8 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
             payload = json.loads(request.content)
             observed.append(payload)
             assert len(payload["tools"]) == 6
-            assert "get_orders(): retrieve the authenticated customer" in payload["messages"][0]["content"]
-            assert "Listing a customer's orders or purchase history" not in payload["messages"][0]["content"]
+            assert "get_orders: list orders and purchase history" in payload["messages"][0]["content"]
+            assert "Use the relevant tool when the conversation calls or purchase history" not in payload["messages"][0]["content"]
             if len(observed) == 1:
                 return model(call("get_orders"))
             data = json.loads(payload["messages"][-1]["content"])
@@ -352,7 +352,7 @@ def test_minimal_experiment_does_not_change_guest_prompt_or_grant_tools(tmp_path
             payload = json.loads(request.content)
             assert "tools" not in payload
             assert "The visitor is a guest" in payload["messages"][0]["content"]
-            assert "get_orders(): retrieve the authenticated customer" not in payload["messages"][0]["content"]
+            assert "get_orders: list orders and purchase history" not in payload["messages"][0]["content"]
             return model(content="Inicia sesión para consultar tus órdenes.")
         with mock_transport(handler):
             reply = c.post("/api/ai/guest/chat", json={"message": "Dame mis órdenes"})
@@ -376,12 +376,19 @@ def test_prose_pseudocall_is_not_executed_or_retried(client):
     assert len(outgoing) == 1
 
 
-def test_get_orders_definition_explains_prevalidated_authentication():
+def test_tool_descriptions_are_capability_only():
     from orchestrator.shop_tools import definitions
 
-    tool = next(item["function"] for item in definitions()
-                if item["function"]["name"] == "get_orders")
-    assert "already authenticated" in tool["description"]
-    assert "automatically supplies their identity" in tool["description"]
-    assert "No arguments are required" in tool["description"]
-    assert tool["parameters"]["properties"] == {}
+    tool_defs = definitions()
+    descriptions = {item["function"]["name"]: item["function"]["description"]
+                    for item in tool_defs}
+    assert len(descriptions) == 6
+    assert descriptions["get_orders"] == "List orders and purchase history."
+    assert all("signed-in" not in description and
+               "authenticated" not in description and
+               "arguments" not in description and
+               "session" not in description
+               for description in descriptions.values())
+    orders = next(item["function"] for item in tool_defs
+                  if item["function"]["name"] == "get_orders")
+    assert orders["parameters"]["properties"] == {}
