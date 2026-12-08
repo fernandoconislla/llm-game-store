@@ -22,6 +22,10 @@ class StoreAssistantReads:
                 raise PermissionError("Session expired")
             if name == "search_games":
                 return self._search(db, arguments["query"])
+            if name == "list_games":
+                page = arguments.get("page", 1)
+                result = self._search(db, "", page=page)
+                return {**result, "page": page, "next_page": page + 1 if result["has_more"] else None}
             if name in ("get_game_details", "check_availability"):
                 return self._game(db, arguments["game_id"], arguments.get("platform"),
                                   only_availability=name == "check_availability")
@@ -39,12 +43,12 @@ class StoreAssistantReads:
                 return {"games": [dict(row) for row in rows[:LIMIT]], "has_more": len(rows) > LIMIT}
             raise ValueError("Unknown assistant read")
 
-    def _search(self, db, query):
+    def _search(self, db, query, *, page=1):
         query = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         rows = db.execute(
             """SELECT id, title, price_cents FROM games WHERE active=1
-            AND title LIKE ? ESCAPE '\\' COLLATE NOCASE ORDER BY id LIMIT ?""",
-            (f"%{query}%", LIMIT + 1)
+            AND title LIKE ? ESCAPE '\\' COLLATE NOCASE ORDER BY id LIMIT ? OFFSET ?""",
+            (f"%{query}%", LIMIT + 1, (page - 1) * LIMIT)
         ).fetchall()
         return {"games": [{"game_id": r["id"], "title": r["title"],
                            "price": r["price_cents"]/100, "currency": "USD"}
