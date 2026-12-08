@@ -145,6 +145,34 @@ docker compose --profile only-app exec api python -c "import os; from backend.db
 
 The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
 
+## LevelUp diagnostic trace
+
+For debugging native tool calling, the API emits structured metadata-only trace
+events by default. No JWTs, user prompts, chat answers, tool arguments, database
+rows, credentials or activation keys are written to the trace. Each chat request
+has a short correlation ID (`trace=...`) across its stages.
+
+On Kali, inspect a single request by running:
+
+```bash
+sudo docker compose --profile only-app logs -f api | grep --line-buffered 'LevelUp trace='
+```
+
+Then sign in as Alice and ask LevelUp to list your orders. Look for
+`chat_received route=authenticated native_tools_enabled=True`,
+`ollama_send ... tools_enabled=True tool_definitions=6`,
+`ollama_http_response status=200`, and
+`ollama_model_response tool_calls=1 ... format=native_tools`. A successful
+database lookup also writes `tool_selected tool=get_orders` and
+`tool_executed tool=get_orders`. If the response instead says
+`tool_calls=0 ... format=message_content`, Ollama returned prose, not a native
+tool call. `route=guest` identifies requests where private tools are deliberately
+unavailable.
+
+Set `LEVELUP_TRACE_ENABLED=false` in `.env` and recreate the API service
+to disable the additional diagnostics. Keep this information on your trusted
+lab network; diagnostic logs should not be publicly exposed.
+
 ## Runtime validation
 
 The separate GitHub Actions workflow **Docker and real AI integration** builds the actual image, starts the Compose stack, downloads Mistral 7B, checks real MiniLM embeddings and Chroma retrieval, and exercises LevelUp over HTTP without model mocks. It runs on relevant pushes to `main`, and can be launched manually from Actions. The current evidence and pending checks are recorded in [context/PROTOTYPE.md](context/PROTOTYPE.md). Large model downloads and CPU inference may require substantial runner resources. A successful contract-test run alone does not establish that runtime integration works.
