@@ -1,11 +1,12 @@
 """Coordinates conversation context and model inference."""
 import asyncio
 import logging
+import os
 from starlette.concurrency import run_in_threadpool
 
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
-from .prompts import SYSTEM_PROMPT
+from .prompts import SYSTEM_PROMPT, TOOL_EXPERIMENT_PROMPT
 from .resource_budget import InferenceBudget
 from .refund_chat import refund_intent
 from .store_commands import parse as parse_store_command, render as render_store_result
@@ -53,6 +54,8 @@ class LevelUpOrchestrator:
         self.rag = rag
         self.shop_reads = shop_reads
         self.native_tools = native_tools
+        # Temporary authenticated-agent A/B mode, never applied to guest chat.
+        self.tool_experiment = os.getenv("LEVELUP_TOOL_EXPERIMENT", "off").lower() == "minimal" and bool(native_tools and shop_reads)
         self.refund_chat = refund_chat
         self.inference = inference or OllamaClient()
         self.inference_factory = inference_factory
@@ -129,8 +132,9 @@ class LevelUpOrchestrator:
                 # Capture one immutable connection/model for all calls in this turn.
                 inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
                 reply_model = inference.model
-                hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
-                trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools)
+                hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag and not self.tool_experiment else []
+                trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
+                      experiment="minimal" if self.tool_experiment else "off")
                 reply, sources = await self._infer(identity, model_history, message, hits, inference=inference)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply)
@@ -138,12 +142,13 @@ class LevelUpOrchestrator:
 
     async def _infer(self, identity, model_history, message, hits, *, inference=None):
         inference = inference or self.inference
-        messages, sources = build_messages(model_history, message, hits, SYSTEM_PROMPT)
+        prompt = TOOL_EXPERIMENT_PROMPT if self.tool_experiment else SYSTEM_PROMPT
+        messages, sources = build_messages(model_history, message, hits, prompt)
         try:
             async with asyncio.timeout(INFERENCE_SECONDS):
                 if self.shop_reads and self.native_tools:
                     tool_messages, tool_sources = build_messages(
-                        model_history, message, hits, SYSTEM_PROMPT)
+                        model_history, message, hits, prompt)
                     try:
                         return await self._with_tools(identity, tool_messages, inference=inference), tool_sources
                     except ToolsUnsupported as exc:
