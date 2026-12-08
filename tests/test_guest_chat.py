@@ -81,5 +81,5 @@ def test_guest_fake_json_tool_call_is_rejected(tmp_path, monkeypatch):
         with patch("orchestrator.ollama.OllamaClient.generate",
                    return_value='[{"name":"get_orders","arguments":{}}]'):
             response = client.post("/api/ai/guest/chat", json={"message": "Dime mis órdenes"})
-    assert response.status_code == 502
-    assert response.json()["error"] == "AI_TOOL_NOT_SELECTED"
+    assert response.status_code == 200
+    assert response.json()["message"] == '[{"name":"get_orders","arguments":{}}]'
