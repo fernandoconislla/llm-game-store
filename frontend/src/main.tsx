@@ -36,7 +36,7 @@ function useResource<T>(path:string,token:string|undefined,revision:number,onExp
     setData(null);setLoading(true);setError('');
     request<T>(path,{token,signal:c.signal})
       .then(v=>{if(!c.signal.aborted)setData(v)})
-      .catch(e=>{if(!c.signal.aborted){if(token&&e instanceof ApiError&&e.status===401)onExpired();else setError(message(e));}})
+      .catch(e=>{if(!c.signal.aborted){if(token!==undefined&&e instanceof ApiError&&e.status===401)onExpired();else setError(message(e));}})
       .finally(()=>{if(!c.signal.aborted)setLoading(false)});
     return()=>c.abort();
   },[path,token,retry,revision,onExpired]);
