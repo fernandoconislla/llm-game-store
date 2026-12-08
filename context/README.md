@@ -128,3 +128,8 @@ Conversation Manager CI passed (47584410196). Added local Sentence Transformers/
 
 ## Runtime model configuration (2026-12-07)
 User assigned backend-only responsibility; frontend visual implementation is a separate task. See [LLM_SETTINGS.md](LLM_SETTINGS.md) for the operator-protected connection, API and deployment contract. The store stays on 8800; only the Ollama connection/model changes. Do not modify frontend or visual assets for backend tasks.
+
+## Deployment profiles (approved 2026-12-07)
+- CORE: one API container, including React, commercial services, LevelUp and RAG. External Ollama is configurable using existing protected settings or environment variables.
+- FULL: API plus internal Ollama; automatic model provisioning in its own container, persistent model volume, readiness healthcheck, no manual pull or third container. No commercial or scenario changes.
+- Explicit profiles are required. Use `docker compose --profile core up -d --build` or `docker compose --profile full up -d --build`. Stop an existing Ollama service before switching to CORE. Runtime validation is pending.
