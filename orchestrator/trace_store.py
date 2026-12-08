@@ -47,3 +47,8 @@ class TraceStore:
     def clear(self, identity):
         with self._lock:
             self._users.pop(tuple(identity), None)
+
+    def clear_all(self):
+        """Discard sensitive captures after the lab database is reset."""
+        with self._lock:
+            self._users.clear()
