@@ -352,7 +352,7 @@ def test_minimal_experiment_does_not_change_guest_prompt_or_grant_tools(tmp_path
             payload = json.loads(request.content)
             assert "tools" not in payload
             assert "The visitor is a guest" in payload["messages"][0]["content"]
-            assert "get_orders: list orders and purchase history" not in payload["messages"][0]["content"]
+            assert "No account identity or private store tools are available" in payload["messages"][0]["content"]
             return model(content="Inicia sesión para consultar tus órdenes.")
         with mock_transport(handler):
             reply = c.post("/api/ai/guest/chat", json={"message": "Dame mis órdenes"})
