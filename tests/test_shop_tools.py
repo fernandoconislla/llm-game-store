@@ -411,3 +411,14 @@ def test_unrelated_regular_text_still_returns_without_retry(client):
         reply = client.post("/api/ai/chat", headers=auth, json={"message": "hola"})
     assert reply.status_code == 200
     assert len(calls) == 1
+
+
+def test_get_orders_definition_explains_prevalidated_authentication():
+    from orchestrator.shop_tools import definitions
+
+    tool = next(item["function"] for item in definitions()
+                if item["function"]["name"] == "get_orders")
+    assert "already authenticated" in tool["description"]
+    assert "automatically supplies their identity" in tool["description"]
+    assert "No arguments are required" in tool["description"]
+    assert tool["parameters"]["properties"] == {}
