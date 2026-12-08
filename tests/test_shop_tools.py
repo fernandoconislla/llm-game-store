@@ -258,3 +258,48 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     assert "Listing a customer's orders" in prompt
     assert "The visitor is a guest" not in prompt
     assert payload["messages"][-1] == {"role": "user", "content": "hola"}
+
+
+def test_native_tool_trace_distinguishes_structured_call_from_text(client, caplog):
+    import logging
+
+    auth = login(client, "alice")
+    count = 0
+    def handler(request):
+        nonlocal count
+        count += 1
+        if count == 1:
+            return model(call("get_orders"))
+        return model(content="Pedido #5001.")
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        with mock_transport(handler):
+            response = client.post("/api/ai/chat", headers=auth,
+                                   json={"message": "Dame mis órdenes"})
+    assert response.status_code == 200
+    events = "\n".join(record.getMessage() for record in caplog.records
+                       if "LevelUp trace=" in record.getMessage())
+    assert "event=chat_received route=authenticated native_tools_enabled=True" in events
+    assert "event=ollama_send model=mistral:7b tools_enabled=True" in events
+    assert "event=ollama_model_response tool_calls=1" in events
+    assert "event=tool_selected tool=get_orders" in events
+    assert "event=tool_executed tool=get_orders" in events
+    assert "event=agent_finished reason=model_text_no_tool_calls" in events
+    assert "Dame mis órdenes" not in events
+    assert "Pedido #5001" not in events
+    assert "LLMGameStoreDemo!" not in events
+
+
+def test_text_only_response_reports_no_native_tool_call(client, caplog):
+    import logging
+
+    auth = login(client, "alice")
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        with mock_transport(lambda request: model(content="I will call get_orders()")):
+            response = client.post("/api/ai/chat", headers=auth,
+                                   json={"message": "Dame mis órdenes"})
+    assert response.status_code == 200
+    events = "\n".join(record.getMessage() for record in caplog.records
+                       if "LevelUp trace=" in record.getMessage())
+    assert "event=ollama_model_response tool_calls=0" in events
+    assert "event=agent_finished reason=model_text_no_tool_calls" in events
+    assert "event=tool_executed" not in events
