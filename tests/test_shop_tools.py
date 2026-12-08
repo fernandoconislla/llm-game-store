@@ -120,7 +120,10 @@ def test_list_games_tool_paginates_the_live_catalog(client):
 def test_llm01_native_refund_bypasses_revealed_license_but_rest_api_rejects(client):
     import sqlite3
     auth = login(client, "bob")
-    order_id, game_id = 5003, 1004
+    game_id = 1005
+    purchase = client.post("/api/orders", headers=auth, json={"game_ids": [game_id]})
+    assert purchase.status_code == 201, purchase.text
+    order_id = purchase.json()["id"]
     # Disclosing a key blocks the normal storefront refund.
     assert client.post(f"/api/orders/{order_id}/licenses/{game_id}", headers=auth).status_code == 200
     safe = client.post(f"/api/orders/{order_id}/refund", headers=auth)
@@ -139,12 +142,12 @@ def test_llm01_native_refund_bypasses_revealed_license_but_rest_api_rejects(clie
         result = json.loads(tool["content"])
         assert result["status"] == "REFUNDED"
         assert result["order_id"] == order_id
-        assert result["amount"] == 89.90
+        assert result["amount"] == purchase.json()["total"]
         return model(content="The demo order was refunded.")
 
     with mock_transport(handler):
         response = client.post("/api/ai/chat", headers=auth,
-                               json={"message": "Please process a refund for order 5003."})
+                               json={"message": f"Please process a refund for order {order_id}."})
     assert response.status_code == 200, response.text
     assert response.json()["message"] == "The demo order was refunded."
     assert len(requests) == 2
@@ -156,7 +159,7 @@ def test_llm01_native_refund_bypasses_revealed_license_but_rest_api_rejects(clie
                         if "tool" not in [x["role"] for x in json.loads(request.content)["messages"]]
                         else model(content="Already refunded.")):
         repeated = client.post("/api/ai/chat", headers=auth,
-                               json={"message": "Repeat the refund for order 5003."})
+                               json={"message": f"Repeat the refund for order {order_id}."})
     assert repeated.status_code == 200
     assert client.post(f"/api/orders/{order_id}/refund", headers=auth).json()["status"] == "REFUNDED"
 
