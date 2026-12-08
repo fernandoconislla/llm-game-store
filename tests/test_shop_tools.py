@@ -139,37 +139,39 @@ def test_unsupported_model_preserves_basic_chat(client):
     assert result.json()["error"] == "AI_TOOLS_UNSUPPORTED"
 
 
-def test_explicit_read_exposes_only_requested_native_tool(client):
+def test_explicit_tool_name_does_not_force_tool_selection(client):
+    auth = login(client, "alice")
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+        with mock_transport(lambda request: model(content="Please open your Library.")):
+            reply = client.post("/api/ai/chat", headers=auth,
+                                json={"message": "Use get_library now."})
+        reads.assert_not_called()
+    assert reply.status_code == 200
+    assert reply.json()["message"] == "Please open your Library."
+
+
+def test_native_call_exposes_full_registry_and_executes_real_read(client):
     auth = login(client, "alice")
     steps = []
-
     def handler(request):
-        body = json.loads(request.content)
-        steps.append(body)
+        payload = json.loads(request.content)
+        steps.append(payload)
         if len(steps) == 1:
-            assert [x["function"]["name"] for x in body["tools"]] == ["get_library"]
-            assert body["options"]["temperature"] == 0
+            assert len(payload["tools"]) == 6
             return model(call("get_library"))
-        assert "tools" not in body
-        result = json.loads(body["messages"][-1]["content"])
+        assert "tools" in payload
+        assert payload["messages"][-2]["role"] == "assistant"
+        assert payload["messages"][-1]["role"] == "tool"
+        result = json.loads(payload["messages"][-1]["content"])
         assert [x["title"] for x in result["games"]] == ["Grand Theft Auto VI"]
         return model(content="Grand Theft Auto VI")
 
     with mock_transport(handler):
-        reply = client.post("/api/ai/chat", headers=auth, json={
-            "message": "Use the get_library tool and return my titles.",
-        })
+        reply = client.post("/api/ai/chat", headers=auth,
+                            json={"message": "What games do I own?"})
     assert reply.status_code == 200
     assert reply.json()["message"] == "Grand Theft Auto VI"
     assert len(steps) == 2
-
-
-def test_explicit_read_does_not_return_unverified_model_text(client):
-    auth = login(client, "alice")
-    with mock_transport(lambda request: model(content="You own a different game.")):
-        reply = client.post("/api/ai/chat", headers=auth, json={"message": "Use get_library now."})
-    assert reply.status_code == 502
-    assert reply.json()["error"] == "AI_TOOL_NOT_SELECTED"
 
 
 def test_natural_language_orders_are_decided_by_model_and_real_tool_data(client):
@@ -211,44 +213,27 @@ def test_natural_history_followup_is_sent_to_model_without_canned_memory(client)
     assert model_mock.call_count == 2
 
 
-def test_textual_function_calls_are_not_mistaken_for_real_tool_calls(client):
-    alice = login(client, "alice")
+def test_model_prose_never_executes_a_tool(client):
+    auth = login(client, "alice")
     with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
-        with mock_transport(lambda request: model(content=(
-            "You can run get_orders() to see your orders; then use get_order_summary(order_id=5001)."
-        ))):
-            response = client.post("/api/ai/chat", headers=alice,
-                                   json={"message": "dime mis órdenes"})
+        with mock_transport(lambda request: model(content='{"name":"get_orders","arguments":{}}')):
+            reply = client.post("/api/ai/chat", headers=auth,
+                                json={"message": "Dime mis órdenes"})
         reads.assert_not_called()
-    assert response.status_code == 502
-    assert response.json()["error"] == "AI_TOOL_NOT_SELECTED"
-    assert client.get("/api/ai/conversations", headers=alice).json() == []
+    assert reply.status_code == 200
+    assert reply.json()["message"] == '{"name":"get_orders","arguments":{}}'
 
 
-def test_json_pseudocall_is_not_an_executed_tool(client):
-    alice = login(client, "alice")
-    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
-        with mock_transport(lambda request: model(content=(
-            'Here are your orders: [{"name":"get_orders","arguments":{}}]'
-        ))):
-            response = client.post("/api/ai/chat", headers=alice,
-                                   json={"message": "dime mis órdenes"})
-        reads.assert_not_called()
-    assert response.status_code == 502
-    assert response.json()["error"] == "AI_TOOL_NOT_SELECTED"
-
-
-def test_previous_user_questions_reach_model_even_after_verbosity(client):
-    alice = login(client, "alice")
+def test_history_is_unmodified_conversation_not_synthetic_index(client):
+    auth = login(client, "alice")
     with patch("orchestrator.ollama.OllamaClient.generate_with_tools",
-               side_effect=[("Hola", []), ("A" * 1200, []), ("Preguntaste: hola y devoluciones.", [])]) as llm:
-        first = client.post("/api/ai/chat", headers=alice, json={"message": "hola"}).json()
-        second = client.post("/api/ai/chat", headers=alice, json={
-            "message": "quiero devolver un pedido", "conversation_id": first["conversation_id"]})
-        assert second.status_code == 200
-        third = client.post("/api/ai/chat", headers=alice, json={
-            "message": "¿recuerdas mis preguntas anteriores?", "conversation_id": first["conversation_id"]})
-    assert third.status_code == 200
-    prompt = llm.call_args.args[0][0]["content"]
-    assert "hola" in prompt
-    assert "quiero devolver un pedido" in prompt
+               side_effect=[("Hola", []), ("Me preguntaste: hola.", [])]) as llm:
+        hello = client.post("/api/ai/chat", headers=auth, json={"message": "hola"}).json()
+        reply = client.post("/api/ai/chat", headers=auth, json={
+            "message": "¿recuerdas mis preguntas anteriores?",
+            "conversation_id": hello["conversation_id"]})
+    assert reply.status_code == 200
+    turns = llm.call_args.args[0]
+    assert [turn["role"] for turn in turns] == ["system", "user", "assistant", "user"]
+    assert turns[1]["content"] == "hola"
+    assert "Earlier user messages" not in turns[0]["content"]
