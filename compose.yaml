@@ -4,7 +4,7 @@ services:
     build: .
     image: llm-game-store:latest
     ports:
-      - "127.0.0.1:${STORE_PORT:-8800}:8800"
+      - "${STORE_BIND_HOST:-0.0.0.0}:${STORE_PORT:-8800}:8800"
     environment:
       PORT: "8800"
       SQLITE_PATH: /data/llm-game-store.sqlite
