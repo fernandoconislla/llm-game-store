@@ -1,5 +1,6 @@
 """Operator-only API for discovering and selecting an approved Ollama server."""
 import hmac
+import logging
 import os
 from typing import Annotated
 
@@ -36,7 +37,8 @@ class DiscoveryResponse(BaseModel):
     models: list[str]
 
 
-def create_settings_router(settings, *, secret=None, native_tools=False, local_open=False):
+def create_settings_router(settings, *, secret=None, native_tools=False, local_open=False,
+                           auth_dependency=None, reset_lab=None):
     code = secret if secret is not None else os.getenv("LAB_SETTINGS_SECRET", "")
     if code and (len(code) < 32 or code.startswith("REPLACE_WITH_")):
         raise RuntimeError("LAB_SETTINGS_SECRET must have at least 32 characters")
@@ -114,5 +116,21 @@ def create_settings_router(settings, *, secret=None, native_tools=False, local_o
         response.headers["Cache-Control"] = "no-store"
         settings.reset()
         return read()
+
+    if reset_lab is not None and auth_dependency is not None:
+        @router.post('/reset-data', status_code=200)
+        def reset_data(identity=Depends(auth_dependency), denied=Depends(protected)):
+            """Restore seeded business data and conversations; leave Ollama settings unchanged."""
+            if denied:
+                return error(denied)
+            try:
+                reset_lab()
+            except Exception:
+                logging.getLogger('llm_game_store.lab').exception('Lab data reset failed')
+                return JSONResponse(status_code=500, content={
+                    'error': 'LAB_RESET_FAILED', 'message': 'Could not restore laboratory data.'})
+            return JSONResponse(content={'status': 'reset',
+                                         'message': 'Laboratory data restored. Sign in again.'},
+                                headers={'Cache-Control': 'no-store'})
 
     return router
