@@ -16,3 +16,5 @@ jobs:
         with:
           node-version: '24'
       - run: node --test tests/owasp-lab/scenarios.test.mjs
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
