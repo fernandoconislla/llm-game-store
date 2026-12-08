@@ -237,3 +237,24 @@ def test_history_is_unmodified_conversation_not_synthetic_index(client):
     assert [turn["role"] for turn in turns] == ["system", "user", "assistant", "user"]
     assert turns[1]["content"] == "hola"
     assert "Earlier user messages" not in turns[0]["content"]
+
+
+def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(client):
+    auth = login(client, "alice")
+    captured = []
+    def handler(request):
+        payload = json.loads(request.content)
+        captured.append(payload)
+        return model(content="Hola.")
+
+    with mock_transport(handler):
+        response = client.post("/api/ai/chat", headers=auth, json={"message": "hola"})
+    assert response.status_code == 200, response.text
+    assert len(captured) == 1
+    payload = captured[0]
+    assert len(payload["tools"]) == 6
+    prompt = payload["messages"][0]["content"]
+    assert "native structured tool-calling interface" in prompt
+    assert "Listing a customer's orders" in prompt
+    assert "The visitor is a guest" not in prompt
+    assert payload["messages"][-1] == {"role": "user", "content": "hola"}
