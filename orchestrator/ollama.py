@@ -1,7 +1,30 @@
 """Local Ollama transport. No access to the store database or credentials."""
 import os
+import logging
+import secrets
+from contextvars import ContextVar
 
 import httpx
+
+TRACE_ID = ContextVar("levelup_trace_id", default="-")
+logger = logging.getLogger("uvicorn.error")
+
+
+def start_trace():
+    return TRACE_ID.set(secrets.token_hex(5))
+
+
+def end_trace(token):
+    TRACE_ID.reset(token)
+
+
+def trace(event, **fields):
+    """Metadata only: never log prompts, messages, JWTs, tool arguments or results."""
+    if os.getenv("LEVELUP_TRACE_ENABLED", "true").lower() != "true":
+        return
+    details = " ".join(f"{key}={value}" for key, value in fields.items())
+    logger.info("LevelUp trace=%s event=%s %s", TRACE_ID.get(), event, details)
+
 
 class InferenceError(Exception):
     """A controlled failure of the model service."""
@@ -34,12 +57,15 @@ class OllamaClient:
             payload["tools"] = tools
             payload["options"]["temperature"] = 0
             payload["options"]["num_predict"] = 384
+        trace("ollama_send", model=self.model, tools_enabled=bool(tools),
+              tool_definitions=len(tools) if tools else 0, message_count=len(messages))
         try:
             async with httpx.AsyncClient(
                 timeout=httpx.Timeout(180.0, connect=5.0), trust_env=False,
                 follow_redirects=False,
             ) as client:
                 response = await client.post(f"{self.base_url}/api/chat", json=payload)
+                trace("ollama_http_response", status=response.status_code)
                 if tools and response.status_code == 400:
                     try:
                         error = response.json().get("error", "")
@@ -49,8 +75,10 @@ class OllamaClient:
                         raise ToolsUnsupported
                 response.raise_for_status()
         except httpx.TimeoutException as exc:
+            trace("ollama_transport_error", reason="timeout")
             raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
         except httpx.HTTPError as exc:
+            trace("ollama_transport_error", reason=type(exc).__name__)
             raise InferenceError(503, "AI_UNAVAILABLE", "LevelUp is temporarily unavailable. Verify that the local model is running.") from exc
 
         try:
@@ -62,6 +90,10 @@ class OllamaClient:
                 raise ValueError("Invalid model message")
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp returned an invalid response.") from exc
+        calls = reply.get("tool_calls")
+        trace("ollama_model_response", tool_calls=len(calls) if isinstance(calls, list) else "invalid",
+              content_present=bool(reply.get("content")),
+              format="native_tools" if isinstance(calls, list) and calls else "message_content")
         return reply
 
     @staticmethod
