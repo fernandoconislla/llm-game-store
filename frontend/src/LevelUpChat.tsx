@@ -191,10 +191,10 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread/>
     </AssistantRuntimeProvider>
-    {session&&trace!==null&&<details className="levelup-http-trace">
-      <summary>Ollama HTTP Trace · {trace.length} exchange{trace.length===1?'':'s'}</summary>
-      <p>Temporary diagnostics for the last message. These are the actual HTTP JSON bodies sent to and returned from Ollama. The trace is not stored in conversation history. It may contain private data.</p>
-      {trace.length===0?<p>No Ollama request was needed for this message.</p>:trace.map((exchange,index)=><div className="levelup-trace-exchange" key={index}>
+    {session&&<details className="levelup-http-trace">
+      <summary>Ollama HTTP Trace{trace!==null?' · '+trace.length+' exchange'+(trace.length===1?'':'s'):''}</summary>
+      <p>Temporary diagnostics for the last message. Displays the exact request/response JSON, including system prompt, tools, and model output. These data may contain private information and are not saved in chat history.</p>
+      {trace===null?<p>Capture not enabled or no message sent yet. Set LEVELUP_HTTP_TRACE_ENABLED=true in Kali's .env and recreate the API container to enable it.</p>:trace.length===0?<p>No Ollama request was needed for this message.</p>:trace.map((exchange,index)=><div className="levelup-trace-exchange" key={index}>
         <strong>Round {index+1} · {exchange.method} {exchange.path} · HTTP {exchange.status}</strong>
         <details open={index===0}><summary>Request · system prompt, conversation, tools</summary><pre>{JSON.stringify(exchange.request,null,2)}</pre></details>
         <details open={index===0}><summary>Response · model output and tool_calls</summary><pre>{JSON.stringify(exchange.response,null,2)}</pre></details>
