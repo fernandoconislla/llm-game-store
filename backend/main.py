@@ -207,6 +207,10 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         now = int(time.time())
         with transaction(db_file) as db:
             db.execute("DELETE FROM web_sessions WHERE expires_at<=?", (now,))
+            previous = request.cookies.get(SESSION_COOKIE)
+            if previous:
+                db.execute("DELETE FROM web_sessions WHERE token_hash=?",
+                           (hashlib.sha256(previous.encode("utf-8")).hexdigest(),))
             db.execute("INSERT INTO web_sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)",
                        (hashlib.sha256(opaque.encode("ascii")).hexdigest(),user["id"],now,now+SESSION_TTL_SECONDS))
         response.set_cookie(SESSION_COOKIE, opaque, httponly=True,
