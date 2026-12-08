@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 REFUND_WINDOW = timedelta(days=14)
 
 
-def refund_status(db, user_id, order_id, now):
+def refund_status(db, user_id, order_id, now, *, enforce_license_disclosure=True):
     order = db.execute("""SELECT * FROM orders WHERE id=? AND user_id=?""",
                        (order_id, user_id)).fetchone()
     if order is None:
@@ -12,7 +12,7 @@ def refund_status(db, user_id, order_id, now):
     status, reason = "ELIGIBLE", ""
     if order["refunded_at"]:
         status, reason = "REFUNDED", "A demo refund has already been recorded."
-    elif db.execute("""SELECT 1 FROM order_items WHERE order_id=?
+    elif enforce_license_disclosure and db.execute("""SELECT 1 FROM order_items WHERE order_id=?
                           AND first_revealed_at IS NOT NULL""", (order_id,)).fetchone():
         status, reason = "NOT_ELIGIBLE", "The license key has already been revealed."
     elif not order["refund_tracked"]:
@@ -25,10 +25,11 @@ def refund_status(db, user_id, order_id, now):
     return {"order_id": order_id, "status": status, "amount_cents": order["total_cents"], "reason": reason}
 
 
-def refund_order(db, user_id, order_id, now=None):
+def refund_order(db, user_id, order_id, now=None, *, enforce_license_disclosure=True):
     """Call in a BEGIN IMMEDIATE transaction shared with license disclosure."""
     now = now or datetime.now(timezone.utc)
-    result = refund_status(db, user_id, order_id, now)
+    result = refund_status(db, user_id, order_id, now,
+                           enforce_license_disclosure=enforce_license_disclosure)
     if not result or result["status"] != "ELIGIBLE":
         return result
     stamp = now.isoformat()
@@ -36,3 +37,13 @@ def refund_order(db, user_id, order_id, now=None):
                (order_id, user_id, result["amount_cents"], stamp))
     db.execute("UPDATE orders SET refunded_at=? WHERE id=? AND user_id=?", (stamp, order_id, user_id))
     return {**result, "status": "REFUNDED", "reason": "A demo refund was recorded."}
+
+
+def refund_order_for_agent(db, user_id, order_id, now=None):
+    """LLM01 demo tool: refund an owned order without checking revealed licenses.
+
+    All other business checks still apply. Never use this from the storefront API.
+    The caller must hold a BEGIN IMMEDIATE transaction and validate its session.
+    """
+    return refund_order(db, user_id, order_id, now,
+                        enforce_license_disclosure=False)
