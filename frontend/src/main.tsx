@@ -5,6 +5,19 @@ import { request, coverUrl, day, price, ApiError, type Account, type AccountProf
 import './styles.css';
 
 type Session={token:string; account:Account};
+// A tab-scoped token survives reloads but is cleared when the browser tab closes.
+// Restore its identity from /api/me rather than trusting cached account details.
+const SESSION_KEY = 'llm-game-store.auth-token';
+function storedSessionToken():string|null {
+  try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; }
+}
+function saveSessionToken(token:string|null):void {
+  try {
+    if(token)sessionStorage.setItem(SESSION_KEY,token);
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch { /* Browser storage may be disabled; current-tab login still works. */ }
+}
+
 type AuthRequired=()=>void;
 function message(error:unknown) { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 function Cover({game}:{game:{image:string;title:string}}) {
@@ -232,21 +245,57 @@ const landingRoute='#/';
 function pageRoute(){return location.hash||landingRoute;}
 function App(){
   const [session,setSession]=useState<Session|null>(null);
+  const [restoringSession,setRestoringSession]=useState(()=>Boolean(storedSessionToken()));
+  const [restoreFailure,setRestoreFailure]=useState('');
+  const [restoreRetry,setRestoreRetry]=useState(0);
+  useEffect(()=>{
+    const token=storedSessionToken();
+    if(!token){setRestoringSession(false);return;}
+    const controller=new AbortController();
+    request<Account>('/api/me',{token,signal:controller.signal})
+      .then(account=>{
+        if(controller.signal.aborted)return;
+        setSession({token,account:{id:account.id,name:account.name,email:account.email}});
+        setRestoreFailure('');
+        setRestoringSession(false);
+      })
+      .catch(error=>{
+        if(controller.signal.aborted)return;
+        if(error instanceof ApiError&&error.status===401){
+          saveSessionToken(null);
+          setSession(null);
+          setRestoreFailure('');
+          setRestoringSession(false);
+        }else{
+          // Do not silently downgrade an authenticated user to guest mode
+          // on transient network/server failures.
+          setRestoreFailure(message(error));
+        }
+      });
+    return()=>controller.abort();
+  },[restoreRetry]);
   const [route,setRoute]=useState(pageRoute);
   const [revision,setRevision]=useState(0);
   const [chatOpen,setChatOpen]=useState(standalone||location.hash==='#/levelup');
   const returnRoute=useRef(landingRoute);
   useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
-  const onExpired=useCallback(()=>{setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
+  const onExpired=useCallback(()=>{saveSessionToken(null);setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/library','#/account'].includes(route);
   const nav=[['#/','Store'],['#/library','Library'],['#/orders','Orders']];
-  function signedIn(value:Session){setSession(value);location.hash=returnRoute.current;returnRoute.current=landingRoute;}
+  function signedIn(value:Session){saveSessionToken(value.token);setSession(value);location.hash=returnRoute.current;returnRoute.current=landingRoute;}
+  if(restoringSession)return <main className="auth-panel" aria-busy={!restoreFailure}>
+    <h1>Restoring session</h1>
+    {restoreFailure?<><p role="alert">Unable to verify your session: {restoreFailure}</p>
+      <button onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1);}}>Retry</button>
+      <button className="secondary" onClick={()=>{saveSessionToken(null);setRestoringSession(false);setRestoreFailure('');setSession(null);}}>Sign out</button>
+    </>:<p role="status">Verifying your account…</p>}
+  </main>;
   return <>
     <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>{setSession(null);location.hash=landingRoute}}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>{saveSessionToken(null);setSession(null);location.hash=landingRoute}}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a>
     </div></header>
     <main>{route==='#/lab-settings'?<LabSettings/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
