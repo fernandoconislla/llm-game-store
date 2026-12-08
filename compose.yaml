@@ -9,6 +9,8 @@ services:
       PORT: "8800"
       SQLITE_PATH: /data/llm-game-store.sqlite
       JWT_SECRET: ${JWT_SECRET:-}
+      # Use true behind a TLS-terminating proxy; auto infers directly served HTTPS.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-auto}
       LAB_RESET_SECRET: ${LAB_RESET_SECRET:-}
       SEED_DEMO_DATA: "true"
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
