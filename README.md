@@ -145,36 +145,44 @@ docker compose --profile only-app exec api python -c "import os; from backend.db
 
 The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
 
-## Temporary Ollama HTTP Trace panel (local debugging)
+## Ollama Inspector — temporary Repeater and Chat Trace
 
-LevelUp includes a collapsible **Ollama HTTP Trace** panel under its chat.
-It displays the **exact JSON request and response** for each Ollama
-`POST /api/chat` in the **most recent authenticated chat turn**: the system
-prompt, user and conversation messages, all native tool schemas, options,
-original `message.content`, `message.tool_calls`, and any subsequent tool
-result round-trips. The backend captures these from its HTTP client, not
-from a simulated or reconstructed model output.
+For local laboratory debugging, the store menu includes **Ollama Inspector**
+(`#/ollama-lab`), available when signed in. It has two independent tabs:
 
-**Disabled by default:** the data may include prompts, user messages,
-order information and tool results. Only enable it on a trusted local
-test machine. Add `LEVELUP_HTTP_TRACE_ENABLED=true` to the project's
-`.env` and recreate the API container:
+- **Repeater**: left pane is editable request JSON for a single direct Ollama
+  `POST /api/chat`. The request starts with the **previously successful
+  Mistral native tool-calling test** (`mistral:latest`, one `get_orders`
+  tool, temperature 0). Content-Type and Accept are configured by FastAPI.
+  The right pane displays Ollama's original JSON response and HTTP status.
+  It sends to the Ollama server configured in Lab Settings; the destination
+  and API path cannot be changed from the editor. A returned `tool_calls`
+  is only a model request: **Repeater never invokes SQLite tools**.
+- **Chat Trace**: read-only side-by-side JSON viewer for actual
+  `POST /api/chat` requests and responses from the authenticated LevelUp
+  chat. See the complete system prompt, history, tool definitions, options,
+  raw model message and the next tool/result exchanges. Automatically
+  captures a bounded recent history (**8 inference turns per user**),
+  with manual Refresh and Clear buttons; **no environment variable or
+  switch is needed**. Conversation data are kept only in server memory,
+  separated by account and reset generation, and lost on server restart.
+
+Full payloads are sensitive and can contain prompts, customer messages and
+tool results. The Inspector is protected by JWT, is intended for a
+**trusted educational lab only**, and must not be exposed as a public tool.
+There is no arbitrary URL proxy and no automatic execution of functions
+typed as text.
+
+To deploy the UI and API on Kali with your external Windows Ollama:
 
 ```bash
-sudo docker compose --profile only-app up -d --build --force-recreate
+git pull origin main
+sudo docker compose --profile only-app up -d --build
 ```
 
-Sign in to the store, open LevelUp, ask a question, and expand
-**Ollama HTTP Trace** below the chat. The trace is returned only to the
-caller of that authenticated chat request, held only in React memory,
-not stored with conversations, and not written to Docker logs. Guest chat
-has no trace panel or trace API data. Explicit store commands may yield
-zero Ollama exchanges. Sign out, reload, or start a new message to clear
-the panel's prior contents.
-
-To disable again, set `LEVELUP_HTTP_TRACE_ENABLED=false` and recreate
-the API container. Avoid sharing an unredacted trace or enabling capture
-on a public deployment.
+The legacy `LEVELUP_HTTP_TRACE_ENABLED` toggle controls the previous
+optional inline chat response field only; it is **not required** for the
+new Inspector. The old inline chat trace panel has been removed.
 
 ## Temporary native-tool experiment
 
