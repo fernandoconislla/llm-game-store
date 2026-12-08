@@ -15,7 +15,10 @@ import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, ty
 type Session = { token: string; account: Account };
 type ChatItem = ChatTurn & { id: string };
 type Props = { session: Session | null; onExpired: () => void; onMinimize: () => void };
-const id = () => crypto.randomUUID();
+// UI-only IDs, not authentication or security tokens. Avoid crypto.randomUUID(),
+// which is unavailable when the lab is opened at a LAN IP over plain HTTP.
+let nextMessageId = 0;
+const id = () => `levelup-message-${++nextMessageId}`;
 
 function UserMessage() {
   return <MessagePrimitive.Root className="levelup-message user">
