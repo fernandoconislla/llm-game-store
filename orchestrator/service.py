@@ -17,8 +17,8 @@ MAX_TOOL_ROUNDS = 2
 # A rendered function call is not a tool invocation. Never display these as
 # successful store operations; require structured Ollama message.tool_calls.
 PSEUDO_CALL = re.compile(
-    r'(?<![\\w])(?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)\\s*\\('
-    r'|[\\{,]\\s*["\\\']name["\\\']\\s*:\\s*["\\\'](?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)["\\\']',
+    r'(?<![\w])(?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)\s*\('
+    r'|[\{,]\s*["\\']name["\\']\s*:\s*["\\'](?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)["\\']',
     re.I,
 )
 
