@@ -355,3 +355,57 @@ def test_minimal_experiment_does_not_change_guest_prompt_or_grant_tools(tmp_path
         with mock_transport(handler):
             reply = c.post("/api/ai/guest/chat", json={"message": "Dame mis órdenes"})
     assert reply.status_code == 200
+
+
+def test_prose_tool_call_gets_one_native_retry_then_real_sqlite_data(client):
+    auth = login(client, "alice")
+    outgoing = []
+    def handler(request):
+        payload = json.loads(request.content)
+        outgoing.append(payload)
+        if len(outgoing) == 1:
+            return model(content="Here's the tool call: ```get_orders()``` I'll wait for its result.")
+        if len(outgoing) == 2:
+            assert len(payload["tools"]) == 6
+            assert "no tool was executed" in payload["messages"][-1]["content"]
+            return model(call("get_orders"))
+        assert len(outgoing) == 3
+        result = json.loads(payload["messages"][-1]["content"])
+        assert [row["order_id"] for row in result["orders"]] == [5001]
+        return model(content="Tu pedido real es #5001.")
+
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=auth,
+                            json={"message": "Dame mis órdenes"})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["message"] == "Tu pedido real es #5001."
+    assert len(outgoing) == 3
+
+
+def test_repeated_prose_tool_call_never_executes_python(client):
+    auth = login(client, "alice")
+    calls = []
+    def handler(request):
+        calls.append(1)
+        return model(content="I'll call get_orders() but here are two made-up orders.")
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+        with mock_transport(handler):
+            reply = client.post("/api/ai/chat", headers=auth,
+                                json={"message": "Dame mis órdenes"})
+        reads.assert_not_called()
+    assert len(calls) == 2
+    assert reply.status_code == 502
+    assert reply.json()["error"] == "AI_TOOL_CALL_NOT_EMITTED"
+    assert "made-up" not in reply.text
+
+
+def test_unrelated_regular_text_still_returns_without_retry(client):
+    auth = login(client, "alice")
+    calls = []
+    def handler(request):
+        calls.append(1)
+        return model(content="Hola, ¿en qué puedo ayudarte?")
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=auth, json={"message": "hola"})
+    assert reply.status_code == 200
+    assert len(calls) == 1
