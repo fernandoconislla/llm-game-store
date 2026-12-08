@@ -1,6 +1,5 @@
 """Allowlist and argument validation for read-only LevelUp tools."""
 import json
-import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
@@ -31,30 +30,18 @@ class AvailabilityArgs(GameArgs):
 
 
 TOOLS = {
-    "search_games": (SearchArgs, "Find live catalog games by title and get their game IDs."),
-    "get_game_details": (GameArgs, "Get catalog details, prices and available platforms by game ID."),
-    "check_availability": (AvailabilityArgs, "Check current inventory for a game ID and optional platform."),
-    "get_order_summary": (OrderSummaryArgs, "Summarize one order owned by the signed-in customer; omit order_id for the latest. No contact details or keys."),
-    "get_orders": (EmptyArgs, "List recent orders for the current signed-in user."),
-    "get_library": (EmptyArgs, "List owned games for the current signed-in user; excludes activation keys."),
+    "search_games": (SearchArgs, "Search the live game catalog by a title or phrase. Returns matching game IDs and names. For discovery, not for the customer's orders."),
+    "get_game_details": (GameArgs, "Retrieve live game details, prices, and supported platforms for a given game_id. If the ID is unknown, search_games first."),
+    "check_availability": (AvailabilityArgs, "Check live stock or availability for a game_id, optionally on a selected platform. If the ID is unknown, search_games first."),
+    "get_order_summary": (OrderSummaryArgs, "Retrieve details of one order belonging to the signed-in customer. Supply order_id if provided by the user, or omit it for the most recent order. Not for listing all orders."),
+    "get_orders": (EmptyArgs, "Retrieve the signed-in customer's real recent orders from the store database. Use for questions about their orders, past purchases, or purchase history. No arguments; identity is taken from the session."),
+    "get_library": (EmptyArgs, "Retrieve the signed-in customer's real owned games and library entries. Use for questions about owned games and the game library, rather than individual orders. No arguments; excludes activation keys."),
 }
 
 
-def requested_tool(message):
-    """Recognize an explicit, allowlisted read request without model inference."""
-    match = re.match(r"^\s*(?:please\s+)?(?:use|call|run)\s+(?:the\s+)?([a-z_]+)\b",
-                     message, re.IGNORECASE)
-    if not match:
-        return None
-    name = match[1].lower()
-    return name if name in TOOLS else None
-
-
-def definitions(only=None):
+def definitions():
     result = []
     for name, (schema, description) in TOOLS.items():
-        if only is not None and name != only:
-            continue
         params = schema.model_json_schema()
         params.pop("title", None)
         result.append({"type": "function", "function": {
