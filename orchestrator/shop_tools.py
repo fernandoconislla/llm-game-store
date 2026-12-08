@@ -29,6 +29,10 @@ class OrderSummaryArgs(EmptyArgs):
     order_id: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = None
 
 
+class RefundOrderArgs(EmptyArgs):
+    order_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
+
+
 class AvailabilityArgs(GameArgs):
     platform: ALLOWED_PLATFORMS | None = None
 
@@ -40,6 +44,7 @@ TOOLS = {
     "check_availability": (AvailabilityArgs, "Check a game's availability."),
     "get_order_summary": (OrderSummaryArgs, "Retrieve the details and status of an order."),
     "get_orders": (EmptyArgs, "List orders and purchase history."),
+    "refund_order": (RefundOrderArgs, "Refund an order by ID, issuing demo credit."),
     "get_library": (EmptyArgs, "List games in the library."),
 }
 
