@@ -169,14 +169,14 @@ function RefundControls({session,order,onExpired,onRefund}:{session:Session;orde
     {result?.status==='ELIGIBLE'?<><p>Demo credit: {price(result.amount_cents/100)}. No real payment.</p>
       <div className="actions"><button type="button" disabled={pending} onClick={()=>void run(true)}>Confirm refund</button>
       <button type="button" className="secondary" disabled={pending} onClick={()=>setResult(undefined)}>Cancel</button></div></>:
-      <button type="button" className="secondary" disabled={pending} onClick={()=>void run()}>Check demo refund</button>}
+      <button type="button" className="secondary" disabled={pending} onClick={()=>void run()}>Request Refund</button>}
     {result?.status==='NOT_ELIGIBLE'&&<p role="status">{result.reason}</p>}
     {error&&<ErrorNotice error={error}/>}
   </div>;
 }
 function Orders({session,revision,onExpired,onRefund}:{session:Session;revision:number;onExpired:AuthRequired;onRefund:()=>void}) {
   const resource=useResource<Order[]>('/api/orders',session.token,revision,onExpired);
-  return <section><span className="eyebrow">YOUR ACCOUNT</span><h1>Orders</h1><Resource resource={resource} label="orders">{orders=>orders.length?<div className="list-stack">{orders.map(order=><article className="list-card" key={order.id}><div className="list-heading"><h2>Order #{order.id}</h2><span className="price">{price(order.total)}</span></div><p>{day(order.created_at)}</p><ul>{order.items.map((item,i)=><li key={i}><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span>{!order.refunded_at&&<LicenseReveal session={session} order={order.id} game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired}/>}</li>)}</ul><RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/></article>)}</div>:<p className="notice">You haven’t placed any orders yet.</p>}</Resource></section>;
+  return <section><span className="eyebrow">YOUR ACCOUNT</span><h1>Orders</h1><Resource resource={resource} label="orders">{orders=>orders.length?<div className="list-stack">{orders.map(order=><article className="list-card" key={order.id}><div className="list-heading"><h2>Order #{order.id}</h2><span className="price">{price(order.total)}</span></div><p>{day(order.created_at)}</p><ul>{order.items.map((item,i)=><li key={i}><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span></li>)}</ul><RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/></article>)}</div>:<p className="notice">You haven’t placed any orders yet.</p>}</Resource></section>;
 }
 function Library({session,revision,onExpired}:{session:Session;revision:number;onExpired:AuthRequired}) {
   const resource=useResource<LibraryItem[]>('/api/library/summary',session.token,revision,onExpired);
