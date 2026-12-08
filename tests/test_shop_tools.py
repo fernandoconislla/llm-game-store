@@ -300,11 +300,13 @@ def test_text_only_response_reports_no_native_tool_call(client, caplog):
         with mock_transport(lambda request: model(content="I will call get_orders()")):
             response = client.post("/api/ai/chat", headers=auth,
                                    json={"message": "Dame mis órdenes"})
-    assert response.status_code == 200
+    assert response.status_code == 502
+    assert response.json()["error"] == "AI_TOOL_CALL_NOT_EMITTED"
     events = "\n".join(record.getMessage() for record in caplog.records
                        if "LevelUp trace=" in record.getMessage())
     assert "event=ollama_model_response tool_calls=0" in events
-    assert "event=agent_finished reason=model_text_no_tool_calls" in events
+    assert "event=agent_prose_tool_reference action=native_retry" in events
+    assert "event=agent_finished reason=native_retry_no_tool_calls" in events
     assert "event=tool_executed" not in events
 
 
