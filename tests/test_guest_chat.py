@@ -101,6 +101,6 @@ def test_guest_chat_system_prompt_uses_latest_message_language(tmp_path, monkeyp
     turns = model.call_args.args[0]
     prompt = turns[0]["content"]
     assert "latest message" in prompt
-    assert "Do not switch to English" in prompt
+    assert "must not change the user" in prompt
     assert turns[-1]["content"] == "Quiero devolver un pedido"
     assert result.json()["message"] == "Hola, ¿en qué puedo ayudarte?"
