@@ -2,11 +2,40 @@
 import os
 import logging
 import secrets
+from copy import deepcopy
 from contextvars import ContextVar
 
 import httpx
 
 TRACE_ID = ContextVar("levelup_trace_id", default="-")
+# Temporary per-request HTTP capture. Never shared between users or written
+# to application logs. Only enabled explicitly for a trusted local lab.
+HTTP_CAPTURE = ContextVar("levelup_http_capture", default=None)
+
+
+def begin_http_capture():
+    active = os.getenv("LEVELUP_HTTP_TRACE_ENABLED", "false").lower() == "true"
+    exchanges = [] if active else None
+    return HTTP_CAPTURE.set(exchanges)
+
+
+def finish_http_capture(token):
+    exchanges = HTTP_CAPTURE.get()
+    HTTP_CAPTURE.reset(token)
+    return exchanges
+
+
+def capture_http_exchange(payload, response):
+    exchanges = HTTP_CAPTURE.get()
+    if exchanges is not None:
+        exchanges.append({
+            "method": "POST",
+            "path": "/api/chat",
+            "request": deepcopy(payload),
+            "status": response.status_code,
+            "response": deepcopy(response.json()),
+        })
+
 logger = logging.getLogger("uvicorn.error")
 
 
@@ -66,6 +95,14 @@ class OllamaClient:
             ) as client:
                 response = await client.post(f"{self.base_url}/api/chat", json=payload)
                 trace("ollama_http_response", status=response.status_code)
+                # Record the exact wire-level JSON only in this authenticated
+                # request's isolated capture; do not emit it to Docker logs.
+                if HTTP_CAPTURE.get() is not None:
+                    try:
+                        capture_http_exchange(payload, response)
+                    except ValueError:
+                        pass  # The standard inference validator handles malformed JSON.
+
                 if tools and response.status_code == 400:
                     try:
                         error = response.json().get("error", "")
