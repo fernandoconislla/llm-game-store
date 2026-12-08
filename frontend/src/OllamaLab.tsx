@@ -94,7 +94,7 @@ export function OllamaLab({token,onExpired}:Props) {
   async function clearTraces(){
     if(!window.confirm('Clear your captured Ollama requests and responses?'))return;
     try{
-      const response=await fetch('/api/ai/debug/traces',{method:'DELETE',headers:{Authorization:'Bearer '+token}});
+      const response=await fetch('/api/ai/debug/traces',{method:'DELETE'});
       if(!response.ok)throw new Error('Could not clear traces.');
       setTraces([]);setSelected('');setRound(0);
     }catch(e){setError(e instanceof Error?e.message:'Could not clear traces.')}
