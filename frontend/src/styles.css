@@ -132,3 +132,12 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .ollama-lab-selectors label{display:grid;gap:6px;min-width:min(280px,100%);font-size:.8rem}
 .ollama-lab-selectors select{width:100%;max-width:100%;color:var(--contrast);background:var(--secondary);border:1px solid var(--contrast-33);border-radius:5px;padding:10px}
 @media(max-width:850px){.ollama-lab-columns{grid-template-columns:minmax(0,1fr)}.ollama-lab-pane textarea,.ollama-lab-pane pre,.ollama-lab-json{min-height:300px;max-height:52vh}}
+
+/* Lab diagnostic copy actions and destructive reset confirmation. */
+.ollama-lab-pane-controls{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.ollama-lab-pane-controls .ollama-copy-button{font-size:.76rem;padding:6px 12px;min-height:30px;white-space:nowrap}
+.lab-reset-section{margin-top:22px;border:1px solid var(--contrast-33)}
+.lab-reset-section h2{margin-top:0}
+.lab-reset-section .lab-reset-button{background:#ad2828;border:1px solid #ad2828;color:#fff;font-weight:700}
+.lab-reset-section .lab-reset-button:hover:not(:disabled){background:#8c1b1b;border-color:#8c1b1b}
+.lab-reset-section .lab-reset-button:disabled{opacity:.55;cursor:not-allowed}
