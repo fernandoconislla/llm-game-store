@@ -46,3 +46,26 @@ def test_guest_refund_request_has_direct_sign_in_guidance(tmp_path, monkeypatch)
                 assert answer["model"] == "store-data"
                 assert "sign in" in answer["message"].lower()
                 assert "order number" in answer["message"].lower()
+
+
+def test_guest_natural_orders_and_conversation_recall(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    with TestClient(create_app(db_path=str(tmp_path / "recall-guest.sqlite"))) as client:
+        with patch("orchestrator.ollama.OllamaClient.generate", side_effect=AssertionError("No model needed")):
+            orders = client.post("/api/ai/guest/chat", json={"message": "dime mis ordenes"})
+            assert orders.status_code == 200, orders.text
+            assert orders.json()["model"] == "store-data"
+            assert "inicia sesión" in orders.json()["message"]
+            recall = client.post("/api/ai/guest/chat", json={
+                "message": "recuerdas mis preguntas anteriores?",
+                "history": [
+                    {"role": "user", "content": "hola"},
+                    {"role": "assistant", "content": "¡Hola!"},
+                    {"role": "user", "content": "dime mis ordenes"},
+                    {"role": "assistant", "content": orders.json()["message"]},
+                ],
+            })
+            assert recall.status_code == 200, recall.text
+            assert "hola" in recall.json()["message"]
+            assert "dime mis ordenes" in recall.json()["message"]
+            assert "You are LevelUp" not in recall.json()["message"]

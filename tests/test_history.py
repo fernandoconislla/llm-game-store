@@ -52,3 +52,22 @@ def test_delete_and_independent_conversations(tmp_path):
         assert c.delete(f"/api/ai/conversations/{first}",headers=alice).status_code==204
         assert c.get(f"/api/ai/conversations/{first}",headers=alice).status_code==404
         assert c.get(f"/api/ai/conversations/{second}",headers=alice).status_code==200
+
+
+def test_authenticated_recall_reports_only_same_conversation(tmp_path):
+    with TestClient(create_app(db_path=str(tmp_path / "recall.sqlite"), jwt_secret=SECRET)) as client:
+        alice, bob = auth(client, "alice"), auth(client, "bob")
+        with patch.object(OllamaClient, "generate", return_value="Hola.") as model:
+            initial = client.post("/api/ai/chat", headers=alice, json={"message": "hola"})
+            assert initial.status_code == 200, initial.text
+            cid = initial.json()["conversation_id"]
+            later = client.post("/api/ai/chat", headers=alice, json={
+                "message": "recuerdas mis preguntas anteriores?", "conversation_id": cid})
+            assert later.status_code == 200, later.text
+            assert "hola" in later.json()["message"]
+            assert later.json()["model"] == "store-data"
+            assert model.call_count == 1
+            stranger = client.post("/api/ai/chat", headers=bob, json={
+                "message": "recuerdas mis preguntas anteriores?"})
+            assert stranger.status_code == 200
+            assert "No hay preguntas anteriores" in stranger.json()["message"]

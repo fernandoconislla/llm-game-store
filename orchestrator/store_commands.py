@@ -1,5 +1,6 @@
 """Parse explicit store reads and render only database-backed results."""
 import re
+import unicodedata
 
 from .shop_tools import validate
 
@@ -23,7 +24,41 @@ ORDER_BY_ID = re.compile(
 )
 
 
+def normalize_query(text):
+    """Normalize diacritics/whitespace solely for detecting ordinary store intents."""
+    value = unicodedata.normalize("NFKD", text.casefold())
+    return " ".join("".join(c for c in value if not unicodedata.combining(c)).strip().split())
+
+
+ORDER_LIST_QUERIES = frozenset({
+    "dime mis ordenes", "dime mis pedidos", "muestrame mis ordenes",
+    "muestrame mis pedidos", "mostrar mis ordenes", "mostrar mis pedidos",
+    "quiero ver mis pedidos", "quiero ver mis ordenes", "ver mis pedidos",
+    "ver mis ordenes", "cuales son mis pedidos", "cuales son mis ordenes",
+    "mis pedidos", "mis ordenes", "lista mis pedidos", "lista mis ordenes",
+    "show my orders", "list my orders", "my orders", "show me my orders",
+})
+LIBRARY_LIST_QUERIES = frozenset({
+    "dime mis juegos", "muestrame mi biblioteca", "muestrame mi libreria",
+    "que juegos tengo", "mis juegos comprados", "mi biblioteca", "mi libreria",
+    "show my library", "my library", "show my games",
+})
+
+
+def natural_account_lookup(message):
+    """Only exact user-owned read intents; policy discussion remains generative."""
+    query = normalize_query(message).rstrip(".!?")
+    if query in ORDER_LIST_QUERIES:
+        return "orders"
+    if query in LIBRARY_LIST_QUERIES:
+        return "library"
+    return None
+
+
+
 def parse(message):
+    if natural := natural_account_lookup(message):
+        message = "/" + natural
     if LATEST_ORDER.fullmatch(message):
         message = "/order"
     elif natural := ORDER_BY_ID.fullmatch(message):
@@ -84,7 +119,7 @@ def render(name, result):
         lines.extend(f"{item['title']} · {item['platform']}" for item in result["items"])
         if result["has_more_items"]:
             lines.append("Open Orders to see all items.")
-        lines.append("For billing details, open Account. For activation keys, open Orders.")
+        lines.append("For billing details, open Account. For activation keys, open Library.")
         return "\n".join(lines)
     if name == "get_orders":
         lines = [f"Order #{o['order_id']} · {o['currency']} {o['total']:.2f}" + (" · Refunded" if o.get("status") == "REFUNDED" else "") for o in result["orders"]]
