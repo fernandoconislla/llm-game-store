@@ -1,5 +1,6 @@
 services:
   api:
+    profiles: [core, full]
     build: .
     image: llm-game-store:latest
     ports:
@@ -20,6 +21,8 @@ services:
       HF_HOME: /data/huggingface
       EMBEDDING_REVISION: ${EMBEDDING_REVISION:-}
       HF_HUB_DISABLE_TELEMETRY: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - llm_game_store_data:/data
     restart: "no"
@@ -31,14 +34,25 @@ services:
       retries: 3
       start_period: 10s
   ollama:
+    profiles: [full]
+    entrypoint: ["/bin/sh", "/usr/local/bin/levelup-ollama-entrypoint.sh"]
+    command: []
     image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
     environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
       OLLAMA_NO_CLOUD: "1"
       OLLAMA_NUM_PARALLEL: "1"
       OLLAMA_MAX_LOADED_MODELS: "1"
     volumes:
       - ollama_models:/root/.ollama
+      - ./docker/ollama/entrypoint.sh:/usr/local/bin/levelup-ollama-entrypoint.sh:ro
     restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/llm-game-store-model-ready && OLLAMA_HOST=127.0.0.1:11434 ollama show \"\" >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30m
 volumes:
   llm_game_store_data:
   ollama_models:
