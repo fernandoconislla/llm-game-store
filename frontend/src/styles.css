@@ -83,3 +83,9 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .levelup-composer-caption{text-align:center;color:var(--contrast-60);font-size:.67rem;margin:8px 0 0;letter-spacing:.02em}
 .levelup-error{margin:0;padding:6px 14px;color:var(--warning);font-size:.77rem}.levelup-guest-label{margin:0;padding:4px 14px 10px;color:var(--contrast-60);font-size:.7rem}
 @media(max-width:600px){.levelup-content{height:min(620px,calc(100dvh - 120px))}.levelup-viewport{padding:14px 12px 0}.levelup-header{min-height:60px}}
+
+/* assistant-ui already renders its own running assistant message. Do not add a second loader. */
+.levelup-message.assistant .levelup-bubble:empty{display:block;min-width:34px;min-height:32px}
+.levelup-message.assistant:has(.levelup-bubble:empty){display:flex}
+.levelup-scroll:disabled{display:none}
+.levelup-scroll:not(:disabled){display:grid}

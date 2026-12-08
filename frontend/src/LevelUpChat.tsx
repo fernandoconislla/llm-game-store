@@ -37,7 +37,7 @@ function AssistantMessage() {
   </MessagePrimitive.Root>;
 }
 
-function Thread({loading}:{loading:boolean}) {
+function Thread() {
   return <ThreadPrimitive.Root className="levelup-thread">
     <ThreadPrimitive.Viewport className="levelup-viewport" autoScroll>
       <AuiIf condition={s => s.thread.isEmpty}>
@@ -54,12 +54,6 @@ function Thread({loading}:{loading:boolean}) {
       <ThreadPrimitive.Messages>
         {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage/>}
       </ThreadPrimitive.Messages>
-      {loading&&<div className="levelup-thinking" role="status" aria-live="polite">
-        <img src="/assets/brand/isotype.svg" alt="" className="levelup-avatar"/>
-        <span className="levelup-thinking-bubble" aria-label="LevelUp is thinking">
-          <i/><i/><i/>
-        </span>
-      </div>}
       <ThreadPrimitive.ScrollToBottom className="levelup-scroll" aria-label="Scroll to newest messages" title="Latest messages">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
       </ThreadPrimitive.ScrollToBottom>
@@ -181,7 +175,7 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
       </select>
     </div>}
     <AssistantRuntimeProvider runtime={runtime}>
-      <Thread loading={isRunning}/>
+      <Thread/>
     </AssistantRuntimeProvider>
     {error&&<p className="levelup-error" role="alert">{error}</p>}
     {!session&&<p className="levelup-guest-label">Guest mode · Sign in for orders and personal assistance</p>}
