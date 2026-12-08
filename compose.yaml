@@ -1,6 +1,6 @@
 services:
   api:
-    profiles: [core, full]
+    profiles: [only-app, full]
     build: .
     image: llm-game-store:latest
     ports:
