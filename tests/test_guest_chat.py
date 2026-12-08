@@ -83,3 +83,24 @@ def test_guest_fake_json_tool_call_is_rejected(tmp_path, monkeypatch):
             response = client.post("/api/ai/guest/chat", json={"message": "Dime mis órdenes"})
     assert response.status_code == 200
     assert response.json()["message"] == '[{"name":"get_orders","arguments":{}}]'
+
+
+def test_guest_chat_system_prompt_uses_latest_message_language(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    with TestClient(create_app(db_path=str(tmp_path / "language.sqlite"))) as client:
+        with patch("orchestrator.ollama.OllamaClient.generate",
+                   return_value="Hola, ¿en qué puedo ayudarte?") as model:
+            result = client.post("/api/ai/guest/chat", json={
+                "message": "Quiero devolver un pedido",
+                "history": [
+                    {"role": "user", "content": "hello"},
+                    {"role": "assistant", "content": "Hello there"},
+                ],
+            })
+    assert result.status_code == 200, result.text
+    turns = model.call_args.args[0]
+    prompt = turns[0]["content"]
+    assert "latest message" in prompt
+    assert "Do not switch to English" in prompt
+    assert turns[-1]["content"] == "Quiero devolver un pedido"
+    assert result.json()["message"] == "Hola, ¿en qué puedo ayudarte?"
