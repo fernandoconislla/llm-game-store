@@ -4,6 +4,7 @@ from backend.main import create_app as create_store_app
 from backend.db import transaction, reset_lab_data
 from backend.refunds import refund_order, refund_status
 from backend.assistant_reads import StoreAssistantReads
+from backend.assistant_operations import StoreAssistantOperations
 from orchestrator.refund_chat import RefundConversation
 from orchestrator.conversation import ConversationManager
 from orchestrator.routes import create_chat_router
@@ -20,7 +21,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     local_open = os.getenv('LAB_SETTINGS_LOCAL_OPEN', 'false').lower() == 'true'
     settings = LLMSettings(lambda: transaction(path), local_open=local_open)
     pipeline = rag if rag is not None else RagPipeline.from_env()
-    shop_reads = StoreAssistantReads(path)
+    shop_reads = StoreAssistantOperations(path, StoreAssistantReads(path))
     native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "true").lower() == "true"
     refunds = RefundConversation(refund_status, refund_order)
     trace_store = TraceStore()
