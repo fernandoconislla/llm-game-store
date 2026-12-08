@@ -15,6 +15,7 @@ SECRET = "test-only-signing-key-0123456789abcdef"
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "false")
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
     monkeypatch.setenv("OLLAMA_MODEL", "mistral:7b")
     with TestClient(create_app(db_path=str(tmp_path / "ai.sqlite"), jwt_secret=SECRET)) as c:

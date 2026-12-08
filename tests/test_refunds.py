@@ -104,18 +104,19 @@ def test_refund_checks_owner_and_window(env):
     assert not tally(path, order)
 
 
-def test_refund_request_without_order_prompts_for_order_not_model(env):
+def test_natural_refund_request_is_model_interpreted_without_transaction(env):
     client, path = env
     alice = auth(client)
     order = buy(client, alice)
-    with patch("orchestrator.ollama.OllamaClient.generate", side_effect=AssertionError("No model needed")):
+    with patch("orchestrator.ollama.OllamaClient.generate",
+               return_value="Which order would you like to refund?") as model:
         response = chat(client, alice, "quiero devolver un pedido")
-    assert response["model"] == "store-data"
-    assert "order number" in response["message"].lower()
-    assert tally(path, order) == 0
-    followup = chat(client, alice, f"Refund order #{order}", response["conversation_id"])
-    assert "Confirm refund" in followup["message"]
-    assert tally(path, order) == 0
+    assert response["model"] != "store-data"
+    assert model.call_count == 1
+    assert not tally(path, order)
+    quoted = chat(client, alice, f"Refund order #{order}", response["conversation_id"])
+    assert "Confirm refund" in quoted["message"]
+    assert not tally(path, order)
 
 
 def test_refund_policy_question_still_uses_model(env):

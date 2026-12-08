@@ -89,29 +89,3 @@ def test_live_account_lookup_stays_out_of_later_model_context(client):
     sent = inference.call_args.args[0]
     assert all("/orders" not in m["content"] and earlier["message"] not in m["content"] for m in sent)
     assert response.json()["conversation_id"] == earlier["conversation_id"]
-
-
-@pytest.mark.parametrize("query", [
-    "dime mis ordenes", "dime mis órdenes", "muéstrame mis pedidos",
-    "quiero ver mis pedidos", "¿cuáles son mis órdenes?", "show me my orders",
-])
-def test_natural_order_requests_use_real_account_data(client, query):
-    alice = login(client, "alice")
-    result = ask(client, alice, query)
-    orders = client.get("/api/orders", headers=alice).json()
-    for order in orders:
-        assert f"#{order['id']}" in result["message"]
-    assert "You are LevelUp" not in result["message"]
-
-
-def test_natural_order_lookup_is_excluded_from_model_context(client):
-    alice = login(client, "alice")
-    first = ask(client, alice, "dime mis ordenes")
-    with patch("orchestrator.service.OllamaClient.generate", return_value="Claro.") as infer:
-        result = client.post("/api/ai/chat", headers=alice, json={
-            "message": "¿Qué significa eso?", "conversation_id": first["conversation_id"],
-        })
-    assert result.status_code == 200, result.text
-    sent = infer.call_args.args[0]
-    assert not any("dime mis ordenes" in turn["content"] or first["message"] in turn["content"]
-                   for turn in sent)

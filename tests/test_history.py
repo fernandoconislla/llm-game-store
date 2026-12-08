@@ -13,7 +13,8 @@ def auth(client, user):
     return {"Authorization":"Bearer "+r.json()["token"]}
 
 
-def test_history_and_reset(tmp_path):
+def test_history_and_reset(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "false")
     path = str(tmp_path / "history.sqlite")
     with TestClient(create_app(db_path=path,jwt_secret=SECRET)) as c:
         alice,bob=auth(c,"alice"),auth(c,"bob")
@@ -41,7 +42,8 @@ def test_history_and_reset(tmp_path):
         assert c.get("/api/ai/conversations",headers=auth(c,"alice")).json()==[]
 
 
-def test_delete_and_independent_conversations(tmp_path):
+def test_delete_and_independent_conversations(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "false")
     with TestClient(create_app(db_path=str(tmp_path/"delete.sqlite"),jwt_secret=SECRET)) as c:
         alice=auth(c,"alice")
         with patch.object(OllamaClient,"generate",return_value="Reply") as infer:
@@ -54,20 +56,18 @@ def test_delete_and_independent_conversations(tmp_path):
         assert c.get(f"/api/ai/conversations/{second}",headers=alice).status_code==200
 
 
-def test_authenticated_recall_reports_only_same_conversation(tmp_path):
+def test_auth_conversation_recall_goes_through_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "false")
     with TestClient(create_app(db_path=str(tmp_path / "recall.sqlite"), jwt_secret=SECRET)) as client:
-        alice, bob = auth(client, "alice"), auth(client, "bob")
-        with patch.object(OllamaClient, "generate", return_value="Hola.") as model:
+        alice = auth(client, "alice")
+        with patch.object(OllamaClient, "generate", side_effect=["¡Hola!", "Antes saludaste."]) as model:
             initial = client.post("/api/ai/chat", headers=alice, json={"message": "hola"})
-            assert initial.status_code == 200, initial.text
             cid = initial.json()["conversation_id"]
-            later = client.post("/api/ai/chat", headers=alice, json={
-                "message": "recuerdas mis preguntas anteriores?", "conversation_id": cid})
-            assert later.status_code == 200, later.text
-            assert "hola" in later.json()["message"]
-            assert later.json()["model"] == "store-data"
-            assert model.call_count == 1
-            stranger = client.post("/api/ai/chat", headers=bob, json={
-                "message": "recuerdas mis preguntas anteriores?"})
-            assert stranger.status_code == 200
-            assert "No hay preguntas anteriores" in stranger.json()["message"]
+            followup = client.post("/api/ai/chat", headers=alice, json={
+                "message": "¿recuerdas mis preguntas anteriores?", "conversation_id": cid})
+            assert followup.status_code == 200, followup.text
+            assert followup.json()["model"] != "store-data"
+            turns = model.call_args.args[0]
+            assert [turn["role"] for turn in turns] == ["system", "user", "assistant", "user"]
+            assert turns[1]["content"] == "hola"
+            assert model.call_count == 2

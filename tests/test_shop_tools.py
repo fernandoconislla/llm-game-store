@@ -131,13 +131,12 @@ def test_unsupported_model_preserves_basic_chat(client):
         payload = json.loads(request.content)
         if payload.get("tools"):
             return httpx.Response(400, json={"error": "mistral:7b does not support tools"})
-        assert "do not currently have access to the live store" in payload["messages"][0]["content"]
-        return model(content="I do not have live store access.")
+        raise AssertionError("An unsupported tool-capable model must not silently fall back")
 
     with mock_transport(handler):
         result = client.post("/api/ai/chat", headers=auth, json={"message": "What do I own?"})
-    assert result.status_code == 200
-    assert result.json()["message"] == "I do not have live store access."
+    assert result.status_code == 503
+    assert result.json()["error"] == "AI_TOOLS_UNSUPPORTED"
 
 
 def test_explicit_read_exposes_only_requested_native_tool(client):
@@ -171,3 +170,42 @@ def test_explicit_read_does_not_return_unverified_model_text(client):
         reply = client.post("/api/ai/chat", headers=auth, json={"message": "Use get_library now."})
     assert reply.status_code == 502
     assert reply.json()["error"] == "AI_TOOL_NOT_SELECTED"
+
+
+def test_natural_language_orders_are_decided_by_model_and_real_tool_data(client):
+    auth = login(client, "alice")
+    captured = []
+    def handler(request):
+        payload = json.loads(request.content)
+        captured.append(payload)
+        if len(captured) == 1:
+            assert any(x["function"]["name"] == "get_orders" for x in payload["tools"])
+            assert payload["messages"][-1]["content"] == "dime mis órdenes"
+            return model(call("get_orders"))
+        data = json.loads(payload["messages"][-1]["content"])
+        assert [x["order_id"] for x in data["orders"]] == [5001]
+        assert "tools" not in payload
+        return model(content="Tu pedido es el #5001.")
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=auth, json={"message": "dime mis órdenes"})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["model"] == "mistral:7b"
+    assert reply.json()["message"] == "Tu pedido es el #5001."
+    assert len(captured) == 2
+
+
+def test_natural_history_followup_is_sent_to_model_without_canned_memory(client):
+    auth = login(client, "alice")
+    with patch("orchestrator.ollama.OllamaClient.generate_with_tools",
+               side_effect=[("Hola", []), ("Me preguntaste: hola", [])]) as model_mock:
+        hello = client.post("/api/ai/chat", headers=auth, json={"message": "hola"})
+        assert hello.status_code == 200
+        reply = client.post("/api/ai/chat", headers=auth, json={
+            "message": "¿recuerdas mis preguntas anteriores?",
+            "conversation_id": hello.json()["conversation_id"]})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["model"] == "mistral:7b"
+    turns = model_mock.call_args.args[0]
+    assert [x["role"] for x in turns] == ["system", "user", "assistant", "user"]
+    assert turns[1]["content"] == "hola"
+    assert model_mock.call_count == 2

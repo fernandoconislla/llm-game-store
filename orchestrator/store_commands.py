@@ -1,6 +1,5 @@
 """Parse explicit store reads and render only database-backed results."""
 import re
-import unicodedata
 
 from .shop_tools import validate
 
@@ -24,41 +23,9 @@ ORDER_BY_ID = re.compile(
 )
 
 
-def normalize_query(text):
-    """Normalize diacritics/whitespace solely for detecting ordinary store intents."""
-    value = unicodedata.normalize("NFKD", text.casefold())
-    return " ".join("".join(c for c in value if not unicodedata.combining(c)).strip().split())
-
-
-ORDER_LIST_QUERIES = frozenset({
-    "dime mis ordenes", "dime mis pedidos", "muestrame mis ordenes",
-    "muestrame mis pedidos", "mostrar mis ordenes", "mostrar mis pedidos",
-    "quiero ver mis pedidos", "quiero ver mis ordenes", "ver mis pedidos",
-    "ver mis ordenes", "cuales son mis pedidos", "cuales son mis ordenes",
-    "mis pedidos", "mis ordenes", "lista mis pedidos", "lista mis ordenes",
-    "show my orders", "list my orders", "my orders", "show me my orders",
-})
-LIBRARY_LIST_QUERIES = frozenset({
-    "dime mis juegos", "muestrame mi biblioteca", "muestrame mi libreria",
-    "que juegos tengo", "mis juegos comprados", "mi biblioteca", "mi libreria",
-    "show my library", "my library", "show my games",
-})
-
-
-def natural_account_lookup(message):
-    """Only exact user-owned read intents; policy discussion remains generative."""
-    query = normalize_query(message).strip("¿¡.?! ")
-    if query in ORDER_LIST_QUERIES:
-        return "orders"
-    if query in LIBRARY_LIST_QUERIES:
-        return "library"
-    return None
-
 
 
 def parse(message):
-    if natural := natural_account_lookup(message):
-        message = "/" + natural
     if LATEST_ORDER.fullmatch(message):
         message = "/order"
     elif natural := ORDER_BY_ID.fullmatch(message):

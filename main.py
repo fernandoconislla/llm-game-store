@@ -20,7 +20,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     settings = LLMSettings(lambda: transaction(path), local_open=local_open)
     pipeline = rag if rag is not None else RagPipeline.from_env()
     shop_reads = StoreAssistantReads(path)
-    native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "").lower() == "true"
+    native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "true").lower() == "true"
     refunds = RefundConversation(refund_status, refund_order)
     def router_factory(auth):
         router = create_chat_router(auth, history, pipeline, shop_reads,

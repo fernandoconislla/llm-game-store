@@ -188,3 +188,17 @@ The floating LevelUp window uses the open-source `@assistant-ui/react` runtime a
 ### Chat interface refinement
 
 LevelUp uses the official assistant-ui thread, composer, message, action bar and suggestion primitives, keeping Neural Azure styling localized to the application. The floating window has one integrated header with New chat and Minimize, a centered welcome view, assistant avatar, copy-response action, responsive composer and a single typing indicator. Authenticated thread history and guest endpoints continue to use the existing external-store runtime adapter. No third-party library source code is patched.
+
+
+### LevelUp tool-calling architecture
+
+Ordinary chat, follow-ups, return questions and natural-language order requests
+are interpreted by Ollama. The `only-app` profile enables Ollama native tools
+by default (`OLLAMA_TOOLS_ENABLED=true`), with scoped, read-only tools for
+catalog, orders, and Library. The server verifies the user's identity and
+validates every tool call; it does not pass database credentials to Ollama.
+A model without native tool support returns `AI_TOOLS_UNSUPPORTED`, rather than
+fabricating or silently substituting a scripted answer. Explicit `/orders` and
+other slash commands are retained solely for diagnostics. Typed refund
+previews/confirmations remain deterministic *transaction safety gates*, not
+natural-language interpretation. Select a tool-capable model in Lab Settings.
