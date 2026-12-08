@@ -96,4 +96,4 @@ Neural Azure approved; replaces the original green identity. Existing SVG paths 
 Follow-up palette audit: legacy controller and placeholder SVGs aligned, shared CSS tokens introduced, and static regression tests added. Browser and CI verification must be recorded separately; no functional or backend changes.
 
 ## Deployment profiles
-CORE and FULL are configured in Compose. CORE starts only the integrated API; FULL starts Ollama and provisions the configured missing model automatically. Existing external Ollama settings are retained. CI now checks CORE without inference, FULL auto-provisioning and restart persistence before real inference tests. Runtime evidence for this revision is pending.
+ONLY-APP and FULL are configured in Compose. ONLY-APP starts only the integrated API; FULL starts Ollama and provisions the configured missing model automatically. Existing external Ollama settings are retained. CI now checks ONLY-APP without inference, FULL auto-provisioning and restart persistence before real inference tests. Runtime evidence for this revision is pending.
