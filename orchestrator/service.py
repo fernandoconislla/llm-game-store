@@ -1,6 +1,7 @@
 """Coordinates conversation context and model inference."""
 import asyncio
 import logging
+import re
 from starlette.concurrency import run_in_threadpool
 
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported
@@ -12,6 +13,10 @@ from .store_commands import parse as parse_store_command, render as render_store
 
 CONTEXT_BYTES = 2800
 MAX_TOOL_ROUNDS = 2
+
+# A rendered function call is not a tool invocation. Never display these as
+# successful store operations; require structured Ollama message.tool_calls.
+PSEUDO_CALL = re.compile(r"(?<![\w])(?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)\s*\(", re.I)
 INFERENCE_SECONDS = 180
 logger = logging.getLogger("uvicorn.error")
 
@@ -179,6 +184,10 @@ class LevelUpOrchestrator:
                     logger.info("LevelUp model did not select the requested read-only tool: %s", only)
                     raise InferenceError(502, "AI_TOOL_NOT_SELECTED",
                                          "LevelUp could not retrieve this information. Try again or open the relevant store page.")
+                if PSEUDO_CALL.search(reply or ""):
+                    logger.warning("LevelUp model %s described a function call instead of issuing tool_calls", inference.model)
+                    raise InferenceError(502, "AI_TOOL_NOT_SELECTED",
+                                         "The selected model described a tool instead of calling it. Choose a model with reliable native tool calling in Lab Settings.")
                 return reply
             if len(calls) > MAX_TOOL_CALLS:
                 raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested too many operations.")

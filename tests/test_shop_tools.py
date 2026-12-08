@@ -209,3 +209,17 @@ def test_natural_history_followup_is_sent_to_model_without_canned_memory(client)
     assert [x["role"] for x in turns] == ["system", "user", "assistant", "user"]
     assert turns[1]["content"] == "hola"
     assert model_mock.call_count == 2
+
+
+def test_textual_function_calls_are_not_mistaken_for_real_tool_calls(client):
+    alice = login(client, "alice")
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+        with mock_transport(lambda request: model(content=(
+            "You can run get_orders() to see your orders; then use get_order_summary(order_id=5001)."
+        ))):
+            response = client.post("/api/ai/chat", headers=alice,
+                                   json={"message": "dime mis órdenes"})
+        reads.assert_not_called()
+    assert response.status_code == 502
+    assert response.json()["error"] == "AI_TOOL_NOT_SELECTED"
+    assert client.get("/api/ai/conversations", headers=alice).json() == []

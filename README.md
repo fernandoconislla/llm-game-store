@@ -202,3 +202,13 @@ fabricating or silently substituting a scripted answer. Explicit `/orders` and
 other slash commands are retained solely for diagnostics. Typed refund
 previews/confirmations remain deterministic *transaction safety gates*, not
 natural-language interpretation. Select a tool-capable model in Lab Settings.
+
+### Tool-call troubleshooting
+
+A model that prints `get_orders()` in chat has **not** called the function.
+A real Ollama tool invocation appears in the structured response field
+`message.tool_calls`, and the API logs `LevelUp completed read-only tool:
+get_orders`. LevelUp rejects obvious text-only pseudo-calls with
+`AI_TOOL_NOT_SELECTED` instead of displaying them as if real data were
+retrieved. Use a model with reliable native tool calling in Lab Settings;
+passing tool definitions alone does not guarantee the model will select them.
