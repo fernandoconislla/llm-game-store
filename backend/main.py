@@ -117,7 +117,11 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         if not origin:
             fail(403, "CSRF_FORBIDDEN", "Origin required for cookie-authenticated writes")
         parsed = urlsplit(origin)
-        if parsed.scheme != request.url.scheme or parsed.netloc.lower() != request.headers.get("host", "").lower():
+        # For HTTPS terminated upstream, SESSION_COOKIE_SECURE=true signals the
+        # external HTTPS origin even when the internal ASGI connection is HTTP.
+        expected_scheme = ("https" if os.getenv("SESSION_COOKIE_SECURE", "auto").lower() == "true"
+                           else request.url.scheme)
+        if parsed.scheme != expected_scheme or parsed.netloc.lower() != request.headers.get("host", "").lower():
             fail(403, "CSRF_FORBIDDEN", "Origin mismatch")
 
     def session_identity(request: Request, credentials: HTTPAuthorizationCredentials | None) -> int:
