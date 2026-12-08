@@ -102,3 +102,26 @@ def test_refund_checks_owner_and_window(env):
         db.execute("UPDATE orders SET created_at='2000-01-01T12:00:00Z' WHERE id=?", (order,))
     assert client.post(f"/api/orders/{order}/refund", headers=alice).status_code == 409
     assert not tally(path, order)
+
+
+def test_refund_request_without_order_prompts_for_order_not_model(env):
+    client, path = env
+    alice = auth(client)
+    order = buy(client, alice)
+    with patch("orchestrator.ollama.OllamaClient.generate", side_effect=AssertionError("No model needed")):
+        response = chat(client, alice, "quiero devolver un pedido")
+    assert response["model"] == "store-data"
+    assert "order number" in response["message"].lower()
+    assert tally(path, order) == 0
+    followup = chat(client, alice, f"Refund order #{order}", response["conversation_id"])
+    assert "Confirm refund" in followup["message"]
+    assert tally(path, order) == 0
+
+
+def test_refund_policy_question_still_uses_model(env):
+    client, _ = env
+    alice = auth(client)
+    with patch("orchestrator.ollama.OllamaClient.generate", return_value="Read the return policy.") as model:
+        result = chat(client, alice, "What is the return policy?")
+    assert result["message"] == "Read the return policy."
+    model.assert_called_once()

@@ -33,3 +33,16 @@ def test_local_direct_connection_allows_external_origin_without_operator_code(tm
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
     settings = LLMSettings(lambda: transaction(str(tmp_path / "local.sqlite")), local_open=True)
     assert settings.authorize_origin("http://192.168.1.81:11434") == "http://192.168.1.81:11434"
+
+
+def test_guest_refund_request_has_direct_sign_in_guidance(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    with TestClient(create_app(db_path=str(tmp_path / "guest-refund.sqlite"))) as client:
+        with patch("orchestrator.ollama.OllamaClient.generate", side_effect=AssertionError("No model needed")):
+            for query in ("quiero devolver un pedido", "I want to refund an order", "Refund order #123"):
+                result = client.post("/api/ai/guest/chat", json={"message": query})
+                assert result.status_code == 200, result.text
+                answer = result.json()
+                assert answer["model"] == "store-data"
+                assert "sign in" in answer["message"].lower()
+                assert "order number" in answer["message"].lower()

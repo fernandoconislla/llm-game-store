@@ -7,7 +7,7 @@ from .ollama import InferenceError, OllamaClient, ToolsUnsupported
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, requested_tool, validate
 from .prompts import PRIVACY_GUIDANCE, SYSTEM_PROMPT
 from .resource_budget import InferenceBudget
-from .refund_chat import refund_intent
+from .refund_chat import refund_intent, refund_request_without_order
 from .store_commands import parse as parse_store_command, render as render_store_result
 
 CONTEXT_BYTES = 2800
@@ -71,6 +71,10 @@ class LevelUpOrchestrator:
         if len(history) % 2 or any(turn["role"] != ("user" if i % 2 == 0 else "assistant")
                                    for i, turn in enumerate(history)):
             raise InferenceError(400, "VALIDATION_ERROR", "Invalid guest history.")
+        if refund_request_without_order(message) or refund_intent(message):
+            return {"assistant": "LevelUp",
+                    "message": "To request a refund, please sign in first. Then tell me your order number (for example, 'Refund order #123'), or find it in Orders. I'll check its eligibility and ask for confirmation before processing anything.",
+                    "model": "store-data", "kb_used": False, "sources": []}
         if self.lock.locked():
             raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
         async with self.lock:
@@ -102,6 +106,15 @@ class LevelUpOrchestrator:
                     lambda db, cid: self.refund_chat.reply(db, identity, cid, intent))
                 return {"assistant": "LevelUp", "message": reply, "model": "store-data",
                         "conversation_id": cid, "kb_used": False, "sources": []}
+            if self.refund_chat and refund_request_without_order(message):
+                reply = ("I can help with a refund. What is your order number? "
+                         "You can find it in Orders. Send 'Refund order #123' using your actual "
+                         "order number; I'll check its eligibility and request confirmation "
+                         "before completing the refund.")
+                cid = await run_in_threadpool(self.history.append, identity, conversation_id,
+                                              len(history), message, reply)
+                return {"assistant": "LevelUp", "message": reply, "model": "store-data",
+                        "conversation_id": cid, "kb_used": False, "sources": []}
             command = parse_store_command(message) if self.shop_reads else None
             reply_model = "store-data"
             if command is not None:
@@ -121,6 +134,7 @@ class LevelUpOrchestrator:
                 model_history = [turn for i in range(0, len(history) - 1, 2)
                                  if parse_store_command(history[i]["content"]) is None
                                  and refund_intent(history[i]["content"]) is None
+                                 and not refund_request_without_order(history[i]["content"])
                                  for turn in history[i:i + 2]]
                 self.budget.charge(identity[0])
                 # Capture one immutable connection/model for all calls in this turn.
