@@ -56,12 +56,12 @@ jobs:
           df -h
           docker compose version
           docker compose config --quiet
-      - name: Validate profile topology and CORE without local inference
+      - name: Validate profile topology and ONLY-APP without local inference
         run: |
-          test "$(COMPOSE_PROFILES=core docker compose config --services)" = api
+          test "$(COMPOSE_PROFILES=only-app docker compose config --services)" = api
           test "$(docker compose config --services | sort | tr '\n' ' ')" = "api ollama "
-          COMPOSE_PROFILES=core docker compose up -d --build --wait --wait-timeout 120
-          test "$(COMPOSE_PROFILES=core docker compose ps --services --status running)" = api
+          COMPOSE_PROFILES=only-app docker compose up -d --build --wait --wait-timeout 120
+          test "$(COMPOSE_PROFILES=only-app docker compose ps --services --status running)" = api
           python3 scripts/runtime_smoke.py --store-only
       - name: Start FULL and wait for automatic model provisioning
         run: |
