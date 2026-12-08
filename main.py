@@ -16,7 +16,8 @@ from frontend_site import mount_frontend
 def create_app(*, rag=None, settings_secret=None, **kwargs):
     path = kwargs.get("db_path") or os.environ.get("SQLITE_PATH", "./data/llm-game-store.sqlite")
     history = ConversationManager(lambda: transaction(path))
-    settings = LLMSettings(lambda: transaction(path))
+    local_open = os.getenv('LAB_SETTINGS_LOCAL_OPEN', 'false').lower() == 'true'
+    settings = LLMSettings(lambda: transaction(path), local_open=local_open)
     pipeline = rag if rag is not None else RagPipeline.from_env()
     shop_reads = StoreAssistantReads(path)
     native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "").lower() == "true"
@@ -30,7 +31,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         combined = APIRouter()
         combined.include_router(router)
         combined.include_router(create_settings_router(settings, secret=settings_secret,
-                                                        native_tools=native_tools, local_open=os.getenv('LAB_SETTINGS_LOCAL_OPEN', 'false').lower() == 'true'))
+                                                        native_tools=native_tools, local_open=local_open))
         return combined
 
     def initialize():

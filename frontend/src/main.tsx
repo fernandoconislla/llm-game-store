@@ -269,17 +269,15 @@ function GuestLevelUp(){
     <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="guest-chat-input">Message LevelUp</label><textarea id="guest-chat-input" rows={2} maxLength={2000} value={draft} disabled={pending} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||!draft.trim()}>Send</button></form></section>;
 }
 function LabSettings(){
-  type Settings={base_url:string;model:string;allowed_origins:string[]};
+  type Settings={base_url:string;model:string};
   const [url,setUrl]=useState('');const [model,setModel]=useState('');const [models,setModels]=useState<string[]>([]);
-  const [origins,setOrigins]=useState<string[]>([]);const [code,setCode]=useState('');const [needCode,setNeedCode]=useState(false);
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [status,setStatus]=useState('');
   async function call<T>(path:string,method='GET',body?:unknown):Promise<T>{
     const headers:Record<string,string>={Accept:'application/json'};
-    if(code)headers['X-Lab-Settings-Code']=code;
     if(body!==undefined)headers['Content-Type']='application/json';
     const response=await fetch('/api/lab/llm/'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
     const result=await response.json();
-    if(!response.ok){if(response.status===403&&!code)setNeedCode(true);throw new Error(result.message||'Connection failed.')}
+    if(!response.ok)throw new Error(result.message||'Connection failed.');
     return result as T;
   }
   async function execute(action:'load'|'test'|'save'|'reset'){
@@ -290,19 +288,16 @@ function LabSettings(){
         setModels(info.models);setModel(current=>info.models.includes(current)?current:(info.models[0]||''));setStatus('Connected successfully');
       }else{
         const info=await call<Settings>('settings',action==='save'?'PUT':action==='reset'?'DELETE':'GET',action==='save'?{base_url:url,model}:undefined);
-        setUrl(info.base_url);setModel(info.model);setOrigins(info.allowed_origins);setModels([]);setNeedCode(false);
+        setUrl(info.base_url);setModel(info.model);setModels([]);
         if(action==='save')setStatus('Configuration saved');
         if(action==='reset')setStatus('Defaults restored');
       }
     }catch(e){setError(message(e));}finally{setBusy(false);}
   }
   useEffect(()=>{void execute('load')},[]);
-  return <section className="lab-settings"><span className="eyebrow">LAB CONFIGURATION</span><h1>Lab Settings</h1><p>Connection settings are separate from your store account. Only approved Ollama servers are permitted.</p>
+  return <section className="lab-settings"><span className="eyebrow">LAB CONFIGURATION</span><h1>Lab Settings</h1><p>Connect LevelUp to a reachable Ollama server. No account or operator code required in this local lab.</p>
     <div className="list-card field-stack"><h2>LLM Connection</h2><p>Provider: Ollama</p>
-    {needCode&&<label>Operator code<input type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)}/></label>}
-    {needCode&&<button className="secondary" onClick={()=>void execute('load')} disabled={busy}>Unlock</button>}
-    <label>Server URL<input list="ollama-origins" value={url} disabled={busy} onChange={e=>{setUrl(e.target.value);setModels([]);setStatus('')}}/></label>
-    <datalist id="ollama-origins">{origins.map(o=><option value={o} key={o}/>)}</datalist>
+    <label>Server URL<input value={url} disabled={busy} onChange={e=>{setUrl(e.target.value);setModels([]);setStatus('')}}/></label>
     <button className="secondary" disabled={busy||!url} onClick={()=>void execute('test')}>Test Connection</button>
     <label>Model<select disabled={busy||!models.length} value={model} onChange={e=>setModel(e.target.value)}>{(models.length?models:model?[model]:[]).map(m=><option key={m} value={m}>{m}</option>)}</select></label>
     <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Save Configuration</button><button className="secondary" disabled={busy} onClick={()=>void execute('reset')}>Restore Defaults</button></div>

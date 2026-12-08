@@ -43,7 +43,7 @@ def create_settings_router(settings, *, secret=None, native_tools=False, local_o
     router = APIRouter(prefix="/api/lab/llm", tags=["Lab Settings"])
 
     def authorize(x_lab_settings_code: Annotated[str | None, Header()] = None):
-        if not code and local_open:
+        if local_open:
             return
         if not code:
             raise InferenceError(404, "NOT_FOUND", "Not found")

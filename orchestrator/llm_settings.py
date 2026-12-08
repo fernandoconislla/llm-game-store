@@ -52,8 +52,9 @@ class LLMConfig:
 
 
 class LLMSettings:
-    def __init__(self, transaction):
+    def __init__(self, transaction, *, local_open=False):
         self.transaction = transaction
+        self.local_open = local_open
         self.default = LLMConfig(
             normalize_origin(os.getenv("OLLAMA_BASE_URL") or "http://127.0.0.1:11434"),
             os.getenv("OLLAMA_MODEL") or "mistral:7b",
@@ -78,7 +79,7 @@ class LLMSettings:
             origin = normalize_origin(value)
         except ValueError as exc:
             raise InferenceError(400, "LLM_INVALID_URL", "Enter an HTTP or HTTPS server origin.") from exc
-        if origin not in self.allowed_origins:
+        if not self.local_open and origin not in self.allowed_origins:
             raise InferenceError(403, "LLM_ORIGIN_NOT_ALLOWED", "This Ollama server is not authorized by the lab operator.")
         return origin
 

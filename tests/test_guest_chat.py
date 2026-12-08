@@ -22,3 +22,14 @@ def test_settings_local_mode_requires_no_store_login(tmp_path,monkeypatch):
         result=client.get("/api/lab/llm/settings")
         assert result.status_code==200, result.text
         assert result.json()["provider"]=="ollama"
+
+def test_local_direct_connection_allows_external_origin_without_operator_code(tmp_path, monkeypatch):
+    from unittest.mock import patch
+    from orchestrator.llm_settings import LLMSettings
+    from backend.db import transaction
+    monkeypatch.setenv("LAB_SETTINGS_LOCAL_OPEN", "true")
+    monkeypatch.setenv("LAB_SETTINGS_SECRET", "a" * 32)
+    monkeypatch.setenv("OLLAMA_ALLOWED_ORIGINS", "")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
+    settings = LLMSettings(lambda: transaction(str(tmp_path / "local.sqlite")), local_open=True)
+    assert settings.authorize_origin("http://192.168.1.81:11434") == "http://192.168.1.81:11434"
