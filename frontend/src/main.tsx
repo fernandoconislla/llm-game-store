@@ -297,6 +297,8 @@ function App(){
   useEffect(()=>{
     const onStorage=(event:StorageEvent)=>{
       if(event.key!==SESSION_KEY||event.storageArea!==localStorage)return;
+      // Discard any legacy tab-scoped credential after a cross-tab change.
+      try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Storage unavailable. */ }
       setSession(null);
       setRestoreFailure('');
       setRestoringSession(Boolean(event.newValue));
