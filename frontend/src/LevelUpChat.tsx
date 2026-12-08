@@ -138,7 +138,7 @@ export function LevelUpChat({session,onExpired}: Props) {
           {conversations.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
       </label>}
-      <button type="button" className="secondary levelup-new" onClick={newChat} disabled={isRunning||isRestoring}>New chat</button>
+      <button type="button" className="secondary levelup-new" aria-label="Start a new conversation" title="Start a new conversation" onClick={newChat} disabled={isRunning||isRestoring||messages.length===0}><span aria-hidden="true">＋</span> New chat</button>
     </div>
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread/>

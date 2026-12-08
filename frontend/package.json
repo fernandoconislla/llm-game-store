@@ -11,7 +11,7 @@
   "dependencies": {
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "@assistant-ui/react": "0.14.24"
+    "@assistant-ui/react": "0.15.38"
   },
   "devDependencies": {
     "@types/react": "19.1.12",

@@ -59,7 +59,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .levelup-content{height:min(540px,calc(100dvh - 150px));display:flex;flex-direction:column;min-height:240px}
 .levelup-controls{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:10px 12px;border-bottom:1px solid var(--border)}
 .levelup-history{flex:1;min-width:0}.levelup-history select{width:100%;max-width:220px;background:var(--secondary);color:var(--contrast);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit;font-size:.8rem}
-.levelup-new{font-size:.8rem;padding:8px 10px;white-space:nowrap}
+.levelup-new{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:.78rem;padding:7px 10px;white-space:nowrap;border:1px solid var(--contrast-33);background:transparent;color:var(--contrast);border-radius:8px}.levelup-new:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}.levelup-new:disabled{opacity:.45;cursor:default}.levelup-new span{font-size:1.1rem;line-height:1}
 .levelup-thread{display:flex;flex:1;min-height:0;flex-direction:column}
 .levelup-viewport{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px}
 .levelup-welcome{color:var(--contrast-78);background:var(--panel);border-radius:10px;padding:15px;font-size:.9rem;line-height:1.5}
