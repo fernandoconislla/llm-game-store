@@ -18,6 +18,7 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
       OLLAMA_TOOLS_ENABLED: ${OLLAMA_TOOLS_ENABLED:-true}
       LEVELUP_TRACE_ENABLED: ${LEVELUP_TRACE_ENABLED:-true}
+      LEVELUP_TOOL_EXPERIMENT: ${LEVELUP_TOOL_EXPERIMENT:-minimal}
       RAG_ENABLED: ${RAG_ENABLED:-true}
       CHROMA_PATH: /data/chroma
       HF_HOME: /data/huggingface
