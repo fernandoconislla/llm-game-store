@@ -70,8 +70,23 @@ export function OllamaLab({token,onExpired}:Props) {
   }
   async function copyPayload(label:string, value:string){
     try{
-      await navigator.clipboard.writeText(value);
-      setCopied(label);
+      if(navigator.clipboard?.writeText){
+        await navigator.clipboard.writeText(value);
+      }else{
+        // Clipboard API is not exposed on many LAN HTTP origins.
+        const fallback=document.createElement('textarea');
+        fallback.value=value;
+        fallback.style.position='fixed';
+        fallback.style.opacity='0';
+        document.body.appendChild(fallback);
+        fallback.focus();fallback.select();
+        try{
+          if(!document.execCommand('copy'))throw new Error('Clipboard permission denied');
+        }finally{
+          fallback.remove();
+        }
+      }
+      setCopied(label);setError('');
     }catch{
       setError('Copy failed. Check browser clipboard permissions.');
     }
