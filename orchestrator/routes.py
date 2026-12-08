@@ -1,10 +1,10 @@
 """Authenticated LevelUp chat and conversation routes."""
-from typing import Annotated
+from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .ollama import InferenceError, start_trace, end_trace, trace
+from .ollama import InferenceError, start_trace, end_trace, trace, begin_http_capture, finish_http_capture
 from .service import LevelUpOrchestrator
 
 
@@ -46,6 +46,7 @@ class ChatResponse(BaseModel):
     conversation_id: str
     kb_used: bool
     sources: list[str]
+    llm_trace: list[dict[str, Any]] | None = None
 
 
 def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None) -> APIRouter:
@@ -63,15 +64,24 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                  responses={code: {"model": Error} for code in (400, 401, 404, 409, 429, 502, 503, 504)})
     async def chat(data: ChatRequest, identity=Depends(auth_dependency)):
         token = start_trace()
+        capture_token = begin_http_capture()
         trace("chat_received", route="authenticated", native_tools_enabled=orchestrator.native_tools)
         try:
             result = await orchestrator.chat(identity, data.conversation_id, data.message)
+            # Capture is attached only to this authenticated caller's response.
+            # Never persist the prompt or tool results in a shared server log.
+            exchanges = finish_http_capture(capture_token)
+            capture_token = None
+            if exchanges is not None:
+                result["llm_trace"] = exchanges
             trace("chat_completed", route="authenticated", model=result["model"])
             return result
         except InferenceError as exc:
             trace("chat_failed", route="authenticated", code=exc.code, status=exc.status)
             return error(exc)
         finally:
+            if capture_token is not None:
+                finish_http_capture(capture_token)
             end_trace(token)
 
     @router.post("/guest/chat")
