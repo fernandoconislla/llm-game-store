@@ -17,14 +17,17 @@ MAX_TOOL_ROUNDS = 2
 # A rendered function call is not a tool invocation. Never display these as
 # successful store operations; require structured Ollama message.tool_calls.
 PSEUDO_CALL = re.compile(
-    r'(?<![\w])(?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)\s*\('
-    r'|[\{,]\s*["\\']name["\\']\s*:\s*["\\'](?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)["\\']',
+    r'\b(?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)\s*\(',
+    re.I,
+)
+PSEUDO_JSON_CALL = re.compile(
+    r"""["']name["']\s*:\s*["'](?:get_orders|get_order_summary|get_library|search_games|get_game_details|check_availability)["']""",
     re.I,
 )
 
 def verified_model_text(reply, *, model):
     """Reject rendered tool syntax. Tool execution requires message.tool_calls."""
-    if PSEUDO_CALL.search(reply):
+    if PSEUDO_CALL.search(reply) or PSEUDO_JSON_CALL.search(reply):
         logger.warning("LevelUp model %s emitted a textual pseudo tool invocation", model)
         raise InferenceError(502, "AI_TOOL_NOT_SELECTED",
                              "The configured model printed a function call instead of executing it. Select a tool-capable model in Lab Settings.")
