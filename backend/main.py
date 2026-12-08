@@ -179,12 +179,6 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             fail(500, "LAB_RESET_FAILED", "Could not restore demo data")
         return {"status": "reset", "message": "Demo lab data restored"}
 
-    @app.post("/api/auth/login", response_model=Token,
-              tags=["Authentication"], summary="Sign in",
-              description="Returns a JWT valid for 24 hours. Demo users: alice@llm-game-store.test and bob@llm-game-store.test.",
-              responses={400: ERRORS[400],401: ERRORS[401]},
-              openapi_extra={"requestBody": {"content": {"application/json": {
-                  "example": ALICE_LOGIN_EXAMPLE}}}})
     def authenticate_credentials(data: LoginRequest):
         with closing(connect(db_file)) as db:
             user = db.execute("SELECT id,email,password_hash FROM users WHERE email=?",
@@ -193,6 +187,12 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             fail(401, "INVALID_CREDENTIALS", "Invalid email or password")
         return user
 
+    @app.post("/api/auth/login", response_model=Token,
+              tags=["Authentication"], summary="Sign in",
+              description="Returns a JWT valid for 24 hours. Demo users: alice@llm-game-store.test and bob@llm-game-store.test.",
+              responses={400: ERRORS[400],401: ERRORS[401]},
+              openapi_extra={"requestBody": {"content": {"application/json": {
+                  "example": ALICE_LOGIN_EXAMPLE}}}})
     def login(data: LoginRequest):
         # Explicit legacy API endpoint: no browser cookie side effects.
         user = authenticate_credentials(data)
