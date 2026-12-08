@@ -11,15 +11,15 @@ OFFER_WINDOW = timedelta(minutes=5)
 # remain ordinary chat. This intent does not perform any transaction.
 GENERIC_REQUEST = re.compile(
     r"(?:"
-    r"(?:quiero|quisiera|necesito|deseo|puedo|podria|me gustaria)\\s+"
-    r"(?:solicitar\\s+)?(?:devolver|reembolsar|cancelar|pedir\\s+(?:un\\s+)?reembolso(?:\\s+de)?)\\s+"
-    r"(?:un|una|el|mi)?\\s*(?:pedido|compra|orden)?"
-    r"|(?:como|donde)\\s+(?:puedo\\s+)?(?:devolver|solicitar\\s+(?:un\\s+)?reembolso)\\s+"
-    r"(?:un|el|mi)?\\s*(?:pedido|compra|orden)"
-    r"|(?:i\\s+want\\s+to|i\\s+need\\s+to|can\\s+i|i(?:'d|\\s+would)\\s+like\\s+to)\\s+"
-    r"(?:return|refund|cancel)\\s+(?:(?:an?|my|the)\\s+)?(?:order|purchase)"
-    r"|(?:refund|return)\\s+(?:(?:my|an?|the)\\s+)?(?:order|purchase)"
-    r"|(?:quiero\\s+)?(?:un\\s+)?reembolso\\s+(?:de\\s+)?(?:un|mi|el)?\\s*(?:pedido|compra)?"
+    r"(?:quiero|quisiera|necesito|deseo|puedo|podria|me gustaria)\s+"
+    r"(?:solicitar\s+)?(?:devolver|reembolsar|cancelar|pedir\s+(?:un\s+)?reembolso(?:\s+de)?)\s+"
+    r"(?:un|una|el|mi)?\s*(?:pedido|compra|orden)?"
+    r"|(?:como|donde)\s+(?:puedo\s+)?(?:devolver|solicitar\s+(?:un\s+)?reembolso)\s+"
+    r"(?:un|el|mi)?\s*(?:pedido|compra|orden)"
+    r"|(?:i\s+want\s+to|i\s+need\s+to|can\s+i|i(?:'d|\s+would)\s+like\s+to)\s+"
+    r"(?:return|refund|cancel)\s+(?:(?:an?|my|the)\s+)?(?:order|purchase)"
+    r"|(?:refund|return)\s+(?:(?:my|an?|the)\s+)?(?:order|purchase)"
+    r"|(?:quiero\s+)?(?:un\s+)?reembolso\s+(?:de\s+)?(?:un|mi|el)?\s*(?:pedido|compra)?"
     r")"
     r"[.!?]?", re.I
 )
