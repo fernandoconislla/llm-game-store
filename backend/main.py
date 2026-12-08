@@ -204,6 +204,12 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         return dict(token=make_token(user["id"],user["email"],secret,
                            generation=current_reset_generation(db_file)),token_type="Bearer",expires_in=86400)
 
+    @app.post("/api/auth/web-login", tags=["Authentication"], summary="Sign in using a browser session")
+    def web_login(data: LoginRequest, request: Request, response: Response):
+        # The browser receives only an HttpOnly cookie, never a JavaScript-readable JWT.
+        login(data, request, response)
+        return {"status": "signed_in"}
+
     @app.post("/api/auth/logout", tags=["Authentication"], summary="Revoke web session")
     def logout(request: Request, response: Response):
         token = request.cookies.get(SESSION_COOKIE)
