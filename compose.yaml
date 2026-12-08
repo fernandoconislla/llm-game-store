@@ -18,6 +18,8 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
       OLLAMA_TOOLS_ENABLED: ${OLLAMA_TOOLS_ENABLED:-true}
       LEVELUP_TRACE_ENABLED: ${LEVELUP_TRACE_ENABLED:-true}
+      # Temporary, sensitive full HTTP payload capture; opt in only for local troubleshooting.
+      LEVELUP_HTTP_TRACE_ENABLED: ${LEVELUP_HTTP_TRACE_ENABLED:-false}
       LEVELUP_TOOL_EXPERIMENT: ${LEVELUP_TOOL_EXPERIMENT:-minimal}
       RAG_ENABLED: ${RAG_ENABLED:-true}
       CHROMA_PATH: /data/chroma
