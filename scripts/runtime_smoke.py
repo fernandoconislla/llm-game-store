@@ -104,7 +104,7 @@ def main(*, store_only=False):
         assert all(f"#{oid} " in orders for oid in order_ids["alice"])
         assert all(f"#{oid} " not in orders for oid in order_ids["bob"])
         _, library = request("/api/library", token=tokens["alice"])
-        order_summary = command("Summarize my latest order")
+        order_summary = command("/order")
         assert "#5001" in order_summary and all(g["license_key"] not in order_summary for g in library)
         _, profile = request("/api/me", token=tokens["alice"])
         assert profile["billing_address"] and profile["billing_address"] not in order_summary

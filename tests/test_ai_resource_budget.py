@@ -52,22 +52,31 @@ def test_inference_timeout_releases_slot_without_saving_turn(tmp_path, monkeypat
     monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
     monkeypatch.setattr("orchestrator.service.INFERENCE_SECONDS", 0.025)
 
-    async def unavailable(*args, **kwargs):
-        raise ToolsUnsupported
-
     async def slow(*args, **kwargs):
         await asyncio.sleep(1)
-        return "Late"
+        return (None, [])
 
     with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
         auth = login(client, "alice")
         def chat():
             return client.post("/api/ai/chat", headers=auth, json={"message": "Any co-op recommendations?"})
-        with patch.object(OllamaClient, "generate_with_tools", side_effect=unavailable):
-            with patch.object(OllamaClient, "generate", side_effect=slow):
-                timed_out = chat()
-                assert timed_out.status_code == 504
-                assert timed_out.json()["error"] == "AI_TIMEOUT"
-                assert client.get("/api/ai/conversations", headers=auth).json() == []
-            with patch.object(OllamaClient, "generate", return_value="A quick answer."):
-                assert chat().status_code == 200
+        with patch.object(OllamaClient, "generate_with_tools", side_effect=slow):
+            timed_out = chat()
+            assert timed_out.status_code == 504
+            assert timed_out.json()["error"] == "AI_TIMEOUT"
+            assert client.get("/api/ai/conversations", headers=auth).json() == []
+        with patch.object(OllamaClient, "generate_with_tools", return_value=("A quick answer.", [])):
+            assert chat().status_code == 200
+
+
+def test_unsupported_tools_do_not_fall_back_to_invented_model_answer(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    with TestClient(create_app(db_path=str(tmp_path / "unsupported.sqlite"))) as client:
+        auth = login(client, "alice")
+        with patch.object(OllamaClient, "generate_with_tools", side_effect=ToolsUnsupported):
+            with patch.object(OllamaClient, "generate") as generic:
+                reply = client.post("/api/ai/chat", headers=auth, json={"message": "dime mis pedidos"})
+                assert reply.status_code == 503
+                assert reply.json()["error"] == "AI_TOOLS_UNSUPPORTED"
+                generic.assert_not_called()
