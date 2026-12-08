@@ -28,7 +28,7 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.3, "num_ctx": 4096, "num_predict": 512},
+            "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 384},
         }
         if tools:
             payload["tools"] = tools

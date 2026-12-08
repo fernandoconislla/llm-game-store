@@ -53,3 +53,23 @@ def test_guest_refund_and_recall_use_model_with_history(tmp_path, monkeypatch):
             assert turns[1]["content"] == "quiero devolver un pedido"
             assert turns[2]["role"] == "assistant"
             assert model.call_count == 2
+
+
+def test_guest_prompt_describes_actual_store_and_preserves_history(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    with TestClient(create_app(db_path=str(tmp_path / "prompt.sqlite"))) as client:
+        with patch("orchestrator.ollama.OllamaClient.generate", return_value="Hola.") as model:
+            reply = client.post("/api/ai/guest/chat", json={
+                "message": "¿recuerdas mis preguntas?",
+                "history": [
+                    {"role": "user", "content": "hola"},
+                    {"role": "assistant", "content": "¡Hola!"},
+                ],
+            })
+        assert reply.status_code == 200, reply.text
+        messages = model.call_args.args[0]
+        assert "no public account registration" in messages[0]["content"].lower()
+        assert [turn["role"] for turn in messages] == [
+            "system", "user", "assistant", "user"]
+        assert messages[1]["content"] == "hola"
+        assert messages[-1]["content"] == "¿recuerdas mis preguntas?"
