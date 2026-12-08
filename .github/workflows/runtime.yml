@@ -12,6 +12,7 @@ on:
       - '.github/workflows/runtime.yml'
       - 'Dockerfile'
       - 'compose.yaml'
+      - 'docker/**'
       - 'requirements*.txt'
       - 'main.py'
       - 'frontend_site.py'
@@ -39,6 +40,7 @@ jobs:
       RAG_ENABLED: 'true'
       OLLAMA_MODEL: mistral:7b
       OLLAMA_TOOLS_ENABLED: 'false'
+      COMPOSE_PROFILES: full
       COMPOSE_FILE: compose.yaml:tests/compose.llm-settings.yaml
       OLLAMA_ALLOWED_ORIGINS: http://ollama-settings-test:11434
     steps:
@@ -54,16 +56,22 @@ jobs:
           df -h
           docker compose version
           docker compose config --quiet
-      - name: Build and start real stack
-        run: docker compose up -d --build --wait --wait-timeout 120
-      - name: Download Mistral
+      - name: Validate profile topology and CORE without local inference
         run: |
-          for i in $(seq 1 30); do
-            if docker compose exec -T ollama ollama list; then break; fi
-            sleep 2
-          done
-          docker compose exec -T ollama ollama pull mistral:7b
-          docker compose exec -T ollama ollama list
+          test "$(COMPOSE_PROFILES=core docker compose config --services)" = api
+          test "$(docker compose config --services | sort | tr '\n' ' ')" = "api ollama "
+          COMPOSE_PROFILES=core docker compose up -d --build --wait --wait-timeout 120
+          test "$(COMPOSE_PROFILES=core docker compose ps --services --status running)" = api
+          python3 scripts/runtime_smoke.py --store-only
+      - name: Start FULL and wait for automatic model provisioning
+        run: |
+          docker compose up -d --build --wait --wait-timeout 1800
+          docker compose exec -T ollama ollama show mistral:7b
+      - name: Verify model reuse on restart
+        run: |
+          docker compose restart ollama
+          docker compose up -d --wait --wait-timeout 120
+          docker compose exec -T ollama ollama show mistral:7b
       - name: Check real MiniLM and Chroma retrieval
         run: |
           docker compose exec -T api python - <<'PY'
