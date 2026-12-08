@@ -64,12 +64,12 @@ Choose one deployment profile:
 
 | Profile | Containers | Generative inference |
 | --- | --- | --- |
-| `core` | API (frontend, commercial backend, LevelUp, RAG) | Existing authorized external Ollama, or unavailable until configured |
+| `only-app` | API (frontend, commercial backend, LevelUp, RAG) | Existing authorized external Ollama, or unavailable until configured |
 | `full` | API + Ollama | Bundled Ollama; automatically downloads the configured model if absent |
 
 ```bash
-# CORE: no local Ollama container
-docker compose --profile core up -d --build
+# ONLY-APP: no local Ollama container
+docker compose --profile only-app up -d --build
 
 # FULL: local Ollama and automatic first-time model provisioning
 docker compose --profile full up -d --build
@@ -77,9 +77,9 @@ docker compose --profile full up -d --build
 
 FULL checks the persistent model store and downloads only the missing configured model (Mistral 7B by default, approximately 4.4 GB). Storefront starts independently; LevelUp generative chat is available after the model is ready. Check readiness with `docker compose --profile full ps` and provisioning logs with `docker compose --profile full logs -f ollama`. No manual model pull is required. On download failure, inspect logs and restart Ollama to retry. The default inference configuration is CPU-only; GPU configuration and precise runtime version pinning are pending validation.
 
-For a fresh CORE installation, set an external Ollama origin and an installed model in local `.env` (see below) before starting. Without a reachable inference server the store and deterministic store lookups remain available, but generative chat reports a controlled error. CORE still contains the local embedding/RAG components.
+For a fresh ONLY-APP installation, set an external Ollama origin and an installed model in local `.env` (see below) before starting. Without a reachable inference server the store and deterministic store lookups remain available, but generative chat reports a controlled error. ONLY-APP still contains the local embedding/RAG components.
 
-Both services are explicitly profiled; plain `docker compose up` is not the deployment command. To switch from FULL to CORE, stop the existing local service with `docker compose --profile full stop ollama` first (profiles do not stop existing containers), then configure CORE and start it. To stop the complete project without deleting data, use `docker compose --profile full down`. Ollama port 11434 is not published; model and store volumes persist.
+Both services are explicitly profiled; plain `docker compose up` is not the deployment command. To switch from FULL to ONLY-APP, stop the existing local service with `docker compose --profile full stop ollama` first (profiles do not stop existing containers), then configure ONLY-APP and start it. To stop the complete project without deleting data, use `docker compose --profile full down`. Ollama port 11434 is not published; model and store volumes persist.
 
 - Standalone LevelUp: http://127.0.0.1:8800/chat
 - Store: http://127.0.0.1:8800/
@@ -136,7 +136,7 @@ Registration, refunds, coupons, support tickets and the mobile license validator
 Restore seeded records and invalidate existing JWTs:
 
 ```bash
-docker compose --profile core exec api python -c "import os; from backend.db import reset_lab_data; reset_lab_data(os.environ['SQLITE_PATH'])"
+docker compose --profile only-app exec api python -c "import os; from backend.db import reset_lab_data; reset_lab_data(os.environ['SQLITE_PATH'])"
 ```
 
 The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
@@ -165,7 +165,7 @@ Project decisions: [context/README.md](context/README.md). For a private link fr
 
 ## Lab Settings: external Ollama
 
-Example local `.env` for CORE (replace the sample IP and model):
+Example local `.env` for ONLY-APP (replace the sample IP and model):
 
 ```dotenv
 OLLAMA_BASE_URL=http://192.168.1.100:11434
@@ -175,4 +175,4 @@ OLLAMA_MODEL=mistral:7b
 
 Backend API supports dynamic selection of an authorized Ollama server and installed model. Configure `LAB_SETTINGS_SECRET` and `OLLAMA_ALLOWED_ORIGINS` in `.env` before enabling operator access; see [the frontend/backend contract](context/LLM_SETTINGS.md). The store stays on port 8800. Ollama can run on a different machine accessible by the API container. The frontend settings screen is a separate pending task. Existing native tool opt-in remains unchanged.
 
-For an external-only inference server, set the approved origin and installed model in `.env`, then run `docker compose --profile core up -d --build` (no bundled Ollama service required). For an Ollama server on the Docker host, use `http://host.docker.internal:11434`; for another computer use its reachable private IP or trusted HTTPS origin. Configure the server to listen on a reachable interface and restrict its firewall; the external model must already be installed. Saved operator settings override environment defaults until restored via the settings API. The settings integration smoke test runs on an isolated CI stack with an alternate DNS origin and model tag; see the technical contract for exact scope and limitations.
+For an external-only inference server, set the approved origin and installed model in `.env`, then run `docker compose --profile only-app up -d --build` (no bundled Ollama service required). For an Ollama server on the Docker host, use `http://host.docker.internal:11434`; for another computer use its reachable private IP or trusted HTTPS origin. Configure the server to listen on a reachable interface and restrict its firewall; the external model must already be installed. Saved operator settings override environment defaults until restored via the settings API. The settings integration smoke test runs on an isolated CI stack with an alternate DNS origin and model tag; see the technical contract for exact scope and limitations.
