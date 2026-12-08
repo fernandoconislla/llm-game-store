@@ -83,6 +83,10 @@ Both services are explicitly profiled; plain `docker compose up` is not the depl
 
 - Standalone LevelUp: http://127.0.0.1:8800/chat
 - Store: http://127.0.0.1:8800/
+- **Windows / Burp Suite on the same trusted LAN:** `http://<KALI-IP>:8800/` (port `8800` is published on all host interfaces by default). Find the address with `hostname -I` or `ip -4 addr`. Configure Burp's browser or its proxy to reach that URL; bind Burp's listener separately if needed.
+- To restore local-only access, set `STORE_BIND_HOST=127.0.0.1` in `.env` and recreate the API container. The default is now `STORE_BIND_HOST=0.0.0.0` for remote LAN testing.
+- **Security:** This deliberately vulnerable training application must stay on an isolated trusted laboratory network. Do not forward port 8800 from a router or expose it to the public internet. Restrict traffic to your testing machine using Kali's firewall/network controls. With `LAB_SETTINGS_LOCAL_OPEN=true`, anyone who can reach the interface can also access the lab's LLM settings.
+
 - Swagger: http://127.0.0.1:8800/api/docs
 - Catalog: http://127.0.0.1:8800/api/games
 - Use `sudo` before Docker commands on Kali if needed.
