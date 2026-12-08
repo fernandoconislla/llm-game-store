@@ -48,7 +48,7 @@ services:
       - ./docker/ollama/entrypoint.sh:/usr/local/bin/levelup-ollama-entrypoint.sh:ro
     restart: "no"
     healthcheck:
-      test: ["CMD-SHELL", "test -f /tmp/llm-game-store-model-ready && OLLAMA_HOST=127.0.0.1:11434 ollama show \"$OLLAMA_MODEL\" >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "test -f /tmp/llm-game-store-model-ready && OLLAMA_HOST=127.0.0.1:11434 ollama show \"$$OLLAMA_MODEL\" >/dev/null 2>&1"]
       interval: 15s
       timeout: 10s
       retries: 3
