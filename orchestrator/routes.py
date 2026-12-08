@@ -53,10 +53,10 @@ class ChatResponse(BaseModel):
     llm_trace: list[dict[str, Any]] | None = None
 
 
-def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None) -> APIRouter:
+def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, trace_store=None) -> APIRouter:
     router = APIRouter(prefix="/api/ai", tags=["LevelUp"])
     orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools, refund_chat=refund_chat, inference_factory=inference_factory)
-    trace_store = TraceStore()
+    trace_store = trace_store if trace_store is not None else TraceStore()
 
     def error(exc):
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
