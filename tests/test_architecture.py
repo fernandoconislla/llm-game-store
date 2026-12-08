@@ -31,3 +31,13 @@ def test_composition_includes_both_apis(tmp_path):
         paths = client.get("/api/openapi.json").json()["paths"]
         assert "/api/games" in paths
         assert "/api/ai/chat" in paths
+
+
+def test_native_tools_are_enabled_in_default_deployment_configuration():
+    """Documented deployment defaults must not silently disable the agent."""
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    source = (ROOT / "main.py").read_text(encoding="utf-8")
+    assert "OLLAMA_TOOLS_ENABLED: ${OLLAMA_TOOLS_ENABLED:-true}" in compose
+    assert "OLLAMA_TOOLS_ENABLED=true" in example
+    assert 'os.getenv("OLLAMA_TOOLS_ENABLED", "true")' in source
