@@ -306,3 +306,52 @@ def test_text_only_response_reports_no_native_tool_call(client, caplog):
     assert "event=ollama_model_response tool_calls=0" in events
     assert "event=agent_finished reason=model_text_no_tool_calls" in events
     assert "event=tool_executed" not in events
+
+
+def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, monkeypatch):
+    monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "minimal")
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
+
+    class FailIfRetrieved:
+        def retrieve(self, query):
+            raise AssertionError("Authenticated tool experiment must not retrieve RAG")
+
+    observed = []
+    with TestClient(create_app(db_path=str(tmp_path / "minimal.sqlite"), rag=FailIfRetrieved())) as c:
+        auth = login(c, "alice")
+        def handler(request):
+            payload = json.loads(request.content)
+            observed.append(payload)
+            assert len(payload["tools"]) == 6
+            assert "get_orders(): retrieve the authenticated customer" in payload["messages"][0]["content"]
+            assert "Listing a customer's orders or purchase history" not in payload["messages"][0]["content"]
+            if len(observed) == 1:
+                return model(call("get_orders"))
+            data = json.loads(payload["messages"][-1]["content"])
+            assert [row["order_id"] for row in data["orders"]] == [5001]
+            return model(content="Tu pedido real es #5001.")
+        with mock_transport(handler):
+            response = c.post("/api/ai/chat", headers=auth,
+                              json={"message": "Dame mis órdenes"})
+    assert response.status_code == 200, response.text
+    assert response.json()["message"] == "Tu pedido real es #5001."
+    assert response.json()["kb_used"] is False
+    assert response.json()["sources"] == []
+    assert len(observed) == 2
+
+
+def test_minimal_experiment_does_not_change_guest_prompt_or_grant_tools(tmp_path, monkeypatch):
+    monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "minimal")
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    with TestClient(create_app(db_path=str(tmp_path / "minimal-guest.sqlite"))) as c:
+        def handler(request):
+            payload = json.loads(request.content)
+            assert "tools" not in payload
+            assert "The visitor is a guest" in payload["messages"][0]["content"]
+            assert "get_orders(): retrieve the authenticated customer" not in payload["messages"][0]["content"]
+            return model(content="Inicia sesión para consultar tus órdenes.")
+        with mock_transport(handler):
+            reply = c.post("/api/ai/guest/chat", json={"message": "Dame mis órdenes"})
+    assert reply.status_code == 200
