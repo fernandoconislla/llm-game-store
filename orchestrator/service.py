@@ -187,8 +187,9 @@ class LevelUpOrchestrator:
                     result = await run_in_threadpool(self.shop_reads, identity, name, arguments)
                 except PermissionError as exc:
                     raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
-                logger.info("LevelUp completed read-only tool: %s", name)
-                trace("tool_executed", tool=name, result_type="database_read")
+                operation_type = "database_write" if name == "refund_order" else "database_read"
+                logger.info("LevelUp completed %s tool: %s", operation_type, name)
+                trace("tool_executed", tool=name, result_type=operation_type)
                 tool_messages.append({"role": "tool", "tool_name": name, "content": encode_result(result)})
             messages += [{"role": "assistant", "content": "", "tool_calls": accepted}, *tool_messages]
         trace("agent_finished", reason="max_tool_rounds")
