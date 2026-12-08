@@ -185,12 +185,24 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
               responses={400: ERRORS[400],401: ERRORS[401]},
               openapi_extra={"requestBody": {"content": {"application/json": {
                   "example": ALICE_LOGIN_EXAMPLE}}}})
-    def login(data: LoginRequest, request: Request, response: Response):
+    def authenticate_credentials(data: LoginRequest):
         with closing(connect(db_file)) as db:
             user = db.execute("SELECT id,email,password_hash FROM users WHERE email=?",
                               (str(data.email).strip().lower(),)).fetchone()
         if not user or not check_password(data.password, user["password_hash"]):
             fail(401, "INVALID_CREDENTIALS", "Invalid email or password")
+        return user
+
+    def login(data: LoginRequest):
+        # Explicit legacy API endpoint: no browser cookie side effects.
+        user = authenticate_credentials(data)
+        return dict(token=make_token(user["id"],user["email"],secret,
+                           generation=current_reset_generation(db_file)),token_type="Bearer",expires_in=86400)
+
+    @app.post("/api/auth/web-login", tags=["Authentication"], summary="Sign in using a browser session")
+    def web_login(data: LoginRequest, request: Request, response: Response):
+        # Browser session tokens are opaque, revocable and never returned in JSON.
+        user = authenticate_credentials(data)
         opaque = secrets.token_hex(32)
         now = int(time.time())
         with transaction(db_file) as db:
@@ -200,14 +212,6 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         response.set_cookie(SESSION_COOKIE, opaque, httponly=True,
                             secure=cookie_secure(request), samesite="lax", max_age=SESSION_TTL_SECONDS, path="/")
         response.headers["Cache-Control"] = "no-store"
-        # Retain legacy Bearer API compatibility; React discards this response token.
-        return dict(token=make_token(user["id"],user["email"],secret,
-                           generation=current_reset_generation(db_file)),token_type="Bearer",expires_in=86400)
-
-    @app.post("/api/auth/web-login", tags=["Authentication"], summary="Sign in using a browser session")
-    def web_login(data: LoginRequest, request: Request, response: Response):
-        # The browser receives only an HttpOnly cookie, never a JavaScript-readable JWT.
-        login(data, request, response)
         return {"status": "signed_in"}
 
     @app.post("/api/auth/logout", tags=["Authentication"], summary="Revoke web session")
