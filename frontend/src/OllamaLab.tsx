@@ -33,7 +33,6 @@ export function OllamaLab({token,onExpired}:Props) {
   const [traces,setTraces]=useState<Trace[]>([]);
   const [selected,setSelected]=useState<string>('');
   const [round,setRound]=useState(0);
-  const [loading,setLoading]=useState(false);
   async function refresh() {
     try{
       const data=await request<{traces:Trace[]}>('/api/ai/debug/traces',{token});
