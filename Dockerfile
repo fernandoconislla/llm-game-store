@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS storefront
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+RUN npm install --no-audit --no-fund
 COPY frontend ./
 COPY public /build/public
 RUN npm run build

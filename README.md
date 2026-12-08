@@ -180,3 +180,7 @@ For an external-only inference server, set the approved origin and installed mod
 ### Local lab direct Ollama configuration
 
 The `only-app` Compose profile defaults to `LAB_SETTINGS_LOCAL_OPEN=true`: Lab Settings does not require a customer login, operator code, or an `OLLAMA_ALLOWED_ORIGINS` entry. Enter a reachable HTTP(S) Ollama server URL, test, select an installed model and save. The backend checks the server's Ollama discovery endpoints before saving; malformed URLs remain rejected. The API is bound to 127.0.0.1 by default. This mode is for a trusted, isolated laboratory only. Set `LAB_SETTINGS_LOCAL_OPEN=false` to restore operator-code and allowlisted-origin protections for less trusted environments. Changing Compose environment requires container recreation; stored selection persists in SQLite.
+
+### LevelUp chat component
+
+The floating LevelUp window uses the open-source `@assistant-ui/react` runtime and unstyled Thread, Message and Composer primitives. Its application-owned `useExternalStoreRuntime` adapter connects to `/api/ai/chat` for customers and `/api/ai/guest/chat` for guests; Ollama and the API remain unchanged. The window stays mounted when minimized, retaining the current conversation during store navigation. The runtime currently receives complete HTTP responses, not streamed tokens. Its look and feel are controlled by existing Neural Azure CSS variables and brand SVG assets; library source files are not modified.

@@ -52,3 +52,25 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .lab-nav{border-left:1px solid var(--border);padding-left:16px;white-space:nowrap;color:var(--primary);font-weight:700}.lab-settings{max-width:700px;margin:auto}.lab-settings select{background:var(--secondary);color:var(--contrast);width:100%;border:1px solid var(--border);border-radius:4px;padding:.75rem;font:inherit}.connection-status{color:var(--primary)}
 .floating-chat{position:fixed;right:20px;bottom:20px;z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:12px;max-width:calc(100vw - 24px)}.floating-chat-window{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 105px);overflow:auto;background:var(--secondary);border:1px solid var(--primary);border-radius:12px}.floating-chat-bar{display:flex;gap:12px;align-items:center;padding:12px;background:var(--panel);border-bottom:1px solid var(--border)}.floating-chat-bar img,.floating-chat-toggle img{width:26px;height:26px}.floating-chat-bar button{margin-left:auto}.floating-chat-toggle{display:flex;gap:8px;align-items:center;border-radius:26px;background:var(--panel);color:var(--contrast);border:1px solid var(--primary)}.floating-chat .chat-panel{padding:14px}.floating-chat .chat-panel h1{font-size:1.25rem}.floating-chat .chat-log{max-height:270px;overflow:auto}.floating-chat .chat-form textarea{resize:none}
 @media(max-width:600px){.floating-chat{bottom:12px;right:12px}.lab-nav{padding-left:8px;font-size:.8rem}}
+
+/* assistant-ui primitives use the existing Neural Azure tokens, no framework styles */
+.floating-chat-window[hidden]{display:none}
+.floating-chat-window{overflow:hidden}
+.levelup-content{height:min(540px,calc(100dvh - 150px));display:flex;flex-direction:column;min-height:240px}
+.levelup-controls{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:10px 12px;border-bottom:1px solid var(--border)}
+.levelup-history{flex:1;min-width:0}.levelup-history select{width:100%;max-width:220px;background:var(--secondary);color:var(--contrast);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit;font-size:.8rem}
+.levelup-new{font-size:.8rem;padding:8px 10px;white-space:nowrap}
+.levelup-thread{display:flex;flex:1;min-height:0;flex-direction:column}
+.levelup-viewport{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px}
+.levelup-welcome{color:var(--contrast-78);background:var(--panel);border-radius:10px;padding:15px;font-size:.9rem;line-height:1.5}
+.levelup-message{display:flex;flex-direction:column;flex-shrink:0}.levelup-message.user{align-items:flex-end}.levelup-message.assistant{align-items:flex-start}
+.levelup-author{color:var(--primary);font-size:.75rem;font-weight:700;margin:0 0 5px 6px}
+.levelup-bubble{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);color:var(--contrast);padding:11px 13px;border-radius:12px;font-size:.9rem;line-height:1.5}
+.levelup-message.user .levelup-bubble{background:var(--primary);color:var(--secondary);border-bottom-right-radius:3px}
+.levelup-message.assistant .levelup-bubble{border-bottom-left-radius:3px}
+.levelup-scroll{align-self:center;background:var(--panel);border:1px solid var(--border);color:var(--contrast);font-size:.75rem;padding:6px 12px}
+.levelup-footer{margin-top:auto;position:sticky;bottom:0;background:var(--secondary);padding-top:8px}
+.levelup-composer{border:1px solid var(--border);border-radius:10px;background:var(--panel);display:flex;align-items:flex-end;gap:8px;padding:7px}
+.levelup-composer textarea{resize:none;min-height:40px;max-height:110px;border:0;background:transparent;flex:1;width:100%;color:var(--contrast);font-size:.9rem;padding:8px;outline:0}
+.levelup-send{min-width:36px;height:36px;padding:4px;border-radius:8px}
+.levelup-status,.levelup-error,.levelup-guest-label{margin:0;padding:5px 14px;font-size:.75rem}.levelup-status{color:var(--primary)}.levelup-error{color:var(--warning)}.levelup-guest-label{color:var(--muted)}

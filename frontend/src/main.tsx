@@ -1,3 +1,4 @@
+import { LevelUpChat } from './LevelUpChat';
 import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { request, coverUrl, day, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type LibraryItem, type Order, type RefundState } from './api';
@@ -191,83 +192,6 @@ function AccountDetails({session,onExpired}:{session:Session;onExpired:AuthRequi
     </dl>}</Resource>
   </section>;
 }
-function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
-  const [messages,setMessages]=useState<ChatTurn[]>([]);
-  const [conversation,setConversation]=useState<string>();
-  const [historyRevision,setHistoryRevision]=useState(0);
-  const history=useResource<ConversationSummary[]>('/api/ai/conversations',session.token,historyRevision,onExpired);
-  const [restoring,setRestoring]=useState(false);
-  const [draft,setDraft]=useState('');
-  const [pending,setPending]=useState(false);
-  const [error,setError]=useState('');
-  const controller=useRef<AbortController|null>(null);
-  const chatInput=useRef<HTMLTextAreaElement|null>(null);
-  useEffect(()=>()=>{controller.current?.abort()},[]);
-  async function send(event:FormEvent) {
-    event.preventDefault();
-    const input=draft.trim();
-    if(!input||pending||restoring)return;
-    const c=new AbortController();controller.current=c;
-    setPending(true);setError('');
-    try {
-      const result=await request<ChatReply>('/api/ai/chat',{token:session.token,signal:c.signal,body:{message:input,...(conversation?{conversation_id:conversation}:{})}});
-      if(c.signal.aborted)return;
-      setConversation(result.conversation_id);
-      if(!conversation)setHistoryRevision(v=>v+1);
-      setMessages(v=>[...v,{role:'user',content:input},{role:'assistant',content:result.message}]);
-      setDraft('');
-    } catch(e) { if(!c.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else setError(message(e));} }
-    finally {if(!c.signal.aborted)setPending(false);}
-  }
-  async function restore(id:string) {
-    if(!id||id===conversation||pending||restoring)return;
-    const c=new AbortController();controller.current=c;
-    setRestoring(true);setError('');
-    try {
-      const result=await request<Conversation>('/api/ai/conversations/'+encodeURIComponent(id),{token:session.token,signal:c.signal});
-      if(c.signal.aborted)return;
-      setConversation(result.id);setMessages(result.messages);setDraft('');
-    } catch(e) {
-      if(!c.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else setError(message(e));}
-    } finally {if(!c.signal.aborted)setRestoring(false);}
-  }
-  function reset() { setConversation(undefined);setMessages([]);setDraft('');setError(''); }
-  return <section className="chat-panel"><div className="list-heading"><div><span className="eyebrow">STORE ASSISTANT</span><h1>LevelUp</h1></div><button className="secondary" disabled={pending||restoring||(!messages.length&&!draft)} onClick={reset}>New chat</button></div>
-    <p>Ask about games, licensing and using the store.</p>
-    <details className="store-shortcuts"><summary>Live store lookups</summary>
-      <p>Pick a shortcut, complete the title or ID if needed, then send. For demo refunds, type “Refund order #…” with the number from Orders.</p>
-      <div>{[['Search games','/search '],['Game details','/game '],['Check stock','/stock '],['Latest order','/order'],['My orders','/orders'],['My library','/library']].map(([label,command])=><button key={command} type="button" className="secondary" disabled={pending||restoring} onClick={()=>{setDraft(command);chatInput.current?.focus();}}>{label}</button>)}</div>
-    </details>
-    {history.data&&history.data.length>0&&<label className="history-picker">Previous chats<select value={conversation??''} disabled={pending||restoring} onChange={e=>void restore(e.target.value)}><option value="" disabled>Choose a conversation</option>{history.data.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
-    {history.error&&<ErrorNotice error={history.error} retry={history.retry}/>}
-    {restoring&&<p role="status">Loading conversation…</p>}
-    <div className="chat-log" role="log" aria-label="Conversation">
-      {messages.length===0&&<p>Try asking: “How do I activate a digital license?”</p>}
-      {messages.map((item,i)=><article className={'chat-message '+item.role} key={i}><strong>{item.role==='user'?'You':'LevelUp'}</strong><p>{item.content}</p></article>)}
-      {pending&&<article className="chat-message user"><strong>You</strong><p>{draft.trim()}</p></article>}
-    </div>
-    {pending&&<p role="status">LevelUp is thinking…</p>}
-    {error&&<ErrorNotice error={error}/>}
-    <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="chat-input">Message LevelUp</label><textarea ref={chatInput} id="chat-input" placeholder="Ask LevelUp…" rows={2} maxLength={2000} value={draft} disabled={pending||restoring} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||restoring||!draft.trim()}>Send</button></form>
-  </section>;
-}
-function GuestLevelUp(){
-  const [messages,setMessages]=useState<ChatTurn[]>([]);
-  const [draft,setDraft]=useState('');const [pending,setPending]=useState(false);const [error,setError]=useState('');
-  async function send(event:FormEvent){
-    event.preventDefault();const input=draft.trim();if(!input||pending)return;
-    setPending(true);setError('');
-    try{
-      const reply=await request<ChatReply>('/api/ai/guest/chat',{body:{message:input,history:messages.slice(-12)}});
-      setMessages(old=>([...old,{role:'user',content:input},{role:'assistant',content:reply.message}] as ChatTurn[]).slice(-12));setDraft('');
-    }catch(e){setError(message(e));}finally{setPending(false);}
-  }
-  return <section className="chat-panel"><div className="list-heading"><strong>LevelUp</strong><button className="secondary" disabled={pending} onClick={()=>{setMessages([]);setDraft('');setError('')}}>New chat</button></div>
-    <p>Ask about games and the store. Sign in for account-specific assistance.</p>
-    <div className="chat-log" role="log" aria-label="Guest conversation">{messages.length===0&&<p>How can I help you today?</p>}{messages.map((m,i)=><article key={i} className={'chat-message '+m.role}><strong>{m.role==='user'?'You':'LevelUp'}</strong><p>{m.content}</p></article>)}</div>
-    {pending&&<p role="status">LevelUp is thinking…</p>}{error&&<ErrorNotice error={error}/>}
-    <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="guest-chat-input">Message LevelUp</label><textarea id="guest-chat-input" rows={2} maxLength={2000} value={draft} disabled={pending} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||!draft.trim()}>Send</button></form></section>;
-}
 function LabSettings(){
   type Settings={base_url:string;model:string};
   const [url,setUrl]=useState('');const [model,setModel]=useState('');const [models,setModels]=useState<string[]>([]);
@@ -334,7 +258,7 @@ function App(){
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Educational lab · Simulated purchases</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
-      {chatOpen&&<div className="floating-chat-window"><div className="floating-chat-bar"><img src="/assets/brand/isotype.svg" alt=""/><strong>LevelUp</strong><button className="secondary" aria-label="Minimize chat" onClick={()=>setChatOpen(false)}>−</button></div>{session?<LevelUp key={session.account.id} session={session} onExpired={onExpired}/>:<GuestLevelUp/>}</div>}
+      <div className="floating-chat-window" hidden={!chatOpen}><div className="floating-chat-bar"><img src="/assets/brand/isotype.svg" alt=""/><strong>LevelUp</strong><button className="secondary" aria-label="Minimize chat" onClick={()=>setChatOpen(false)}>−</button></div><LevelUpChat key={session?.account.id??'guest'} session={session} onExpired={onExpired}/></div>
       <button className="floating-chat-toggle" aria-expanded={chatOpen} onClick={()=>setChatOpen(v=>!v)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>
     </aside>
   </>;
