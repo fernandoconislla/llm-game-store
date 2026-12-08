@@ -27,6 +27,18 @@ class ChatRequest(BaseModel):
         return value.strip()
 
 
+class GuestTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class GuestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[GuestTurn] = Field(default_factory=list, max_length=12)
+
+
 class ChatResponse(BaseModel):
     assistant: str
     message: str
@@ -52,6 +64,13 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
     async def chat(data: ChatRequest, identity=Depends(auth_dependency)):
         try:
             return await orchestrator.chat(identity, data.conversation_id, data.message)
+        except InferenceError as exc:
+            return error(exc)
+
+    @router.post("/guest/chat")
+    async def guest_chat(data: GuestRequest):
+        try:
+            return await orchestrator.guest_chat(data.message, [turn.model_dump() for turn in data.history])
         except InferenceError as exc:
             return error(exc)
 

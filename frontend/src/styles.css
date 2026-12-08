@@ -47,3 +47,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 
 .license-reveal { margin-top: .6rem; }
 .license-reveal code { overflow-wrap: anywhere; }
+
+/* Neural Azure: laboratory navigation and assistant widget */
+.lab-nav{border-left:1px solid var(--border);padding-left:16px;white-space:nowrap;color:var(--primary);font-weight:700}.lab-settings{max-width:700px;margin:auto}.lab-settings select{background:var(--secondary);color:var(--contrast);width:100%;border:1px solid var(--border);border-radius:4px;padding:.75rem;font:inherit}.connection-status{color:var(--primary)}
+.floating-chat{position:fixed;right:20px;bottom:20px;z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:12px;max-width:calc(100vw - 24px)}.floating-chat-window{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 105px);overflow:auto;background:var(--secondary);border:1px solid var(--primary);border-radius:12px}.floating-chat-bar{display:flex;gap:12px;align-items:center;padding:12px;background:var(--panel);border-bottom:1px solid var(--border)}.floating-chat-bar img,.floating-chat-toggle img{width:26px;height:26px}.floating-chat-bar button{margin-left:auto}.floating-chat-toggle{display:flex;gap:8px;align-items:center;border-radius:26px;background:var(--panel);color:var(--contrast);border:1px solid var(--primary)}.floating-chat .chat-panel{padding:14px}.floating-chat .chat-panel h1{font-size:1.25rem}.floating-chat .chat-log{max-height:270px;overflow:auto}.floating-chat .chat-form textarea{resize:none}
+@media(max-width:600px){.floating-chat{bottom:12px;right:12px}.lab-nav{padding-left:8px;font-size:.8rem}}

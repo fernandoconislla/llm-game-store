@@ -36,13 +36,15 @@ class DiscoveryResponse(BaseModel):
     models: list[str]
 
 
-def create_settings_router(settings, *, secret=None, native_tools=False):
+def create_settings_router(settings, *, secret=None, native_tools=False, local_open=False):
     code = secret if secret is not None else os.getenv("LAB_SETTINGS_SECRET", "")
     if code and (len(code) < 32 or code.startswith("REPLACE_WITH_")):
         raise RuntimeError("LAB_SETTINGS_SECRET must have at least 32 characters")
     router = APIRouter(prefix="/api/lab/llm", tags=["Lab Settings"])
 
     def authorize(x_lab_settings_code: Annotated[str | None, Header()] = None):
+        if not code and local_open:
+            return
         if not code:
             raise InferenceError(404, "NOT_FOUND", "Not found")
         if not x_lab_settings_code or not hmac.compare_digest(

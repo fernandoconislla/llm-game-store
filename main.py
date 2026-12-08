@@ -30,7 +30,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         combined = APIRouter()
         combined.include_router(router)
         combined.include_router(create_settings_router(settings, secret=settings_secret,
-                                                        native_tools=native_tools))
+                                                        native_tools=native_tools, local_open=os.getenv('LAB_SETTINGS_LOCAL_OPEN', 'false').lower() == 'true'))
         return combined
 
     def initialize():

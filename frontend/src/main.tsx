@@ -251,50 +251,97 @@ function LevelUp({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
     <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="chat-input">Message LevelUp</label><textarea ref={chatInput} id="chat-input" placeholder="Ask LevelUp…" rows={2} maxLength={2000} value={draft} disabled={pending||restoring} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||restoring||!draft.trim()}>Send</button></form>
   </section>;
 }
-const standalone = /^\/chat\/?$/.test(location.pathname);
-const landingRoute = standalone ? '#/levelup' : '#/';
-
-function pageRoute() {
-  if (standalone) return ['#/login','#/account','#/orders'].includes(location.hash) ? location.hash : landingRoute;
-  return location.hash || landingRoute;
+function GuestLevelUp(){
+  const [messages,setMessages]=useState<ChatTurn[]>([]);
+  const [draft,setDraft]=useState('');const [pending,setPending]=useState(false);const [error,setError]=useState('');
+  async function send(event:FormEvent){
+    event.preventDefault();const input=draft.trim();if(!input||pending)return;
+    setPending(true);setError('');
+    try{
+      const reply=await request<ChatReply>('/api/ai/guest/chat',{body:{message:input,history:messages.slice(-12)}});
+      setMessages(old=>[...old,{role:'user',content:input},{role:'assistant',content:reply.message}].slice(-12));setDraft('');
+    }catch(e){setError(message(e));}finally{setPending(false);}
+  }
+  return <section className="chat-panel"><div className="list-heading"><strong>LevelUp</strong><button className="secondary" disabled={pending} onClick={()=>{setMessages([]);setDraft('');setError('')}}>New chat</button></div>
+    <p>Ask about games and the store. Sign in for account-specific assistance.</p>
+    <div className="chat-log" role="log" aria-label="Guest conversation">{messages.length===0&&<p>How can I help you today?</p>}{messages.map((m,i)=><article key={i} className={'chat-message '+m.role}><strong>{m.role==='user'?'You':'LevelUp'}</strong><p>{m.content}</p></article>)}</div>
+    {pending&&<p role="status">LevelUp is thinking…</p>}{error&&<ErrorNotice error={error}/>}
+    <form className="chat-form" onSubmit={e=>void send(e)}><label className="sr-only" htmlFor="guest-chat-input">Message LevelUp</label><textarea id="guest-chat-input" rows={2} maxLength={2000} value={draft} disabled={pending} onChange={e=>setDraft(e.target.value)}/><button disabled={pending||!draft.trim()}>Send</button></form></section>;
 }
-
+function LabSettings(){
+  type Settings={base_url:string;model:string;allowed_origins:string[]};
+  const [url,setUrl]=useState('');const [model,setModel]=useState('');const [models,setModels]=useState<string[]>([]);
+  const [origins,setOrigins]=useState<string[]>([]);const [code,setCode]=useState('');const [needCode,setNeedCode]=useState(false);
+  const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [status,setStatus]=useState('');
+  async function call<T>(path:string,method='GET',body?:unknown):Promise<T>{
+    const headers:Record<string,string>={Accept:'application/json'};
+    if(code)headers['X-Lab-Settings-Code']=code;
+    if(body!==undefined)headers['Content-Type']='application/json';
+    const response=await fetch('/api/lab/llm/'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+    const result=await response.json();
+    if(!response.ok){if(response.status===403&&!code)setNeedCode(true);throw new Error(result.message||'Connection failed.')}
+    return result as T;
+  }
+  async function execute(action:'load'|'test'|'save'|'reset'){
+    if(busy)return;setBusy(true);setError('');setStatus('');
+    try{
+      if(action==='test'){
+        const info=await call<{models:string[]}>('test','POST',{base_url:url});
+        setModels(info.models);setModel(current=>info.models.includes(current)?current:(info.models[0]||''));setStatus('Connected successfully');
+      }else{
+        const info=await call<Settings>('settings',action==='save'?'PUT':action==='reset'?'DELETE':'GET',action==='save'?{base_url:url,model}:undefined);
+        setUrl(info.base_url);setModel(info.model);setOrigins(info.allowed_origins);setModels([]);setNeedCode(false);
+        if(action==='save')setStatus('Configuration saved');
+        if(action==='reset')setStatus('Defaults restored');
+      }
+    }catch(e){setError(message(e));}finally{setBusy(false);}
+  }
+  useEffect(()=>{void execute('load')},[]);
+  return <section className="lab-settings"><span className="eyebrow">LAB CONFIGURATION</span><h1>Lab Settings</h1><p>Connection settings are separate from your store account. Only approved Ollama servers are permitted.</p>
+    <div className="list-card field-stack"><h2>LLM Connection</h2><p>Provider: Ollama</p>
+    {needCode&&<label>Operator code<input type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)}/></label>}
+    {needCode&&<button className="secondary" onClick={()=>void execute('load')} disabled={busy}>Unlock</button>}
+    <label>Server URL<input list="ollama-origins" value={url} disabled={busy} onChange={e=>{setUrl(e.target.value);setModels([]);setStatus('')}}/></label>
+    <datalist id="ollama-origins">{origins.map(o=><option value={o} key={o}/>)}</datalist>
+    <button className="secondary" disabled={busy||!url} onClick={()=>void execute('test')}>Test Connection</button>
+    <label>Model<select disabled={busy||!models.length} value={model} onChange={e=>setModel(e.target.value)}>{(models.length?models:model?[model]:[]).map(m=><option key={m} value={m}>{m}</option>)}</select></label>
+    <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Save Configuration</button><button className="secondary" disabled={busy} onClick={()=>void execute('reset')}>Restore Defaults</button></div>
+    {status&&<p className="connection-status" role="status">{status}</p>}{error&&<ErrorNotice error={error}/>}</div></section>;
+}
+const standalone = /^\/chat\/?$/.test(location.pathname);
+const landingRoute='#/';
+function pageRoute(){return location.hash||landingRoute;}
 function App(){
   const [session,setSession]=useState<Session|null>(null);
   const [route,setRoute]=useState(pageRoute);
   const [revision,setRevision]=useState(0);
+  const [chatOpen,setChatOpen]=useState(standalone||location.hash==='#/levelup');
   const returnRoute=useRef(landingRoute);
-  useEffect(()=>{
-    if (standalone) document.title='LevelUp | LLM Game Store';
-    const listener=()=>setRoute(pageRoute());
-    addEventListener('hashchange',listener);
-    return()=>removeEventListener('hashchange',listener);
-  },[]);
+  useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
   const onExpired=useCallback(()=>{setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
-  const accountSection=['#/orders','#/library','#/levelup','#/account'].includes(route);
-  const nav=[['#/','Store'],['#/library','Library'],['#/orders','Orders'],['#/levelup','LevelUp']];
-  function signedIn(value:Session){
-    setSession(value);
-    location.hash=returnRoute.current;
-    returnRoute.current=landingRoute;
-  }
+  const accountSection=['#/orders','#/library','#/account'].includes(route);
+  const nav=[['#/','Store'],['#/library','Library'],['#/orders','Orders']];
+  function signedIn(value:Session){setSession(value);location.hash=returnRoute.current;returnRoute.current=landingRoute;}
   return <>
-    <header><div className="header-inner"><a href={standalone?'/chat':'#/'} aria-label={standalone?'LevelUp home':'LLM Game Store home'}><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
-      <nav aria-label="Main navigation">{standalone?<><a href="#/levelup">LevelUp</a><a href="#/orders">Orders</a><a href="/">Open store</a></>:nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>{setSession(null);location.hash=landingRoute}}>Sign out</button></>:!standalone&&<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+    <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
+      <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
+      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>{setSession(null);location.hash=landingRoute}}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a>
     </div></header>
-    <main>{id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    <main>{route==='#/lab-settings'?<LabSettings/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
-      :accountSection?!session?standalone?<section className="auth-panel"><span className="eyebrow">STORE ASSISTANT</span><h1>LevelUp</h1><p>Ask about games, licensing and using the store. Sign in to keep your conversations and access your account information.</p><button onClick={onLogin}>Sign in to LevelUp</button></section>
-        :<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
-        :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
-        :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
-        :route==='#/library'?<Library key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
-        :<LevelUp key={session.account.id} session={session} onExpired={onExpired}/>
+      :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
+      :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
+      :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
+      :<Library key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
-    <footer><span>{standalone?'LevelUp':'LLM Game Store'}</span><a href="/owasp-lab/">OWASP Lab</a><span>{standalone?'LLM Game Store assistant':'Educational lab · Simulated purchases'}</span></footer>
+    <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Educational lab · Simulated purchases</span></footer>
+    <aside className="floating-chat" aria-label="LevelUp assistant">
+      {chatOpen&&<div className="floating-chat-window"><div className="floating-chat-bar"><img src="/assets/brand/isotype.svg" alt=""/><strong>LevelUp</strong><button className="secondary" aria-label="Minimize chat" onClick={()=>setChatOpen(false)}>−</button></div>{session?<LevelUp key={session.account.id} session={session} onExpired={onExpired}/>:<GuestLevelUp/>}</div>}
+      <button className="floating-chat-toggle" aria-expanded={chatOpen} onClick={()=>setChatOpen(v=>!v)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>
+    </aside>
   </>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);

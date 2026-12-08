@@ -64,6 +64,29 @@ class LevelUpOrchestrator:
         self.lock = asyncio.Lock()
         self.budget = InferenceBudget()
 
+    async def guest_chat(self, message, history):
+        """Public inference: no authenticated store reads, tools, refunds or account history."""
+        if not message.strip() or len(message.encode("utf-8")) > CONTEXT_BYTES:
+            raise InferenceError(400, "VALIDATION_ERROR", "Invalid message.")
+        if len(history) % 2 or any(turn["role"] != ("user" if i % 2 == 0 else "assistant")
+                                   for i, turn in enumerate(history)):
+            raise InferenceError(400, "VALIDATION_ERROR", "Invalid guest history.")
+        if self.lock.locked():
+            raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
+        async with self.lock:
+            self.budget.charge("guest")
+            inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
+            hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
+            messages, sources = build_messages(history, message, hits, SYSTEM_PROMPT + PRIVACY_GUIDANCE +
+                "\nThe visitor is not signed in. Personal orders, libraries and refunds require sign-in.")
+            try:
+                async with asyncio.timeout(INFERENCE_SECONDS):
+                    reply = await inference.generate(messages)
+            except TimeoutError as exc:
+                raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
+            return {"assistant": "LevelUp", "message": reply, "model": inference.model,
+                    "kb_used": bool(sources), "sources": sources}
+
     async def chat(self, identity, conversation_id, message):
         # Reject oversized payloads before work, including database history reads.
         if len(message.encode("utf-8")) > CONTEXT_BYTES:
