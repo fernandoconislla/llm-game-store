@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Path, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .ollama import InferenceError
+from .ollama import InferenceError, start_trace, end_trace, trace
 from .service import LevelUpOrchestrator
 
 
@@ -62,17 +62,31 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                  description="Start a chat or reuse conversation_id to continue it. Uses the configured knowledge base. Explicit store commands read live data without model inference; native tool selection is optional. Demo refunds use explicit requests and typed confirmation in the same conversation.",
                  responses={code: {"model": Error} for code in (400, 401, 404, 409, 429, 502, 503, 504)})
     async def chat(data: ChatRequest, identity=Depends(auth_dependency)):
+        token = start_trace()
+        trace("chat_received", route="authenticated", native_tools_enabled=orchestrator.native_tools)
         try:
-            return await orchestrator.chat(identity, data.conversation_id, data.message)
+            result = await orchestrator.chat(identity, data.conversation_id, data.message)
+            trace("chat_completed", route="authenticated", model=result["model"])
+            return result
         except InferenceError as exc:
+            trace("chat_failed", route="authenticated", code=exc.code, status=exc.status)
             return error(exc)
+        finally:
+            end_trace(token)
 
     @router.post("/guest/chat")
     async def guest_chat(data: GuestRequest):
+        token = start_trace()
+        trace("chat_received", route="guest", native_tools_enabled=False)
         try:
-            return await orchestrator.guest_chat(data.message, [turn.model_dump() for turn in data.history])
+            result = await orchestrator.guest_chat(data.message, [turn.model_dump() for turn in data.history])
+            trace("chat_completed", route="guest", model=result["model"])
+            return result
         except InferenceError as exc:
+            trace("chat_failed", route="guest", code=exc.code, status=exc.status)
             return error(exc)
+        finally:
+            end_trace(token)
 
     @router.get("/conversations", responses={401: {"model": Error}})
     def conversations(identity=Depends(auth_dependency)):
