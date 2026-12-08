@@ -58,7 +58,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
         return JSONResponse(status_code=exc.status, headers=headers,
                             content={"error": exc.code, "message": exc.message})
 
-    @router.post("/chat", response_model=ChatResponse,
+    @router.post("/chat", response_model=ChatResponse, response_model_exclude_none=True,
                  summary="Send a message to LevelUp",
                  description="Start a chat or reuse conversation_id to continue it. Uses the configured knowledge base. Explicit store commands read live data without model inference; native tool selection is optional. Demo refunds use explicit requests and typed confirmation in the same conversation.",
                  responses={code: {"model": Error} for code in (400, 401, 404, 409, 429, 502, 503, 504)})
