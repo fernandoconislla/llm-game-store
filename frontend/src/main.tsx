@@ -259,7 +259,7 @@ function GuestLevelUp(){
     setPending(true);setError('');
     try{
       const reply=await request<ChatReply>('/api/ai/guest/chat',{body:{message:input,history:messages.slice(-12)}});
-      setMessages(old=>[...old,{role:'user',content:input},{role:'assistant',content:reply.message}].slice(-12));setDraft('');
+      setMessages(old=>([...old,{role:'user',content:input},{role:'assistant',content:reply.message}] as ChatTurn[]).slice(-12));setDraft('');
     }catch(e){setError(message(e));}finally{setPending(false);}
   }
   return <section className="chat-panel"><div className="list-heading"><strong>LevelUp</strong><button className="secondary" disabled={pending} onClick={()=>{setMessages([]);setDraft('');setError('')}}>New chat</button></div>
