@@ -27,7 +27,16 @@ function AssistantMessage() {
   return <MessagePrimitive.Root className="levelup-message assistant">
     <img src="/assets/brand/isotype.svg" alt="" className="levelup-avatar"/>
     <div className="levelup-assistant-body">
-      <div className="levelup-bubble"><MessagePrimitive.Parts /></div>
+      <div className="levelup-bubble">
+        <AuiIf condition={state => state.message.role === 'assistant' && state.message.status?.type === 'running'}>
+          <span className="levelup-typing-dots" role="status" aria-label="LevelUp is thinking">
+            <i/><i/><i/>
+          </span>
+        </AuiIf>
+        <AuiIf condition={state => state.message.role === 'assistant' && state.message.status?.type !== 'running'}>
+          <MessagePrimitive.Parts />
+        </AuiIf>
+      </div>
       <ActionBarPrimitive.Root className="levelup-action-bar" hideWhenRunning>
         <ActionBarPrimitive.Copy className="levelup-copy" aria-label="Copy response" title="Copy response">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
