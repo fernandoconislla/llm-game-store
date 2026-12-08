@@ -17,6 +17,10 @@ class SearchArgs(EmptyArgs):
     query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
+class ListGamesArgs(EmptyArgs):
+    page: Annotated[int, Field(ge=1, le=100)] = 1
+
+
 class GameArgs(EmptyArgs):
     game_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
 
@@ -31,6 +35,7 @@ class AvailabilityArgs(GameArgs):
 
 TOOLS = {
     "search_games": (SearchArgs, "Search the game catalog and list matching games."),
+    "list_games": (ListGamesArgs, "List games sold by the store, with six games per page. Start at page 1 and request subsequent pages to see more."),
     "get_game_details": (GameArgs, "Retrieve information about a game, including its description and price."),
     "check_availability": (AvailabilityArgs, "Check a game's availability."),
     "get_order_summary": (OrderSummaryArgs, "Retrieve the details and status of an order."),
