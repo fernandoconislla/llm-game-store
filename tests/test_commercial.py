@@ -30,6 +30,8 @@ def test_catalog_and_docs(client):
     paths = {p: methods for p, methods in schema["paths"].items() if not p.startswith("/api/ai/")}
     assert {path: set(operations) for path, operations in paths.items()} == {
         "/api/auth/login": {"post"},
+        "/api/auth/web-login": {"post"},
+        "/api/auth/logout": {"post"},
         "/api/me": {"get"},
         "/api/games": {"get"},
         "/api/games/{id}": {"get"},
@@ -112,3 +114,49 @@ def test_legacy_demo_identity_migration(tmp_path):
         assert c.get("/api/me", headers=auth).json()["email"] == "alice@llm-game-store.test"
         assert c.get("/api/library", headers=auth).json()[0]["license_key"] == old_key
         assert c.post("/api/auth/login", json={"email":"alice@sima-store.test","password":"SimaStoreDemo!"}).status_code == 401
+
+
+def test_web_session_cookie_is_shared_revocable_and_csrf_guarded(client):
+    # Legacy Bearer login must not silently authenticate unrelated browser requests.
+    bearer = client.post("/api/auth/login", json={
+        "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
+    assert bearer.status_code == 200
+    assert "lgs_session" not in bearer.headers.get("set-cookie", "")
+    assert client.get("/api/me").status_code == 401
+
+    login_response = client.post("/api/auth/web-login", json={
+        "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
+    assert login_response.status_code == 200
+    assert login_response.json() == {"status": "signed_in"}
+    cookie = login_response.headers.get("set-cookie", "")
+    assert "lgs_session=" in cookie and "httponly" in cookie.lower()
+    assert "samesite=lax" in cookie.lower()
+    assert client.get("/api/me").json()["id"] == 101
+
+    # Reusing the cookie from a second tab works because auth is server-side.
+    token = client.cookies.get("lgs_session")
+    assert token
+    with TestClient(client.app) as second_tab:
+        second_tab.cookies.set("lgs_session", token)
+        assert second_tab.get("/api/me").json()["id"] == 101
+
+    # Cookies must not authorize unsafe cross-origin requests.
+    payload = {"game_ids": [1005]}
+    assert client.post("/api/orders", json=payload).status_code == 403
+    assert client.post("/api/orders", headers={"Origin": "https://attacker.example"},
+                       json=payload).status_code == 403
+    assert client.post("/api/orders", headers={"Origin": "http://testserver"},
+                       json=payload).status_code == 201
+
+    assert client.post("/api/auth/logout", headers={"Origin": "http://testserver"}).status_code == 200
+    assert client.get("/api/me").status_code == 401
+    client.cookies.set("lgs_session", token)
+    assert client.get("/api/me").status_code == 401
+
+
+def test_web_sessions_invalidated_by_lab_reset(client):
+    client.post("/api/auth/web-login", json={
+        "email": "bob@llm-game-store.test", "password": "LLMGameStoreDemo!"})
+    assert client.get("/api/me").json()["id"] == 102
+    assert client.post("/api/lab/reset", headers={"X-Lab-Reset-Code": RESET}).status_code == 200
+    assert client.get("/api/me").status_code == 401
