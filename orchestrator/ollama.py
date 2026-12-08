@@ -13,8 +13,8 @@ TRACE_ID = ContextVar("levelup_trace_id", default="-")
 HTTP_CAPTURE = ContextVar("levelup_http_capture", default=None)
 
 
-def begin_http_capture():
-    active = os.getenv("LEVELUP_HTTP_TRACE_ENABLED", "false").lower() == "true"
+def begin_http_capture(*, force=False):
+    active = force or os.getenv("LEVELUP_HTTP_TRACE_ENABLED", "false").lower() == "true"
     exchanges = [] if active else None
     return HTTP_CAPTURE.set(exchanges)
 
