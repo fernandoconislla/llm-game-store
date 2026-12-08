@@ -47,7 +47,7 @@ LIBRARY_LIST_QUERIES = frozenset({
 
 def natural_account_lookup(message):
     """Only exact user-owned read intents; policy discussion remains generative."""
-    query = normalize_query(message).rstrip(".!?")
+    query = normalize_query(message).strip("¿¡.?! ")
     if query in ORDER_LIST_QUERIES:
         return "orders"
     if query in LIBRARY_LIST_QUERIES:
