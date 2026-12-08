@@ -46,7 +46,8 @@ def test_real_chroma_with_deterministic_embeddings(tmp_path):
     assert revised.retrieve("license") == []
 
 
-def test_chat_uses_only_selected_reference(tmp_path):
+def test_chat_uses_only_selected_reference(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "false")
     class Retriever:
         def retrieve(self, query):
             return [Hit("1","license_policy.md","Demo licenses cannot be redeemed.",0.9)]

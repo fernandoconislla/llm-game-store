@@ -184,7 +184,7 @@ def test_natural_language_orders_are_decided_by_model_and_real_tool_data(client)
             return model(call("get_orders"))
         data = json.loads(payload["messages"][-1]["content"])
         assert [x["order_id"] for x in data["orders"]] == [5001]
-        assert "tools" not in payload
+        assert "tools" in payload  # subsequent native inference may still offer another tool
         return model(content="Tu pedido es el #5001.")
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=auth, json={"message": "dime mis órdenes"})
