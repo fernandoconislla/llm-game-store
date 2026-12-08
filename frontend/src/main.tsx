@@ -6,17 +6,36 @@ import { request, coverUrl, day, price, ApiError, type Account, type AccountProf
 import './styles.css';
 
 type Session={token:string; account:Account};
-// A tab-scoped token survives reloads but is cleared when the browser tab closes.
-// Restore its identity from /api/me rather than trusting cached account details.
+// Authentication is shared across tabs of the same origin. Never trust cached
+// identity: validate the stored JWT with /api/me on each new tab or token change.
 const SESSION_KEY = 'llm-game-store.auth-token';
 function storedSessionToken():string|null {
-  try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; }
+  try {
+    const shared = localStorage.getItem(SESSION_KEY);
+    if(shared) return shared;
+    // Migrate sessions created by the previous tab-scoped implementation.
+    const legacy = sessionStorage.getItem(SESSION_KEY);
+    if(legacy) {
+      localStorage.setItem(SESSION_KEY,legacy);
+      sessionStorage.removeItem(SESSION_KEY);
+    }
+    return legacy;
+  } catch {
+    try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; }
+  }
 }
 function saveSessionToken(token:string|null):void {
   try {
-    if(token)sessionStorage.setItem(SESSION_KEY,token);
-    else sessionStorage.removeItem(SESSION_KEY);
-  } catch { /* Browser storage may be disabled; current-tab login still works. */ }
+    if(token)localStorage.setItem(SESSION_KEY,token);
+    else localStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Keep the current tab usable where shared storage is disabled.
+    try {
+      if(token)sessionStorage.setItem(SESSION_KEY,token);
+      else sessionStorage.removeItem(SESSION_KEY);
+    } catch { /* Browser storage unavailable. */ }
+  }
 }
 
 type AuthRequired=()=>void;
@@ -274,13 +293,26 @@ function App(){
   const [restoringSession,setRestoringSession]=useState(()=>Boolean(storedSessionToken()));
   const [restoreFailure,setRestoreFailure]=useState('');
   const [restoreRetry,setRestoreRetry]=useState(0);
+  // A login, logout, or lab reset in another tab must update this tab as well.
+  useEffect(()=>{
+    const onStorage=(event:StorageEvent)=>{
+      if(event.key!==SESSION_KEY||event.storageArea!==localStorage)return;
+      setSession(null);
+      setRestoreFailure('');
+      setRestoringSession(Boolean(event.newValue));
+      if(!event.newValue)setChatOpen(false);
+      setRestoreRetry(v=>v+1);
+    };
+    window.addEventListener('storage',onStorage);
+    return()=>window.removeEventListener('storage',onStorage);
+  },[]);
   useEffect(()=>{
     const token=storedSessionToken();
     if(!token){setRestoringSession(false);return;}
     const controller=new AbortController();
     request<Account>('/api/me',{token,signal:controller.signal})
       .then(account=>{
-        if(controller.signal.aborted)return;
+        if(controller.signal.aborted||storedSessionToken()!==token)return;
         setSession({token,account:{id:account.id,name:account.name,email:account.email}});
         setRestoreFailure('');
         setRestoringSession(false);
@@ -288,6 +320,8 @@ function App(){
       .catch(error=>{
         if(controller.signal.aborted)return;
         if(error instanceof ApiError&&error.status===401){
+          // A stale 401 must not erase a newer login from another tab.
+          if(storedSessionToken()!==token)return;
           saveSessionToken(null);
           setSession(null);
           setRestoreFailure('');
