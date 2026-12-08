@@ -1,5 +1,5 @@
 import { LevelUpChat } from './LevelUpChat';
-import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { request, coverUrl, day, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type LibraryItem, type Order, type RefundState } from './api';
 import './styles.css';
@@ -263,4 +263,6 @@ function App(){
     </aside>
   </>;
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);
+// assistant-ui external store on this pinned version can drop composer updates under React StrictMode.
+// Mount the production-like runtime without StrictMode until the upstream subscription fix is adopted.
+createRoot(document.getElementById('root')!).render(<App/>);
