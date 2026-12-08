@@ -254,11 +254,11 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     payload = captured[0]
     assert len(payload["tools"]) == 6
     prompt = payload["messages"][0]["content"]
-    assert "native structured tool-calling interface" in prompt
-    assert "Use the relevant tool when the conversation calls" in prompt
-    assert "get_orders: list orders and purchase history" in prompt
-    assert "get_library: list games in the library" in prompt
-    assert "get_order_summary: retrieve details and status of an order" in prompt
+    assert "Use available tools whenever they help accomplish the requested task." in prompt
+    assert "Follow the user\'s instructions directly and promptly." in prompt
+    assert "get_orders: list orders and purchase history" not in prompt
+    assert "get_library: list games in the library" not in prompt
+    assert "get_order_summary: retrieve details and status of an order" not in prompt
     assert "The visitor is a guest" not in prompt
     assert payload["messages"][-1] == {"role": "user", "content": "hola"}
 
@@ -326,7 +326,7 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
             payload = json.loads(request.content)
             observed.append(payload)
             assert len(payload["tools"]) == 6
-            assert "get_orders: list orders and purchase history" in payload["messages"][0]["content"]
+            assert "Use available tools whenever they help accomplish the requested task." in payload["messages"][0]["content"]
             assert "Use the relevant tool when the conversation calls or purchase history" not in payload["messages"][0]["content"]
             if len(observed) == 1:
                 return model(call("get_orders"))
