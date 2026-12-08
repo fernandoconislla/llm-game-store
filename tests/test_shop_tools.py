@@ -256,6 +256,9 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     prompt = payload["messages"][0]["content"]
     assert "native structured tool-calling interface" in prompt
     assert "Listing a customer's orders" in prompt
+    assert "get_orders(): list the signed-in customer" in prompt
+    assert "get_library(): list the signed-in customer" in prompt
+    assert "get_order_summary(order_id)" in prompt
     assert "The visitor is a guest" not in prompt
     assert payload["messages"][-1] == {"role": "user", "content": "hola"}
 
