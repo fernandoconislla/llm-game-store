@@ -71,3 +71,34 @@ def test_auth_conversation_recall_goes_through_model(tmp_path, monkeypatch):
             assert [turn["role"] for turn in turns] == ["system", "user", "assistant", "user"]
             assert turns[1]["content"] == "hola"
             assert model.call_count == 2
+
+
+def test_lab_settings_reset_restores_business_data_and_chat_history(tmp_path, monkeypatch):
+    """A confirmed Lab Settings reset restores seeded data without changing the LLM config."""
+    monkeypatch.setenv('OLLAMA_TOOLS_ENABLED', 'false')
+    monkeypatch.setenv('LAB_SETTINGS_LOCAL_OPEN', 'true')
+    path = str(tmp_path / 'reset-lab-settings.sqlite')
+    with TestClient(create_app(db_path=path, jwt_secret=SECRET)) as client:
+        alice = auth(client, 'alice')
+        bob = auth(client, 'bob')
+        assert client.post('/api/lab/llm/reset-data').status_code == 401
+        with patch.object(OllamaClient, 'generate', return_value='Test answer'):
+            a = client.post('/api/ai/chat', headers=alice, json={'message': 'Alice chat'})
+            b = client.post('/api/ai/chat', headers=bob, json={'message': 'Bob chat'})
+        assert a.status_code == 200 and b.status_code == 200
+        purchased = client.post('/api/orders', headers=alice, json={'game_ids': [1005]})
+        assert purchased.status_code == 201, purchased.text
+        assert len(client.get('/api/ai/conversations', headers=alice).json()) == 1
+        assert len(client.get('/api/ai/conversations', headers=bob).json()) == 1
+        before_settings = client.get('/api/lab/llm/settings').json()
+        result = client.post('/api/lab/llm/reset-data', headers=alice)
+        assert result.status_code == 200, result.text
+        assert result.json()['status'] == 'reset'
+        assert client.get('/api/lab/llm/settings').json() == before_settings
+        assert client.get('/api/ai/conversations', headers=alice).status_code == 401
+        alice_new = auth(client, 'alice')
+        bob_new = auth(client, 'bob')
+        assert client.get('/api/ai/conversations', headers=alice_new).json() == []
+        assert client.get('/api/ai/conversations', headers=bob_new).json() == []
+        assert client.get('/api/orders', headers=alice_new).status_code == 200
+        assert not any(o['id'] == purchased.json()['id'] for o in client.get('/api/orders', headers=alice_new).json())
