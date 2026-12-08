@@ -166,36 +166,9 @@ class LevelUpOrchestrator:
             trace("agent_round", round=round_index + 1, tools_available=len(tools))
             reply, calls = await inference.generate_with_tools(messages, tools)
             if not calls:
-                # Some small models write 'get_orders()' as prose instead of
-                # emitting a native tool_calls array. This is NOT a tool call.
-                # Allow one structured retry, but never execute text as code.
-                named_call_in_prose = isinstance(reply, str) and any(
-                    f"{entry['function']['name']}(" in reply for entry in tools
-                )
-                if named_call_in_prose:
-                    trace("agent_prose_tool_reference", action="native_retry")
-                    retry_messages = [
-                        *messages,
-                        {"role": "assistant", "content": reply},
-                        {"role": "user", "content":
-                            "Your previous response only described a tool call; "
-                            "no tool was executed. If a tool is needed to answer "
-                            "my original request, invoke it now using the native "
-                            "structured tool-calling API, not text or code. "
-                            "Do not invent records. If no tool is needed, "
-                            "provide an ordinary answer without implying one ran."},
-                    ]
-                    reply, calls = await inference.generate_with_tools(retry_messages, tools)
-                    if not calls:
-                        trace("agent_finished", reason="native_retry_no_tool_calls")
-                        raise InferenceError(
-                            502, "AI_TOOL_CALL_NOT_EMITTED",
-                            "LevelUp could not execute a requested store lookup. Please try again.",
-                        )
-                    trace("agent_native_retry_success", tool_calls=len(calls))
-                else:
-                    trace("agent_finished", reason="model_text_no_tool_calls")
-                    return reply
+                trace("agent_finished", reason="model_text_no_tool_calls")
+                # Plain model text is not a native tool call; never execute or retry it.
+                return reply
             if len(calls) > MAX_TOOL_CALLS:
                 raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested too many operations.")
             accepted, tool_messages = [], []
