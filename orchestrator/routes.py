@@ -1,5 +1,9 @@
 """Authenticated LevelUp chat and conversation routes."""
 from typing import Annotated, Any
+import os
+import json
+import httpx
+from .trace_store import TraceStore
 from fastapi import APIRouter, Depends, Path, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -52,6 +56,7 @@ class ChatResponse(BaseModel):
 def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None) -> APIRouter:
     router = APIRouter(prefix="/api/ai", tags=["LevelUp"])
     orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools, refund_chat=refund_chat, inference_factory=inference_factory)
+    trace_store = TraceStore()
 
     def error(exc):
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
@@ -64,7 +69,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                  responses={code: {"model": Error} for code in (400, 401, 404, 409, 429, 502, 503, 504)})
     async def chat(data: ChatRequest, identity=Depends(auth_dependency)):
         token = start_trace()
-        capture_token = begin_http_capture()
+        capture_token = begin_http_capture(force=True)
         trace("chat_received", route="authenticated", native_tools_enabled=orchestrator.native_tools)
         try:
             result = await orchestrator.chat(identity, data.conversation_id, data.message)
@@ -73,16 +78,94 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
             exchanges = finish_http_capture(capture_token)
             capture_token = None
             if exchanges is not None:
-                result["llm_trace"] = exchanges
+                trace_store.append(identity, exchanges)
+                # Keep existing opt-in embedded trace compatibility; the new
+                # standalone audit log is always populated, independently.
+                if os.getenv("LEVELUP_HTTP_TRACE_ENABLED", "false").lower() == "true":
+                    result["llm_trace"] = exchanges
             trace("chat_completed", route="authenticated", model=result["model"])
             return result
         except InferenceError as exc:
+            if capture_token is not None:
+                failed_exchanges = finish_http_capture(capture_token)
+                capture_token = None
+                if failed_exchanges:
+                    trace_store.append(identity, failed_exchanges)
             trace("chat_failed", route="authenticated", code=exc.code, status=exc.status)
             return error(exc)
         finally:
             if capture_token is not None:
                 finish_http_capture(capture_token)
             end_trace(token)
+
+    @router.get("/debug/traces")
+    def debug_traces(identity=Depends(auth_dependency)):
+        return JSONResponse(content={"traces": trace_store.list(identity)},
+                            headers={"Cache-Control": "no-store"})
+
+    @router.delete("/debug/traces", status_code=204)
+    def clear_debug_traces(identity=Depends(auth_dependency)):
+        trace_store.clear(identity)
+        return Response(status_code=204)
+
+    @router.post("/debug/repeater")
+    async def debug_repeater(data: dict[str, Any], identity=Depends(auth_dependency)):
+        """Forward exactly one JSON body to the configured Ollama /api/chat.
+
+        No arbitrary target, endpoint, authorization headers or automatic tool
+        execution. This is deliberately separate from LevelUp agent inference.
+        """
+        from .llm_settings import MODEL_PATTERN
+
+        if not isinstance(data, dict):
+            return error(InferenceError(400, "INVALID_REQUEST", "Expected a JSON object."))
+        if any(key not in {"model", "messages", "tools", "options", "stream"} for key in data):
+            return error(InferenceError(400, "INVALID_REQUEST", "Unsupported Ollama request field."))
+        model = data.get("model")
+        messages = data.get("messages")
+        tools = data.get("tools")
+        options = data.get("options")
+        if not isinstance(model, str) or not MODEL_PATTERN.fullmatch(model):
+            return error(InferenceError(400, "INVALID_REQUEST", "Invalid model name."))
+        if not isinstance(messages, list) or not 1 <= len(messages) <= 30 or not all(
+            isinstance(message, dict) and message.get("role") in {"system", "user", "assistant", "tool"}
+            and isinstance(message.get("content", ""), str) for message in messages
+        ):
+            return error(InferenceError(400, "INVALID_REQUEST", "Invalid messages array."))
+        if data.get("stream", False) is not False:
+            return error(InferenceError(400, "INVALID_REQUEST", "Use stream=false to display one JSON response."))
+        if tools is not None and (not isinstance(tools, list) or len(tools) > 16):
+            return error(InferenceError(400, "INVALID_REQUEST", "Invalid tools list."))
+        if options is not None and not isinstance(options, dict):
+            return error(InferenceError(400, "INVALID_REQUEST", "Invalid options."))
+        try:
+            serialized = json.dumps(data, ensure_ascii=False)
+        except (ValueError, TypeError):
+            return error(InferenceError(400, "INVALID_REQUEST", "Invalid JSON request."))
+        if len(serialized.encode("utf-8")) > 32_768:
+            return error(InferenceError(413, "REQUEST_TOO_LARGE", "Request exceeds 32 KB."))
+        if inference_factory is None:
+            return error(InferenceError(503, "AI_UNAVAILABLE", "No Ollama server configured."))
+        from starlette.concurrency import run_in_threadpool
+        try:
+            inference = await run_in_threadpool(inference_factory)
+            # /api/chat is fixed and destination is controlled by Lab Settings.
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(180.0, connect=5.0), trust_env=False,
+                follow_redirects=False
+            ) as client:
+                response = await client.post(inference.base_url + "/api/chat",
+                                             json={**data, "stream": False},
+                                             headers={"Accept": "application/json"})
+            body = response.json()
+            if not isinstance(body, dict):
+                raise ValueError("Ollama did not return a JSON object")
+            return JSONResponse(
+                content={"status": response.status_code, "response": body},
+                headers={"Cache-Control": "no-store"}
+            )
+        except (httpx.HTTPError, ValueError) as exc:
+            return error(InferenceError(503, "AI_UNAVAILABLE", "Could not retrieve a JSON response from Ollama."))
 
     @router.post("/guest/chat")
     async def guest_chat(data: GuestRequest):
