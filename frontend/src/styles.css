@@ -105,3 +105,30 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .levelup-trace-exchange strong{display:block;overflow-wrap:anywhere;margin-bottom:8px}
 .levelup-trace-exchange details{margin:8px 0;min-width:0}
 .levelup-trace-exchange pre{overflow:auto;max-height:300px;white-space:pre;tab-size:2;padding:10px;background:var(--secondary);border:1px solid var(--contrast-25);border-radius:5px;color:var(--contrast);font-size:.72rem;line-height:1.45}
+
+/* Temporary dedicated Ollama Inspector / Repeater */
+.ollama-lab{width:100%;max-width:1440px;margin:auto}
+.ollama-lab-heading h1{margin:8px 0}
+.ollama-lab-heading p{max-width:850px}
+.ollama-lab-tabs{display:flex;gap:10px;border-bottom:1px solid var(--contrast-25);padding-bottom:14px;margin:24px 0 18px}
+.ollama-lab-tabs button[aria-selected="true"]{background:var(--primary);color:var(--secondary)}
+.ollama-lab-tabs button[aria-selected="false"]{background:transparent;color:var(--contrast);border:1px solid var(--contrast-33)}
+.ollama-lab-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.ollama-lab-pane{min-width:0;border:1px solid var(--contrast-25);border-radius:10px;background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:12px}
+.ollama-lab-pane-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.ollama-lab-pane-heading h2{font-size:1.1rem;margin:0}
+.ollama-lab-pane-heading span{font-size:.75rem;color:var(--primary);font-family:monospace}
+.ollama-lab-pane label{font-size:.8rem;font-weight:700;color:var(--contrast-78)}
+.ollama-lab-pane textarea{resize:vertical;min-height:470px;flex:1;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.78rem;line-height:1.55;tab-size:2;white-space:pre}
+.ollama-lab-pane pre,.ollama-lab-json{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.78rem;line-height:1.55;tab-size:2;white-space:pre;overflow:auto;overflow-wrap:normal;min-height:470px;max-height:70vh;background:var(--secondary);border:1px solid var(--contrast-25);border-radius:6px;color:var(--contrast);padding:14px;margin:0}
+.ollama-lab-pane details{font-size:.8rem}
+.ollama-lab-pane details summary{cursor:pointer;color:var(--primary)}
+.ollama-lab-pane details pre{min-height:0;max-height:110px;margin-top:8px}
+.ollama-lab-note{font-size:.86rem;color:var(--contrast-70)}
+.ollama-lab-footnote{font-size:.77rem;color:var(--contrast-60);margin-top:24px}
+.ollama-lab-trace-actions{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.ollama-lab-trace-actions p{max-width:730px}
+.ollama-lab-selectors{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0 16px}
+.ollama-lab-selectors label{display:grid;gap:6px;min-width:min(280px,100%);font-size:.8rem}
+.ollama-lab-selectors select{width:100%;max-width:100%;color:var(--contrast);background:var(--secondary);border:1px solid var(--contrast-33);border-radius:5px;padding:10px}
+@media(max-width:850px){.ollama-lab-columns{grid-template-columns:minmax(0,1fr)}.ollama-lab-pane textarea,.ollama-lab-pane pre,.ollama-lab-json{min-height:300px;max-height:52vh}}
