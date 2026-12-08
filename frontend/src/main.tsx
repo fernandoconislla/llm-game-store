@@ -206,10 +206,11 @@ function AccountDetails({session,onExpired}:{session:Session;onExpired:AuthRequi
     </dl>}</Resource>
   </section>;
 }
-function LabSettings(){
+function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
   type Settings={base_url:string;model:string};
   const [url,setUrl]=useState('');const [model,setModel]=useState('');const [models,setModels]=useState<string[]>([]);
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [status,setStatus]=useState('');
+  const [resetBusy,setResetBusy]=useState(false);const [resetStatus,setResetStatus]=useState('');const [resetError,setResetError]=useState('');
   async function call<T>(path:string,method='GET',body?:unknown):Promise<T>{
     const headers:Record<string,string>={Accept:'application/json'};
     if(body!==undefined)headers['Content-Type']='application/json';
@@ -232,6 +233,23 @@ function LabSettings(){
       }
     }catch(e){setError(message(e));}finally{setBusy(false);}
   }
+  async function resetData(){
+    if(resetBusy||!session)return;
+    if(!window.confirm('Reset all laboratory data? This permanently deletes saved chats, demo purchases, refunds, and changed store data for ALL demo accounts. Ollama connection settings will be preserved. You must sign in again.'))return;
+    setResetBusy(true);setResetStatus('');setResetError('');
+    try{
+      const response=await fetch('/api/lab/llm/reset-data',{
+        method:'POST',headers:{Authorization:'Bearer '+session.token,Accept:'application/json'}
+      });
+      if(!response.ok){
+        const result=await response.json().catch(()=>null);
+        throw new Error(result?.message||'Could not reset laboratory data.');
+      }
+      setResetStatus('Lab data restored. Sign in again to use the demo accounts.');
+      onReset();
+    }catch(e){setResetError(message(e));}
+    finally{setResetBusy(false);}
+  }
   useEffect(()=>{void execute('load')},[]);
   return <section className="lab-settings"><span className="eyebrow">LAB CONFIGURATION</span><h1>Lab Settings</h1><p>Connect LevelUp to a reachable Ollama server. No account or operator code required in this local lab.</p>
     <div className="list-card field-stack"><h2>LLM Connection</h2><p>Provider: Ollama</p>
@@ -239,7 +257,14 @@ function LabSettings(){
     <button className="secondary" disabled={busy||!url} onClick={()=>void execute('test')}>Test Connection</button>
     <label>Model<select disabled={busy||!models.length} value={model} onChange={e=>setModel(e.target.value)}>{(models.length?models:model?[model]:[]).map(m=><option key={m} value={m}>{m}</option>)}</select></label>
     <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Save Configuration</button><button className="secondary" disabled={busy} onClick={()=>void execute('reset')}>Restore Defaults</button></div>
-    {status&&<p className="connection-status" role="status">{status}</p>}{error&&<ErrorNotice error={error}/>}</div></section>;
+    {status&&<p className="connection-status" role="status">{status}</p>}{error&&<ErrorNotice error={error}/>}</div>
+    <div className="list-card field-stack lab-reset-section"><h2>Reset Lab Data</h2>
+      <p>Restore all demo accounts, games, purchases, licenses, and refunds to the initial laboratory state. Permanently delete saved LevelUp conversations and captured Chat Trace data for all users. The Ollama connection configuration and deployed models remain unchanged.</p>
+      <p>All existing sessions will be invalidated. Sign in again after the reset.</p>
+      <div className="actions"><button type="button" className="lab-reset-button" disabled={resetBusy||!session} onClick={()=>void resetData()}>{resetBusy?'Resetting…':'Reset Lab Data'}</button></div>
+      {!session&&<p className="ollama-lab-note">Sign in to reset the laboratory.</p>}
+      {resetStatus&&<p className="connection-status" role="status">{resetStatus}</p>}{resetError&&<ErrorNotice error={resetError}/>}
+    </div></section>;
 }
 const standalone = /^\/chat\/?$/.test(location.pathname);
 const landingRoute='#/';
@@ -300,7 +325,7 @@ function App(){
       <a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a>
     </div></header>
-    <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{saveSessionToken(null);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
