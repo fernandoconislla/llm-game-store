@@ -317,7 +317,7 @@ function App(){
   function signedIn(value:Session){discardLegacyTokens();setSession(value);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
   async function signOut(){
     try { await request<{status:string}>('/api/auth/logout',{body:{}}); }
-    catch { /* Logout UI must still clear local identity on transport failure. */ }
+    catch { window.alert('Could not sign out. Please retry when the server is available.'); return; }
     setSession(null);notifySessionChange();setChatOpen(false);location.hash=landingRoute;
   }
   if(restoringSession)return <main className="auth-panel" aria-busy={!restoreFailure}>
