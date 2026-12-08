@@ -258,7 +258,7 @@ function App(){
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Educational lab · Simulated purchases</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
-      <div className="floating-chat-window" hidden={!chatOpen}><div className="floating-chat-bar"><img src="/assets/brand/isotype.svg" alt=""/><strong>LevelUp</strong><button className="secondary" aria-label="Minimize chat" onClick={()=>setChatOpen(false)}>−</button></div><LevelUpChat key={session?.account.id??'guest'} session={session} onExpired={onExpired}/></div>
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?.account.id??'guest'} session={session} onExpired={onExpired} onMinimize={()=>setChatOpen(false)}/></div>
       <button className="floating-chat-toggle" aria-expanded={chatOpen} onClick={()=>setChatOpen(v=>!v)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>
     </aside>
   </>;

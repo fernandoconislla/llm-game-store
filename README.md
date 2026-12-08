@@ -184,3 +184,7 @@ The `only-app` Compose profile defaults to `LAB_SETTINGS_LOCAL_OPEN=true`: Lab S
 ### LevelUp chat component
 
 The floating LevelUp window uses the open-source `@assistant-ui/react` runtime and unstyled Thread, Message and Composer primitives. Its application-owned `useExternalStoreRuntime` adapter connects to `/api/ai/chat` for customers and `/api/ai/guest/chat` for guests; Ollama and the API remain unchanged. The window stays mounted when minimized, retaining the current conversation during store navigation. The runtime currently receives complete HTTP responses, not streamed tokens. Its look and feel are controlled by existing Neural Azure CSS variables and brand SVG assets; library source files are not modified.
+
+### Chat interface refinement
+
+LevelUp uses the official assistant-ui thread, composer, message, action bar and suggestion primitives, keeping Neural Azure styling localized to the application. The floating window has one integrated header with New chat and Minimize, a centered welcome view, assistant avatar, copy-response action, responsive composer and a single typing indicator. Authenticated thread history and guest endpoints continue to use the existing external-store runtime adapter. No third-party library source code is patched.

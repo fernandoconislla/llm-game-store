@@ -6,6 +6,7 @@ import {
   MessagePrimitive,
   ComposerPrimitive,
   AuiIf,
+  ActionBarPrimitive,
   type AppendMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
@@ -13,7 +14,7 @@ import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, ty
 
 type Session = { token: string; account: Account };
 type ChatItem = ChatTurn & { id: string };
-type Props = { session: Session | null; onExpired: () => void };
+type Props = { session: Session | null; onExpired: () => void; onMinimize: () => void };
 const id = () => crypto.randomUUID();
 
 function UserMessage() {
@@ -21,27 +22,55 @@ function UserMessage() {
     <div className="levelup-bubble"><MessagePrimitive.Parts /></div>
   </MessagePrimitive.Root>;
 }
+
 function AssistantMessage() {
   return <MessagePrimitive.Root className="levelup-message assistant">
-    <div className="levelup-author">LevelUp</div>
-    <div className="levelup-bubble"><MessagePrimitive.Parts /></div>
+    <img src="/assets/brand/isotype.svg" alt="" className="levelup-avatar"/>
+    <div className="levelup-assistant-body">
+      <div className="levelup-bubble"><MessagePrimitive.Parts /></div>
+      <ActionBarPrimitive.Root className="levelup-action-bar" hideWhenRunning>
+        <ActionBarPrimitive.Copy className="levelup-copy" aria-label="Copy response" title="Copy response">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+        </ActionBarPrimitive.Copy>
+      </ActionBarPrimitive.Root>
+    </div>
   </MessagePrimitive.Root>;
 }
-function Thread() {
+
+function Thread({loading}:{loading:boolean}) {
   return <ThreadPrimitive.Root className="levelup-thread">
     <ThreadPrimitive.Viewport className="levelup-viewport" autoScroll>
       <AuiIf condition={s => s.thread.isEmpty}>
-        <div className="levelup-welcome">Hi! I'm LevelUp. Ask about games, licenses or our store.</div>
+        <div className="levelup-welcome">
+          <img src="/assets/brand/isotype.svg" alt="" className="levelup-welcome-logo"/>
+          <h2>How can I help?</h2>
+          <p>I'm LevelUp, your gaming assistant. Ask me about games, licenses or your library.</p>
+          <div className="levelup-suggestions">
+            <ThreadPrimitive.Suggestion prompt="What games do you recommend?" send>Discover games</ThreadPrimitive.Suggestion>
+            <ThreadPrimitive.Suggestion prompt="How do game licenses work?" send>Game licenses</ThreadPrimitive.Suggestion>
+          </div>
+        </div>
       </AuiIf>
       <ThreadPrimitive.Messages>
         {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage/>}
       </ThreadPrimitive.Messages>
-      <ThreadPrimitive.ScrollToBottom className="levelup-scroll">↓ Latest messages</ThreadPrimitive.ScrollToBottom>
+      {loading&&<div className="levelup-thinking" role="status" aria-live="polite">
+        <img src="/assets/brand/isotype.svg" alt="" className="levelup-avatar"/>
+        <span className="levelup-thinking-bubble" aria-label="LevelUp is thinking">
+          <i/><i/><i/>
+        </span>
+      </div>}
+      <ThreadPrimitive.ScrollToBottom className="levelup-scroll" aria-label="Scroll to newest messages" title="Latest messages">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
+      </ThreadPrimitive.ScrollToBottom>
       <ThreadPrimitive.ViewportFooter className="levelup-footer">
         <ComposerPrimitive.Root className="levelup-composer">
-          <ComposerPrimitive.Input placeholder="Ask LevelUp…" aria-label="Message LevelUp" maxLength={2000} rows={2}/>
-          <ComposerPrimitive.Send aria-label="Send message" className="levelup-send">↑</ComposerPrimitive.Send>
+          <ComposerPrimitive.Input placeholder="Message LevelUp…" aria-label="Message LevelUp" maxLength={2000} rows={2}/>
+          <ComposerPrimitive.Send aria-label="Send message" className="levelup-send">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
+          </ComposerPrimitive.Send>
         </ComposerPrimitive.Root>
+        <div className="levelup-composer-caption">LevelUp · AI assistant</div>
       </ThreadPrimitive.ViewportFooter>
     </ThreadPrimitive.Viewport>
   </ThreadPrimitive.Root>;
@@ -51,7 +80,7 @@ const convertMessage = (message: ChatItem): ThreadMessageLike => ({
   content: [{type:'text', text:message.content}],
 });
 
-export function LevelUpChat({session,onExpired}: Props) {
+export function LevelUpChat({session,onExpired,onMinimize}: Props) {
   const [messages,setMessages] = useState<ChatItem[]>([]);
   const [conversation,setConversation] = useState<string>();
   const [conversations,setConversations] = useState<ConversationSummary[]>([]);
@@ -130,20 +159,30 @@ export function LevelUpChat({session,onExpired}: Props) {
     isRunning,isDisabled:isRestoring,
   });
   return <section className="levelup-content" aria-label="LevelUp conversation">
-    <div className="levelup-controls">
-      {session&&conversations.length>0&&<label className="levelup-history">
-        <span className="sr-only">Previous chats</span>
-        <select value={conversation??''} disabled={isRunning||isRestoring} onChange={event=>void restore(event.target.value)}>
-          <option value="">Previous chats</option>
-          {conversations.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
-        </select>
-      </label>}
-      <button type="button" className="secondary levelup-new" aria-label="Start a new conversation" title="Start a new conversation" onClick={newChat} disabled={isRunning||isRestoring||messages.length===0}><span aria-hidden="true">＋</span> New chat</button>
+    <div className="levelup-header">
+      <div className="levelup-header-identity">
+        <img src="/assets/brand/isotype.svg" alt="" className="levelup-header-logo"/>
+        <div><strong>LevelUp</strong><span>AI Gaming Assistant</span></div>
+      </div>
+      <div className="levelup-header-actions">
+        <button type="button" className="levelup-icon-button" aria-label="Start a new conversation" title="New chat" onClick={newChat} disabled={isRunning||isRestoring||messages.length===0}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M15 5h6m-3-3v6"/></svg>
+        </button>
+        <button type="button" className="levelup-icon-button" aria-label="Minimize chat" title="Minimize" onClick={onMinimize}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+        </button>
+      </div>
     </div>
+    {session&&conversations.length>0&&<div className="levelup-history-row">
+      <label htmlFor="levelup-history" className="sr-only">Previous conversations</label>
+      <select id="levelup-history" value={conversation??''} disabled={isRunning||isRestoring} onChange={event=>void restore(event.target.value)}>
+        <option value="">Recent conversations</option>
+        {conversations.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
+      </select>
+    </div>}
     <AssistantRuntimeProvider runtime={runtime}>
-      <Thread/>
+      <Thread loading={isRunning}/>
     </AssistantRuntimeProvider>
-    {isRunning&&<p className="levelup-status" role="status">LevelUp is thinking…</p>}
     {error&&<p className="levelup-error" role="alert">{error}</p>}
     {!session&&<p className="levelup-guest-label">Guest mode · Sign in for orders and personal assistance</p>}
   </section>;
