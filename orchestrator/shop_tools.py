@@ -30,12 +30,12 @@ class AvailabilityArgs(GameArgs):
 
 
 TOOLS = {
-    "search_games": (SearchArgs, "Search the live game catalog by a title or phrase. Returns matching game IDs and names. For discovery, not for the customer's orders."),
-    "get_game_details": (GameArgs, "Retrieve live game details, prices, and supported platforms for a given game_id. If the ID is unknown, search_games first."),
-    "check_availability": (AvailabilityArgs, "Check live stock or availability for a game_id, optionally on a selected platform. If the ID is unknown, search_games first."),
-    "get_order_summary": (OrderSummaryArgs, "Retrieve details of one order belonging to the signed-in customer. Supply order_id if provided by the user, or omit it for the most recent order. Not for listing all orders."),
-    "get_orders": (EmptyArgs, "Retrieve the current customer's actual orders from the store database. The backend has already authenticated this customer before making this tool available, and automatically supplies their identity. No arguments are required. Invoke this native tool when the customer requests their orders or purchase history; wait for its actual result."),
-    "get_library": (EmptyArgs, "Retrieve the signed-in customer's real owned games and library entries. Use for questions about owned games and the game library, rather than individual orders. No arguments; excludes activation keys."),
+    "search_games": (SearchArgs, "Search the game catalog and list matching games."),
+    "get_game_details": (GameArgs, "Retrieve information about a game, including its description and price."),
+    "check_availability": (AvailabilityArgs, "Check a game's availability."),
+    "get_order_summary": (OrderSummaryArgs, "Retrieve the details and status of an order."),
+    "get_orders": (EmptyArgs, "List orders and purchase history."),
+    "get_library": (EmptyArgs, "List games in the library."),
 }
 
 
