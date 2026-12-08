@@ -6,38 +6,16 @@ import { request, coverUrl, day, price, ApiError, type Account, type AccountProf
 import './styles.css';
 
 type Session={token:string; account:Account};
-// Authentication is shared across tabs of the same origin. Never trust cached
-// identity: validate the stored JWT with /api/me on each new tab or token change.
-const SESSION_KEY = 'llm-game-store.auth-token';
-function storedSessionToken():string|null {
-  try {
-    const shared = localStorage.getItem(SESSION_KEY);
-    if(shared) return shared;
-    // Migrate sessions created by the previous tab-scoped implementation.
-    const legacy = sessionStorage.getItem(SESSION_KEY);
-    if(legacy) {
-      localStorage.setItem(SESSION_KEY,legacy);
-      sessionStorage.removeItem(SESSION_KEY);
-    }
-    return legacy;
-  } catch {
-    try { return sessionStorage.getItem(SESSION_KEY); } catch { return null; }
-  }
+// A non-sensitive notification key synchronizes state across same-origin tabs.
+// Authentication credentials exist only in the server-managed HttpOnly cookie.
+const SESSION_SIGNAL = 'llm-game-store.session-change';
+function notifySessionChange():void {
+  try { localStorage.setItem(SESSION_SIGNAL, String(Date.now())+':'+Math.random()); } catch { /* Optional sync */ }
 }
-function saveSessionToken(token:string|null):void {
-  try {
-    if(token)localStorage.setItem(SESSION_KEY,token);
-    else localStorage.removeItem(SESSION_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    // Keep the current tab usable where shared storage is disabled.
-    try {
-      if(token)sessionStorage.setItem(SESSION_KEY,token);
-      else sessionStorage.removeItem(SESSION_KEY);
-    } catch { /* Browser storage unavailable. */ }
-  }
+function discardLegacyTokens():void {
+  try { localStorage.removeItem('llm-game-store.auth-token'); } catch { /* Storage disabled */ }
+  try { sessionStorage.removeItem('llm-game-store.auth-token'); } catch { /* Storage disabled */ }
 }
-
 type AuthRequired=()=>void;
 function message(error:unknown) { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 function Cover({game}:{game:{image:string;title:string}}) {
@@ -126,9 +104,9 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
     const c=new AbortController();controller.current=c;
     setPending(true);setError('');
     try {
-      const {token}=await request<{token:string}>('/api/auth/login',{signal:c.signal,body:{email:demo??email,password:demo?'LLMGameStoreDemo!':password}});
-      const account=await request<Account>('/api/me',{token,signal:c.signal});
-      if(!c.signal.aborted)onSuccess({token,account:{id:account.id,name:account.name,email:account.email}});
+      await request<{status:string}>('/api/auth/web-login',{signal:c.signal,body:{email:demo??email,password:demo?'LLMGameStoreDemo!':password}});
+      const account=await request<Account>('/api/me',{signal:c.signal});
+      if(!c.signal.aborted)onSuccess({token:'',account:{id:account.id,name:account.name,email:account.email}});
     } catch(e) { if(!c.signal.aborted)setError(message(e)); }
     finally { if(!c.signal.aborted)setPending(false); }
   }
@@ -258,7 +236,7 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
     setResetBusy(true);setResetStatus('');setResetError('');
     try{
       const response=await fetch('/api/lab/llm/reset-data',{
-        method:'POST',headers:{Authorization:'Bearer '+session.token,Accept:'application/json'}
+        method:'POST',headers:{Accept:'application/json'}
       });
       if(!response.ok){
         const result=await response.json().catch(()=>null);
@@ -290,47 +268,37 @@ const landingRoute='#/';
 function pageRoute(){return location.hash||landingRoute;}
 function App(){
   const [session,setSession]=useState<Session|null>(null);
-  const [restoringSession,setRestoringSession]=useState(()=>Boolean(storedSessionToken()));
+  const [restoringSession,setRestoringSession]=useState(true);
   const [restoreFailure,setRestoreFailure]=useState('');
   const [restoreRetry,setRestoreRetry]=useState(0);
-  // A login, logout, or lab reset in another tab must update this tab as well.
   useEffect(()=>{
+    discardLegacyTokens();
     const onStorage=(event:StorageEvent)=>{
-      if(event.key!==SESSION_KEY||event.storageArea!==localStorage)return;
-      // Discard any legacy tab-scoped credential after a cross-tab change.
-      try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Storage unavailable. */ }
+      if(event.key!==SESSION_SIGNAL)return;
       setSession(null);
       setRestoreFailure('');
-      setRestoringSession(Boolean(event.newValue));
-      if(!event.newValue)setChatOpen(false);
+      setRestoringSession(true);
       setRestoreRetry(v=>v+1);
     };
     window.addEventListener('storage',onStorage);
     return()=>window.removeEventListener('storage',onStorage);
   },[]);
   useEffect(()=>{
-    const token=storedSessionToken();
-    if(!token){setRestoringSession(false);return;}
     const controller=new AbortController();
-    request<Account>('/api/me',{token,signal:controller.signal})
+    request<Account>('/api/me',{signal:controller.signal})
       .then(account=>{
-        if(controller.signal.aborted||storedSessionToken()!==token)return;
-        setSession({token,account:{id:account.id,name:account.name,email:account.email}});
+        if(controller.signal.aborted)return;
+        setSession({token:'',account:{id:account.id,name:account.name,email:account.email}});
         setRestoreFailure('');
         setRestoringSession(false);
       })
       .catch(error=>{
         if(controller.signal.aborted)return;
         if(error instanceof ApiError&&error.status===401){
-          // A stale 401 must not erase a newer login from another tab.
-          if(storedSessionToken()!==token)return;
-          saveSessionToken(null);
           setSession(null);
           setRestoreFailure('');
           setRestoringSession(false);
         }else{
-          // Do not silently downgrade an authenticated user to guest mode
-          // on transient network/server failures.
           setRestoreFailure(message(error));
         }
       });
@@ -341,27 +309,32 @@ function App(){
   const [chatOpen,setChatOpen]=useState(standalone||location.hash==='#/levelup');
   const returnRoute=useRef(landingRoute);
   useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
-  const onExpired=useCallback(()=>{saveSessionToken(null);setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
+  const onExpired=useCallback(()=>{setSession(null);notifySessionChange();if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/library','#/account'].includes(route);
   const nav=[['#/','Store'],['#/library','Library'],['#/orders','Orders']];
-  function signedIn(value:Session){saveSessionToken(value.token);setSession(value);location.hash=returnRoute.current;returnRoute.current=landingRoute;}
+  function signedIn(value:Session){discardLegacyTokens();setSession(value);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
+  async function signOut(){
+    try { await request<{status:string}>('/api/auth/logout',{body:{}}); }
+    catch { /* Logout UI must still clear local identity on transport failure. */ }
+    setSession(null);notifySessionChange();setChatOpen(false);location.hash=landingRoute;
+  }
   if(restoringSession)return <main className="auth-panel" aria-busy={!restoreFailure}>
     <h1>Restoring session</h1>
     {restoreFailure?<><p role="alert">Unable to verify your session: {restoreFailure}</p>
       <button onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1);}}>Retry</button>
-      <button className="secondary" onClick={()=>{saveSessionToken(null);setRestoringSession(false);setRestoreFailure('');setSession(null);}}>Sign out</button>
+      <button className="secondary" onClick={()=>{void signOut();setRestoringSession(false);setRestoreFailure('');}}>Sign out</button>
     </>:<p role="status">Verifying your account…</p>}
   </main>;
   return <>
     <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>{saveSessionToken(null);setSession(null);location.hash=landingRoute}}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
       <a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a>
     </div></header>
-    <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{saveSessionToken(null);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
