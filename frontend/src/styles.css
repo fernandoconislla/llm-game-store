@@ -96,3 +96,12 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .levelup-typing-dots i:nth-child(2){animation-delay:.16s}
 .levelup-typing-dots i:nth-child(3){animation-delay:.32s}
 @media(prefers-reduced-motion:reduce){.levelup-typing-dots i{animation:none;opacity:.7}}
+
+/* Temporary native Ollama wire-debug panel; scoped to the LevelUp widget. */
+.levelup-http-trace{border:1px solid var(--primary-33);border-radius:8px;margin:12px;padding:12px;background:var(--surface-inset);font-size:.8rem;max-width:100%;min-width:0}
+.levelup-http-trace summary{cursor:pointer;font-weight:700;color:var(--primary);overflow-wrap:anywhere}
+.levelup-http-trace p{font-size:.78rem;line-height:1.5;color:var(--contrast-70)}
+.levelup-trace-exchange{border-top:1px solid var(--contrast-25);padding-top:10px;margin-top:10px;min-width:0}
+.levelup-trace-exchange strong{display:block;overflow-wrap:anywhere;margin-bottom:8px}
+.levelup-trace-exchange details{margin:8px 0;min-width:0}
+.levelup-trace-exchange pre{overflow:auto;max-height:300px;white-space:pre;tab-size:2;padding:10px;background:var(--secondary);border:1px solid var(--contrast-25);border-radius:5px;color:var(--contrast);font-size:.72rem;line-height:1.45}
