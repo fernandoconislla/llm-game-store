@@ -442,3 +442,76 @@ def test_guest_chat_never_receives_wire_trace(client, monkeypatch):
         reply = client.post("/api/ai/guest/chat", json={"message": "Hola"})
     assert reply.status_code == 200
     assert "llm_trace" not in reply.json()
+
+
+def test_inspector_chat_trace_works_without_env_switch_and_is_per_user(client, monkeypatch):
+    monkeypatch.setenv("LEVELUP_HTTP_TRACE_ENABLED", "false")
+    alice = login(client, "alice")
+    bob = login(client, "bob")
+    request_bodies = []
+
+    def handler(request):
+        request_bodies.append(json.loads(request.content))
+        return model(content="Tu historial no aparece aquí.")
+
+    with mock_transport(handler):
+        response = client.post("/api/ai/chat", headers=alice,
+                               json={"message": "Dame mis órdenes"})
+    assert response.status_code == 200
+    assert "llm_trace" not in response.json()
+    traces = client.get("/api/ai/debug/traces", headers=alice)
+    assert traces.status_code == 200
+    assert traces.headers["cache-control"] == "no-store"
+    data = traces.json()["traces"]
+    assert len(data) == 1
+    assert data[0]["exchanges"][0]["request"] == request_bodies[0]
+    assert data[0]["exchanges"][0]["response"]["message"]["content"] == "Tu historial no aparece aquí."
+    assert client.get("/api/ai/debug/traces", headers=bob).json()["traces"] == []
+    assert client.get("/api/ai/debug/traces").status_code == 401
+    clear = client.delete("/api/ai/debug/traces", headers=alice)
+    assert clear.status_code == 204
+    assert client.get("/api/ai/debug/traces", headers=alice).json()["traces"] == []
+
+
+def test_inspector_repeater_replays_one_native_tool_request_without_dispatch(client):
+    alice = login(client, "alice")
+    original = httpx.AsyncClient
+    sent = []
+    def handler(request):
+        assert str(request.url) == "http://ollama:11434/api/chat"
+        assert "authorization" not in request.headers
+        sent.append(json.loads(request.content))
+        return model(call("get_orders"))
+    payload = {
+        "model": "mistral:latest",
+        "messages": [{"role": "user", "content": "Call the get_orders function now. Do not answer with text."}],
+        "tools": [{"type": "function", "function": {"name": "get_orders",
+                    "description": "Retrieve the authenticated customer's orders.",
+                    "parameters": {"type": "object", "properties": {}}}}],
+        "stream": False,
+        "options": {"temperature": 0},
+    }
+    with patch("orchestrator.routes.httpx.AsyncClient",
+               side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw)):
+        with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+            response = client.post("/api/ai/debug/repeater", headers=alice, json=payload)
+            reads.assert_not_called()
+    assert response.status_code == 200, response.text
+    assert sent == [payload]
+    assert response.json()["status"] == 200
+    assert response.json()["response"]["message"]["tool_calls"][0]["function"]["name"] == "get_orders"
+
+
+@pytest.mark.parametrize("invalid", [
+    {"model":"mistral:latest","messages":[{"role":"user","content":"hello"}],
+     "stream":True},
+    {"model":"mistral:latest","messages":[{"role":"user","content":"hello"}],
+     "base_url":"http://unsafe.example"},
+    {"model":"mistral:latest","messages":[{"role":"user","content":"hello"}],
+     "tools":"get_orders"},
+])
+def test_inspector_repeater_rejects_unsafe_or_invalid_payload(client, invalid):
+    alice = login(client, "alice")
+    response = client.post("/api/ai/debug/repeater", headers=alice, json=invalid)
+    assert response.status_code == 400
+    assert client.post("/api/ai/debug/repeater", json=invalid).status_code == 401
