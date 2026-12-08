@@ -392,3 +392,53 @@ def test_tool_descriptions_are_capability_only():
     orders = next(item["function"] for item in tool_defs
                   if item["function"]["name"] == "get_orders")
     assert orders["parameters"]["properties"] == {}
+
+
+def test_http_trace_captures_actual_ollama_wire_json_for_authenticated_turn(client, monkeypatch):
+    monkeypatch.setenv("LEVELUP_HTTP_TRACE_ENABLED", "true")
+    auth = login(client, "alice")
+    payloads = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        payloads.append(body)
+        if len(payloads) == 1:
+            return model(call("get_orders"))
+        assert body["messages"][-1]["role"] == "tool"
+        return model(content="Tu pedido es #5001.")
+
+    with mock_transport(handler):
+        response = client.post("/api/ai/chat", headers=auth,
+                               json={"message": "Dame mis órdenes"})
+    assert response.status_code == 200, response.text
+    trace = response.json()["llm_trace"]
+    assert len(trace) == 2
+    assert [entry["request"] for entry in trace] == payloads
+    assert trace[0]["method"] == "POST"
+    assert trace[0]["path"] == "/api/chat"
+    assert trace[0]["status"] == 200
+    assert trace[0]["request"]["messages"][-1]["content"] == "Dame mis órdenes"
+    assert len(trace[0]["request"]["tools"]) == 6
+    assert trace[0]["response"]["message"]["tool_calls"][0]["function"]["name"] == "get_orders"
+    assert trace[1]["request"]["messages"][-1]["role"] == "tool"
+    assert trace[1]["response"]["message"]["content"] == "Tu pedido es #5001."
+    assert "llm_trace" not in client.get(
+        "/api/ai/conversations/" + response.json()["conversation_id"], headers=auth
+    ).text
+
+
+def test_http_trace_off_does_not_expose_model_payload(client, monkeypatch):
+    monkeypatch.setenv("LEVELUP_HTTP_TRACE_ENABLED", "false")
+    auth = login(client, "alice")
+    with mock_transport(lambda request: model(content="Hola")):
+        reply = client.post("/api/ai/chat", headers=auth, json={"message": "Hola"})
+    assert reply.status_code == 200
+    assert reply.json().get("llm_trace") is None
+
+
+def test_guest_chat_never_receives_wire_trace(client, monkeypatch):
+    monkeypatch.setenv("LEVELUP_HTTP_TRACE_ENABLED", "true")
+    with mock_transport(lambda request: model(content="Hola")):
+        reply = client.post("/api/ai/guest/chat", json={"message": "Hola"})
+    assert reply.status_code == 200
+    assert "llm_trace" not in reply.json()
