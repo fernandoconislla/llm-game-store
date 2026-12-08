@@ -61,6 +61,14 @@ CREATE TABLE IF NOT EXISTS demo_refund_credits (
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_items_game ON order_items(game_id);
+CREATE TABLE IF NOT EXISTS web_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_web_sessions_user ON web_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_web_sessions_expiry ON web_sessions(expires_at);
 CREATE TABLE IF NOT EXISTS lab_reset_generation (
     id INTEGER PRIMARY KEY CHECK(id=1),
     generation INTEGER NOT NULL DEFAULT 0
@@ -233,7 +241,7 @@ def reset_lab_data(path: str) -> None:
     with transaction(path) as db:
         db.execute("INSERT OR IGNORE INTO lab_reset_generation(id,generation) VALUES(1,0)")
         db.execute("UPDATE lab_reset_generation SET generation=generation+1 WHERE id=1")
-        for table in ("order_items", "orders", "game_offers", "games", "users"):
+        for table in ("web_sessions", "order_items", "orders", "game_offers", "games", "users"):
             db.execute("DELETE FROM " + table)
         # Return auto-incrementing identifiers to the original empty-database state.
         db.execute("DELETE FROM sqlite_sequence WHERE name IN ('users','orders','order_items')")
