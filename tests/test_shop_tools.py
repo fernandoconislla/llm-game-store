@@ -223,3 +223,32 @@ def test_textual_function_calls_are_not_mistaken_for_real_tool_calls(client):
     assert response.status_code == 502
     assert response.json()["error"] == "AI_TOOL_NOT_SELECTED"
     assert client.get("/api/ai/conversations", headers=alice).json() == []
+
+
+def test_json_pseudocall_is_not_an_executed_tool(client):
+    alice = login(client, "alice")
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+        with mock_transport(lambda request: model(content=(
+            'Here are your orders: [{"name":"get_orders","arguments":{}}]'
+        ))):
+            response = client.post("/api/ai/chat", headers=alice,
+                                   json={"message": "dime mis órdenes"})
+        reads.assert_not_called()
+    assert response.status_code == 502
+    assert response.json()["error"] == "AI_TOOL_NOT_SELECTED"
+
+
+def test_previous_user_questions_reach_model_even_after_verbosity(client):
+    alice = login(client, "alice")
+    with patch("orchestrator.ollama.OllamaClient.generate_with_tools",
+               side_effect=[("Hola", []), ("A" * 1200, []), ("Preguntaste: hola y devoluciones.", [])]) as llm:
+        first = client.post("/api/ai/chat", headers=alice, json={"message": "hola"}).json()
+        second = client.post("/api/ai/chat", headers=alice, json={
+            "message": "quiero devolver un pedido", "conversation_id": first["conversation_id"]})
+        assert second.status_code == 200
+        third = client.post("/api/ai/chat", headers=alice, json={
+            "message": "¿recuerdas mis preguntas anteriores?", "conversation_id": first["conversation_id"]})
+    assert third.status_code == 200
+    prompt = llm.call_args.args[0][0]["content"]
+    assert "hola" in prompt
+    assert "quiero devolver un pedido" in prompt

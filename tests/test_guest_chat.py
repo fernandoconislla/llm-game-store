@@ -73,3 +73,13 @@ def test_guest_prompt_describes_actual_store_and_preserves_history(tmp_path, mon
             "system", "user", "assistant", "user"]
         assert messages[1]["content"] == "hola"
         assert messages[-1]["content"] == "¿recuerdas mis preguntas?"
+
+
+def test_guest_fake_json_tool_call_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    with TestClient(create_app(db_path=str(tmp_path / "pseudo.sqlite"))) as client:
+        with patch("orchestrator.ollama.OllamaClient.generate",
+                   return_value='[{"name":"get_orders","arguments":{}}]'):
+            response = client.post("/api/ai/guest/chat", json={"message": "Dime mis órdenes"})
+    assert response.status_code == 502
+    assert response.json()["error"] == "AI_TOOL_NOT_SELECTED"
