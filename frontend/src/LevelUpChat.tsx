@@ -10,7 +10,7 @@ import {
   type AppendMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
-import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Account } from './api';
+import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Account, type OllamaExchange } from './api';
 
 type Session = { token: string; account: Account };
 type ChatItem = ChatTurn & { id: string };
@@ -93,6 +93,7 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
   const [isRunning,setIsRunning] = useState(false);
   const [isRestoring,setIsRestoring] = useState(false);
   const [error,setError] = useState('');
+  const [trace,setTrace] = useState<OllamaExchange[]|null>(null);
   const pending = useRef<AbortController|null>(null);
   const conversationRef = useRef<string|undefined>(undefined);
   const messagesRef = useRef<ChatItem[]>([]);
@@ -114,7 +115,7 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
     if(incoming.content[0]?.type!=='text'||runningRef.current||isRestoring)return;
     const input=incoming.content[0].text.trim();
     if(!input||input.length>2000)return;
-    runningRef.current=true;setIsRunning(true);setError('');
+    runningRef.current=true;setIsRunning(true);setError('');setTrace(null);
     const previous=messagesRef.current;
     const next=[...previous,{id:id(),role:'user' as const,content:input}];
     messagesRef.current=next;setMessages(next);
@@ -127,6 +128,7 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
           {message:input,history:previous.slice(-12).map(({role,content})=>({role,content}))}
       });
       if(controller.signal.aborted)return;
+      setTrace(reply.llm_trace ?? null);
       const updated=[...next,{id:id(),role:'assistant' as const,content:reply.message}];
       messagesRef.current=updated;setMessages(updated);
       if(session){
@@ -146,7 +148,7 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
   },[session?.token,isRestoring,loadHistory,onExpired]);
   const restore=async (conversationId:string)=>{
     if(!session||!conversationId||runningRef.current||isRestoring)return;
-    setIsRestoring(true);setError('');
+    setIsRestoring(true);setError('');setTrace(null);
     try{
       const result=await request<Conversation>('/api/ai/conversations/'+encodeURIComponent(conversationId),{token:session.token});
       const restored=result.messages.map(turn=>({...turn,id:id()}));
@@ -158,7 +160,7 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
   const newChat=()=>{
     if(runningRef.current)return;
     messagesRef.current=[];setMessages([]);
-    conversationRef.current=undefined;setConversation(undefined);setError('');
+    conversationRef.current=undefined;setConversation(undefined);setError('');setTrace(null);
   };
   const runtime=useExternalStoreRuntime({
     messages,convertMessage,onNew,
@@ -189,6 +191,15 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread/>
     </AssistantRuntimeProvider>
+    {session&&trace!==null&&<details className="levelup-http-trace">
+      <summary>Ollama HTTP Trace · {trace.length} exchange{trace.length===1?'':'s'}</summary>
+      <p>Temporary diagnostics for the last message. These are the actual HTTP JSON bodies sent to and returned from Ollama. The trace is not stored in conversation history. It may contain private data.</p>
+      {trace.length===0?<p>No Ollama request was needed for this message.</p>:trace.map((exchange,index)=><div className="levelup-trace-exchange" key={index}>
+        <strong>Round {index+1} · {exchange.method} {exchange.path} · HTTP {exchange.status}</strong>
+        <details open={index===0}><summary>Request · system prompt, conversation, tools</summary><pre>{JSON.stringify(exchange.request,null,2)}</pre></details>
+        <details open={index===0}><summary>Response · model output and tool_calls</summary><pre>{JSON.stringify(exchange.response,null,2)}</pre></details>
+      </div>)}
+    </details>}
     {error&&<p className="levelup-error" role="alert">{error}</p>}
     {!session&&<p className="levelup-guest-label">Guest mode · Sign in for orders and personal assistance</p>}
   </section>;
