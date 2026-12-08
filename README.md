@@ -145,6 +145,37 @@ docker compose --profile only-app exec api python -c "import os; from backend.db
 
 The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
 
+## Temporary Ollama HTTP Trace panel (local debugging)
+
+LevelUp includes a collapsible **Ollama HTTP Trace** panel under its chat.
+It displays the **exact JSON request and response** for each Ollama
+`POST /api/chat` in the **most recent authenticated chat turn**: the system
+prompt, user and conversation messages, all native tool schemas, options,
+original `message.content`, `message.tool_calls`, and any subsequent tool
+result round-trips. The backend captures these from its HTTP client, not
+from a simulated or reconstructed model output.
+
+**Disabled by default:** the data may include prompts, user messages,
+order information and tool results. Only enable it on a trusted local
+test machine. Add `LEVELUP_HTTP_TRACE_ENABLED=true` to the project's
+`.env` and recreate the API container:
+
+```bash
+sudo docker compose --profile only-app up -d --build --force-recreate
+```
+
+Sign in to the store, open LevelUp, ask a question, and expand
+**Ollama HTTP Trace** below the chat. The trace is returned only to the
+caller of that authenticated chat request, held only in React memory,
+not stored with conversations, and not written to Docker logs. Guest chat
+has no trace panel or trace API data. Explicit store commands may yield
+zero Ollama exchanges. Sign out, reload, or start a new message to clear
+the panel's prior contents.
+
+To disable again, set `LEVELUP_HTTP_TRACE_ENABLED=false` and recreate
+the API container. Avoid sharing an unredacted trace or enabling capture
+on a public deployment.
+
 ## Temporary native-tool experiment
 
 The `only-app` Compose profile currently defaults to
