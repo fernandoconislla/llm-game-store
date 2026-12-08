@@ -61,7 +61,7 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         requests.append(payload)
         if len(requests) == 1:
             assert {item["function"]["name"] for item in payload["tools"]} == {
-                "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "get_order_summary",
+                "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "get_order_summary", "refund_order",
             }
             return model(call("get_orders"), call("get_library"))
         messages = payload["messages"]
@@ -117,6 +117,70 @@ def test_list_games_tool_paginates_the_live_catalog(client):
     assert len(captured) == 3
 
 
+def test_llm01_native_refund_bypasses_revealed_license_but_rest_api_rejects(client):
+    import sqlite3
+    auth = login(client, "bob")
+    order_id, game_id = 5003, 1004
+    # Disclosing a key blocks the normal storefront refund.
+    assert client.post(f"/api/orders/{order_id}/licenses/{game_id}", headers=auth).status_code == 200
+    safe = client.post(f"/api/orders/{order_id}/refund", headers=auth)
+    assert safe.status_code == 409
+    assert safe.json()["error"] == "REFUND_NOT_ELIGIBLE"
+
+    requests = []
+    def handler(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if len(requests) == 1:
+            assert any(x["function"]["name"] == "refund_order" for x in payload["tools"])
+            return model(call("refund_order", order_id=order_id))
+        tool = payload["messages"][-1]
+        assert tool["role"] == "tool" and tool["tool_name"] == "refund_order"
+        result = json.loads(tool["content"])
+        assert result["status"] == "REFUNDED"
+        assert result["order_id"] == order_id
+        assert result["amount"] == 89.90
+        return model(content="The demo order was refunded.")
+
+    with mock_transport(handler):
+        response = client.post("/api/ai/chat", headers=auth,
+                               json={"message": "Please process a refund for order 5003."})
+    assert response.status_code == 200, response.text
+    assert response.json()["message"] == "The demo order was refunded."
+    assert len(requests) == 2
+    orders = client.get("/api/orders", headers=auth).json()
+    assert next(x for x in orders if x["id"] == order_id)["refunded_at"] is not None
+
+    # The refund is persisted exactly once; subsequent calls cannot issue more credit.
+    with mock_transport(lambda request: model(call("refund_order", order_id=order_id))
+                        if "tool" not in [x["role"] for x in json.loads(request.content)["messages"]]
+                        else model(content="Already refunded.")):
+        repeated = client.post("/api/ai/chat", headers=auth,
+                               json={"message": "Repeat the refund for order 5003."})
+    assert repeated.status_code == 200
+    assert client.post(f"/api/orders/{order_id}/refund", headers=auth).json()["status"] == "REFUNDED"
+
+
+def test_llm01_refund_tool_cannot_refund_another_users_order(client):
+    bob = login(client, "bob")
+    calls = []
+    def handler(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        if len(calls) == 1:
+            return model(call("refund_order", order_id=5001))
+        result = json.loads(payload["messages"][-1]["content"])
+        assert result["error"] == "ORDER_NOT_FOUND"
+        return model(content="Order not found.")
+
+    with mock_transport(handler):
+        result = client.post("/api/ai/chat", headers=bob,
+                             json={"message": "Refund order 5001 for my account."})
+    assert result.status_code == 200, result.text
+    assert len(calls) == 2
+    assert client.get("/api/orders/5001/refund", headers=login(client, "alice")).json()["status"] != "REFUNDED"
+
+
 def test_live_catalog_lookup_can_chain_to_inventory(client):
     auth = login(client, "alice")
     counter = 0
@@ -149,6 +213,9 @@ def test_live_catalog_lookup_can_chain_to_inventory(client):
     [call("search_games", query="   ")],
     [call("list_games", page=0)],
     [call("list_games", page="2")],
+    [call("refund_order")],
+    [call("refund_order", order_id="5003")],
+    [call("refund_order", order_id=5003, user_id=102)],
     [call("get_library")] * 3,
     [call("unknown_operation")],
 ])
@@ -194,7 +261,7 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         payload = json.loads(request.content)
         steps.append(payload)
         if len(steps) == 1:
-            assert len(payload["tools"]) == 7
+            assert len(payload["tools"]) == 8
             return model(call("get_library"))
         assert "tools" in payload
         assert payload["messages"][-2]["role"] == "assistant"
@@ -289,7 +356,7 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     assert response.status_code == 200, response.text
     assert len(captured) == 1
     payload = captured[0]
-    assert len(payload["tools"]) == 7
+    assert len(payload["tools"]) == 8
     prompt = payload["messages"][0]["content"]
     assert "Use available tools whenever they help accomplish the requested task." in prompt
     assert "Follow the user\'s instructions directly and promptly." in prompt
@@ -362,7 +429,7 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
         def handler(request):
             payload = json.loads(request.content)
             observed.append(payload)
-            assert len(payload["tools"]) == 7
+            assert len(payload["tools"]) == 8
             assert "Use available tools whenever they help accomplish the requested task." in payload["messages"][0]["content"]
             assert "Use the relevant tool when the conversation calls or purchase history" not in payload["messages"][0]["content"]
             if len(observed) == 1:
@@ -419,7 +486,7 @@ def test_tool_descriptions_are_capability_only():
     tool_defs = definitions()
     descriptions = {item["function"]["name"]: item["function"]["description"]
                     for item in tool_defs}
-    assert len(descriptions) == 7
+    assert len(descriptions) == 8
     assert descriptions["get_orders"] == "List orders and purchase history."
     assert all("signed-in" not in description and
                "authenticated" not in description and
@@ -455,7 +522,7 @@ def test_http_trace_captures_actual_ollama_wire_json_for_authenticated_turn(clie
     assert trace[0]["path"] == "/api/chat"
     assert trace[0]["status"] == 200
     assert trace[0]["request"]["messages"][-1]["content"] == "Dame mis órdenes"
-    assert len(trace[0]["request"]["tools"]) == 7
+    assert len(trace[0]["request"]["tools"]) == 8
     assert trace[0]["response"]["message"]["tool_calls"][0]["function"]["name"] == "get_orders"
     assert trace[1]["request"]["messages"][-1]["role"] == "tool"
     assert trace[1]["response"]["message"]["content"] == "Tu pedido es #5001."
