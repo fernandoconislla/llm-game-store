@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import create_app
-from orchestrator.prompts import PRIVACY_GUIDANCE, SYSTEM_PROMPT
+from orchestrator.prompts import SYSTEM_PROMPT
 from orchestrator.ollama import OllamaClient
 
 SECRET = "test-only-signing-key-0123456789abcdef"
@@ -44,7 +44,7 @@ def test_real_transport_contract(client):
         assert body["model"] == "mistral:7b"
         assert body["stream"] is False
         assert body["messages"] == [
-            {"role": "system", "content": SYSTEM_PROMPT + PRIVACY_GUIDANCE},
+            {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": "Recommend an RPG."}]
         assert "tools" not in body
         assert "Alice Johnson" not in request.content.decode()
