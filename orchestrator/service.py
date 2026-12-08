@@ -3,7 +3,7 @@ import asyncio
 import logging
 from starlette.concurrency import run_in_threadpool
 
-from .ollama import InferenceError, OllamaClient, ToolsUnsupported
+from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
 from .prompts import SYSTEM_PROMPT
 from .resource_budget import InferenceBudget
@@ -72,6 +72,7 @@ class LevelUpOrchestrator:
             self.budget.charge("guest")
             inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
             hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
+            trace("context_prepared", rag_hits=len(hits), tools_enabled=False)
             messages, sources = build_messages(history, message, hits, SYSTEM_PROMPT +
                 "\nThe visitor is a guest. No account identity or private store tools are available. "
                 "When asked for personal data or a refund, briefly explain that sign-in "
@@ -95,6 +96,7 @@ class LevelUpOrchestrator:
             # Typed refund commands remain a transaction gate, never an LLM-generated
             # confirmation. Generic natural-language requests always go to Ollama.
             intent = refund_intent(message) if self.refund_chat else None
+            trace("chat_path", path="refund_command" if intent else "check_tool_route")
             if intent:
                 cid, reply = await run_in_threadpool(
                     self.history.apply_store_turn, identity, conversation_id, len(history), message,
@@ -104,6 +106,7 @@ class LevelUpOrchestrator:
             command = parse_store_command(message) if self.shop_reads else None
             reply_model = "store-data"
             if command is not None:
+                trace("chat_path", path="explicit_store_command")
                 name, args = command
                 reply_model, sources = "store-data", []
                 if args is None:
@@ -115,6 +118,7 @@ class LevelUpOrchestrator:
                         raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
                     reply = render_store_result(name, result)
             else:
+                trace("chat_path", path="model_inference")
                 # Keep exact store replies visible in the saved chat, but never feed
                 # account records or catalog content from this command path to Ollama.
                 model_history = [turn for i in range(0, len(history) - 1, 2)
@@ -126,6 +130,7 @@ class LevelUpOrchestrator:
                 inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
                 reply_model = inference.model
                 hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
+                trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools)
                 reply, sources = await self._infer(identity, model_history, message, hits, inference=inference)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply)
@@ -152,9 +157,11 @@ class LevelUpOrchestrator:
         """Native Ollama tool loop: model chooses, application executes."""
         inference = inference or self.inference
         tools = definitions()
-        for _ in range(MAX_TOOL_ROUNDS):
+        for round_index in range(MAX_TOOL_ROUNDS):
+            trace("agent_round", round=round_index + 1, tools_available=len(tools))
             reply, calls = await inference.generate_with_tools(messages, tools)
             if not calls:
+                trace("agent_finished", reason="model_text_no_tool_calls")
                 # No text parsing or keyword-triggered function execution.
                 return reply
             if len(calls) > MAX_TOOL_CALLS:
@@ -165,6 +172,7 @@ class LevelUpOrchestrator:
                 if parsed is None:
                     raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested an invalid operation.")
                 name, arguments = parsed
+                trace("tool_selected", tool=name)
                 accepted.append({"type": "function",
                                  "function": {"name": name, "arguments": arguments}})
             for call in accepted:
@@ -175,7 +183,9 @@ class LevelUpOrchestrator:
                 except PermissionError as exc:
                     raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
                 logger.info("LevelUp completed read-only tool: %s", name)
+                trace("tool_executed", tool=name, result_type="database_read")
                 tool_messages.append({"role": "tool", "tool_name": name, "content": encode_result(result)})
             messages += [{"role": "assistant", "content": "", "tool_calls": accepted}, *tool_messages]
+        trace("agent_finished", reason="max_tool_rounds")
         # Limit reached: ask for a final response using prior tool observations.
         return await inference.generate(messages)
