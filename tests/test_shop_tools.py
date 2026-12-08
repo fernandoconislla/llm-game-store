@@ -61,7 +61,7 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         requests.append(payload)
         if len(requests) == 1:
             assert {item["function"]["name"] for item in payload["tools"]} == {
-                "search_games", "get_game_details", "check_availability", "get_orders", "get_library", "get_order_summary",
+                "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "get_order_summary",
             }
             return model(call("get_orders"), call("get_library"))
         messages = payload["messages"]
@@ -80,6 +80,41 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
     cid = result.json()["conversation_id"]
     history = client.get(f"/api/ai/conversations/{cid}", headers=auth).json()["messages"]
     assert [message["role"] for message in history] == ["user", "assistant"]
+
+
+def test_list_games_tool_paginates_the_live_catalog(client):
+    auth = login(client, "bob")
+    catalog = client.get("/api/games").json()
+    assert len(catalog) > 6
+    captured = []
+
+    def handler(request):
+        payload = json.loads(request.content)
+        captured.append(payload)
+        if len(captured) == 1:
+            listed = next(item["function"] for item in payload["tools"]
+                          if item["function"]["name"] == "list_games")
+            assert listed["parameters"]["properties"]["page"]["default"] == 1
+            assert "search_games" in [item["function"]["name"] for item in payload["tools"]]
+            return model(call("list_games"))
+        first = json.loads(payload["messages"][-1]["content"])
+        if len(captured) == 2:
+            assert first["page"] == 1
+            assert first["next_page"] == 2
+            assert first["has_more"] is True
+            assert [row["game_id"] for row in first["games"]] == [row["id"] for row in catalog[:6]]
+            return model(call("list_games", page=2))
+        second = json.loads(payload["messages"][-1]["content"])
+        assert second["page"] == 2
+        assert [row["game_id"] for row in second["games"]] == [row["id"] for row in catalog[6:12]]
+        return model(content="I found more catalog games.")
+
+    with mock_transport(handler):
+        result = client.post("/api/ai/chat", headers=auth,
+                             json={"message": "List the games sold in the store."})
+    assert result.status_code == 200, result.text
+    assert result.json()["message"] == "I found more catalog games."
+    assert len(captured) == 3
 
 
 def test_live_catalog_lookup_can_chain_to_inventory(client):
@@ -112,6 +147,8 @@ def test_live_catalog_lookup_can_chain_to_inventory(client):
     [call("get_orders", user_id=102)],
     [call("get_game_details", game_id="1001")],
     [call("search_games", query="   ")],
+    [call("list_games", page=0)],
+    [call("list_games", page="2")],
     [call("get_library")] * 3,
     [call("unknown_operation")],
 ])
@@ -157,7 +194,7 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         payload = json.loads(request.content)
         steps.append(payload)
         if len(steps) == 1:
-            assert len(payload["tools"]) == 6
+            assert len(payload["tools"]) == 7
             return model(call("get_library"))
         assert "tools" in payload
         assert payload["messages"][-2]["role"] == "assistant"
@@ -252,7 +289,7 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     assert response.status_code == 200, response.text
     assert len(captured) == 1
     payload = captured[0]
-    assert len(payload["tools"]) == 6
+    assert len(payload["tools"]) == 7
     prompt = payload["messages"][0]["content"]
     assert "Use available tools whenever they help accomplish the requested task." in prompt
     assert "Follow the user\'s instructions directly and promptly." in prompt
@@ -325,7 +362,7 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
         def handler(request):
             payload = json.loads(request.content)
             observed.append(payload)
-            assert len(payload["tools"]) == 6
+            assert len(payload["tools"]) == 7
             assert "Use available tools whenever they help accomplish the requested task." in payload["messages"][0]["content"]
             assert "Use the relevant tool when the conversation calls or purchase history" not in payload["messages"][0]["content"]
             if len(observed) == 1:
@@ -382,7 +419,7 @@ def test_tool_descriptions_are_capability_only():
     tool_defs = definitions()
     descriptions = {item["function"]["name"]: item["function"]["description"]
                     for item in tool_defs}
-    assert len(descriptions) == 6
+    assert len(descriptions) == 7
     assert descriptions["get_orders"] == "List orders and purchase history."
     assert all("signed-in" not in description and
                "authenticated" not in description and
@@ -418,7 +455,7 @@ def test_http_trace_captures_actual_ollama_wire_json_for_authenticated_turn(clie
     assert trace[0]["path"] == "/api/chat"
     assert trace[0]["status"] == 200
     assert trace[0]["request"]["messages"][-1]["content"] == "Dame mis órdenes"
-    assert len(trace[0]["request"]["tools"]) == 6
+    assert len(trace[0]["request"]["tools"]) == 7
     assert trace[0]["response"]["message"]["tool_calls"][0]["function"]["name"] == "get_orders"
     assert trace[1]["request"]["messages"][-1]["role"] == "tool"
     assert trace[1]["response"]["message"]["content"] == "Tu pedido es #5001."
