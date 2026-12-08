@@ -97,7 +97,7 @@ def test_live_catalog_lookup_can_chain_to_inventory(client):
             game = result["games"][0]
             assert "Grand" in game["title"]
             return model(call("check_availability", game_id=game["game_id"], platform="PS5"))
-        assert "tools" not in payload
+        assert "tools" in payload  # model remains free to request additional tools
         assert result["offers"][0]["platform"] == "PS5"
         assert isinstance(result["offers"][0]["available"], int)
         return model(content="The PS5 edition is available.")
