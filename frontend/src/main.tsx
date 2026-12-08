@@ -1,4 +1,5 @@
 import { LevelUpChat } from './LevelUpChat';
+import { OllamaLab } from './OllamaLab';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { request, coverUrl, day, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type LibraryItem, type Order, type RefundState } from './api';
@@ -296,9 +297,10 @@ function App(){
     <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
       <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>{saveSessionToken(null);setSession(null);location.hash=landingRoute}}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      <a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a>
     </div></header>
-    <main>{route==='#/lab-settings'?<LabSettings/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
