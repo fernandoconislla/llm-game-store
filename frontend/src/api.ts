@@ -7,7 +7,8 @@ export interface Order { id:number; total:number; currency:string; created_at:st
 export interface LibraryItem { game_id:number; title:string; platform:string; image:string; order_id:number; purchased_at:string; first_revealed_at:string|null }
 export interface IssuedLicense { platform:string; license_key:string; first_revealed_at:string }
 export interface RefundState { order_id:number; status:"ELIGIBLE"|"NOT_ELIGIBLE"|"REFUNDED"; amount_cents:number; reason:string }
-export interface ChatReply { assistant:string; message:string; conversation_id:string; kb_used:boolean; sources:string[] }
+export interface OllamaExchange { method:string; path:string; request:unknown; status:number; response:unknown }
+export interface ChatReply { assistant:string; message:string; conversation_id:string; kb_used:boolean; sources:string[]; llm_trace?:OllamaExchange[]|null }
 export interface ChatTurn { role:'user'|'assistant'; content:string }
 export interface ConversationSummary { id:string; title:string; created_at:string }
 export interface Conversation { id:string; messages:ChatTurn[] }
