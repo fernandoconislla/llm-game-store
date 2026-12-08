@@ -1,7 +1,7 @@
 """Composition root for the store API and LevelUp assistant."""
 import os
 from backend.main import create_app as create_store_app
-from backend.db import transaction
+from backend.db import transaction, reset_lab_data
 from backend.refunds import refund_order, refund_status
 from backend.assistant_reads import StoreAssistantReads
 from orchestrator.refund_chat import RefundConversation
@@ -10,6 +10,7 @@ from orchestrator.routes import create_chat_router
 from orchestrator.rag import RagPipeline
 from orchestrator.llm_settings import LLMSettings
 from orchestrator.settings_routes import create_settings_router
+from orchestrator.trace_store import TraceStore
 from frontend_site import mount_frontend
 
 
@@ -22,16 +23,22 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     shop_reads = StoreAssistantReads(path)
     native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "true").lower() == "true"
     refunds = RefundConversation(refund_status, refund_order)
+    trace_store = TraceStore()
+
+    def reset_all_lab_data():
+        reset_lab_data(path)
+        trace_store.clear_all()
     def router_factory(auth):
         router = create_chat_router(auth, history, pipeline, shop_reads,
                                     native_tools=native_tools, refund_chat=refunds,
-                                    inference_factory=settings.client)
+                                    inference_factory=settings.client, trace_store=trace_store)
         # Include outside /api/ai prefix by using an unprefixed parent.
         from fastapi import APIRouter
         combined = APIRouter()
         combined.include_router(router)
         combined.include_router(create_settings_router(settings, secret=settings_secret,
-                                                        native_tools=native_tools, local_open=local_open))
+                                                        native_tools=native_tools, local_open=local_open,
+                                                        auth_dependency=auth, reset_lab=reset_all_lab_data))
         return combined
 
     def initialize():
