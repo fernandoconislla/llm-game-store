@@ -145,6 +145,30 @@ docker compose --profile only-app exec api python -c "import os; from backend.db
 
 The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
 
+## Temporary native-tool experiment
+
+The `only-app` Compose profile currently defaults to
+`LEVELUP_TOOL_EXPERIMENT=minimal` to isolate Mistral native tool selection.
+This changes **only authenticated native-tool inference**: LevelUp sends a
+shortened tool-specific system prompt with all six real read-only tools and
+skips RAG retrieval for that request. Guest chat, authenticated access
+controls, and typed refund commands are unchanged. This is an **A/B diagnostic
+setting**, not an assertion that model inference is fixed.
+
+After updating Kali, **start a new conversation** (the previous invented
+orders must not remain in the model history), sign in as Alice and ask
+"Dame mis órdenes". Watch the trace events for
+`experiment=minimal`, `tool_calls=1`, and `tool_executed tool=get_orders`.
+Inspect the response against `GET /api/orders` for the same user.
+If the model still returns plain text (`tool_calls=invalid` in the
+current logger when the field is absent), the experiment has not fixed
+the native call.
+
+Set `LEVELUP_TOOL_EXPERIMENT=off` in `.env` and run
+`sudo docker compose --profile only-app up -d --force-recreate` to restore
+the full system prompt and RAG for authenticated chat. Values other than
+`minimal` are treated as off by the orchestrator.
+
 ## LevelUp diagnostic trace
 
 For debugging native tool calling, the API emits structured metadata-only trace
