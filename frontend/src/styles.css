@@ -344,6 +344,28 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .order-refund-controls{justify-items:start;width:100%}
 }
 
+/* Purchase panel invariant: desktop purchase action stays at the right.
+   Available and purchased share the same dimensions to prevent layout shifts. */
+@media(min-width:761px){
+  .product-detail-page .purchase-panel,
+  .product-detail-page .purchase-panel[data-state="available"],
+  .product-detail-page .purchase-panel[data-state="purchased"]{
+    grid-template-columns:minmax(0,1fr) minmax(190px,235px);
+    min-height:208px;
+    align-items:center;
+  }
+  .product-detail-page .purchase-panel-actions{
+    grid-column:2;
+    border-left:1px solid var(--contrast-25);
+    border-top:0;
+    padding:0 0 0 22px;
+    align-self:stretch;
+  }
+}
+@media(min-width:761px) and (max-width:1050px){
+  .product-detail-page .purchase-panel{grid-template-columns:minmax(0,1fr) 190px}
+}
+
 /* Compact assistant: keep the original floating launcher and window dimensions.
    The launcher only appears when minimized; no fullscreen control is offered. */
 .floating-chat-window{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 105px)}
