@@ -237,3 +237,28 @@ def test_order_confirmations_reuse_action_position_without_duplicate_warning():
     assert "Refunds are available until the activation key is revealed." in markup
     assert ".order-inline-confirm{" in styles
     assert ".order-license-actions{" in styles
+
+
+def test_profile_replaces_account_with_personal_navigation_and_readable_fields():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    component = source.split("function Profile(", 1)[1].split("function LabSettings(", 1)[0]
+    app = source.split("function App()", 1)[1]
+    assert "request<AccountProfile>" not in component  # reuse read-only account endpoint
+    assert "useResource<AccountProfile>('/api/me'" in component
+    assert 'id="profile-title">Profile</h1>' in component
+    assert 'className="profile-card"' in component
+    assert "profile.phone||'Not provided'" in component
+    assert "profile.billing_address||'Not provided'" in component
+    assert "location.hash==='#/account'" in app  # legacy deep links redirect
+    assert "location.replace('#/profile')" in app
+    assert "href=\"#/profile\"" in app
+    assert "route==='#/profile'?<Profile" in app
+    assert "className=\"lab-navigation\"" in app
+    assert "className=\"account-actions\"" in app
+    assert "className=\"profile-nav\"" in app
+    assert ".profile-nav{" in styles
+    assert ".profile-fields{" in styles
+    assert "@media(max-width:600px)" in styles
