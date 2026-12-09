@@ -12,6 +12,7 @@ from orchestrator.rag import RagPipeline
 from orchestrator.llm_settings import LLMSettings
 from orchestrator.settings_routes import create_settings_router
 from orchestrator.trace_store import TraceStore
+from orchestrator.prompt_store import PromptStore
 from frontend_site import mount_frontend
 
 
@@ -25,6 +26,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "true").lower() == "true"
     refunds = RefundConversation(refund_status, refund_order)
     trace_store = TraceStore()
+    prompt_store = PromptStore(lambda: transaction(path))
 
     def reset_all_lab_data():
         reset_lab_data(path)
@@ -32,7 +34,8 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     def router_factory(auth):
         router = create_chat_router(auth, history, pipeline, shop_reads,
                                     native_tools=native_tools, refund_chat=refunds,
-                                    inference_factory=settings.client, trace_store=trace_store)
+                                    inference_factory=settings.client, trace_store=trace_store,
+                                    prompt_store=prompt_store)
         # Include outside /api/ai prefix by using an unprefixed parent.
         from fastapi import APIRouter
         combined = APIRouter()
@@ -45,6 +48,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     def initialize():
         history.initialize()
         settings.initialize()
+        prompt_store.initialize()
 
     app = create_store_app(extra_router_factory=router_factory, extra_startup=initialize, **kwargs)
     app.openapi_tags.append({
