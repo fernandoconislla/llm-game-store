@@ -300,7 +300,7 @@ function Profile({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
 }
 function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
   type Settings={base_url:string;model:string};
-  type Access='checking'|'open'|'protected'|'disabled';
+  type Access='checking'|'open'|'protected'|'unlocked'|'disabled';
   const [url,setUrl]=useState('');const [model,setModel]=useState('');const [models,setModels]=useState<string[]>([]);
   const [operatorCode,setOperatorCode]=useState('');
   const [access,setAccess]=useState<Access>('checking');
@@ -317,7 +317,7 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
       if(response.status===404){setAccess('disabled');throw new ApiError(404,'Lab Settings are disabled on this server. Enable LAB_SETTINGS_LOCAL_OPEN or configure LAB_SETTINGS_SECRET.');}
       throw new ApiError(response.status,result?.message||'Connection failed.');
     }
-    setAccess(current=>current==='checking'?'open':current);
+    setAccess(current=>current==='protected'?'unlocked':current==='checking'?'open':current);
     return response.json() as Promise<T>;
   }
   async function execute(action:'load'|'test'|'save'|'reset'){
@@ -329,7 +329,6 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
       }else{
         const info=await call<Settings>('settings',action==='save'?'PUT':action==='reset'?'DELETE':'GET',action==='save'?{base_url:url,model}:undefined);
         setUrl(info.base_url);setModel(info.model);setModels([]);
-        if(action==='load')setAccess(current=>current==='protected'?'protected':'open');
         if(action==='save')setStatus('Configuration saved');
         if(action==='reset')setStatus('Defaults restored');
       }
@@ -366,15 +365,15 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
     </div>}
     {access==='disabled'&&<p role="status" className="notice">This server has disabled remote Lab Settings. Configure access on the server and reload the page.</p>}
     {access!=='disabled'&&<div className="list-card field-stack"><h2>LLM Connection</h2><p>Provider: Ollama</p>
-    <label>Server URL<input value={url} disabled={busy||access==='checking'||access==='protected'&&!model} onChange={e=>{setUrl(e.target.value);setModels([]);setStatus('')}}/></label>
-    <button className="secondary" disabled={busy||access==='checking'||access==='protected'&&!model||!url} onClick={()=>void execute('test')}>Test Connection</button>
+    <label>Server URL<input value={url} disabled={busy||access==='checking'||access==='protected'} onChange={e=>{setUrl(e.target.value);setModels([]);setStatus('')}}/></label>
+    <button className="secondary" disabled={busy||access==='checking'||access==='protected'||!url} onClick={()=>void execute('test')}>Test Connection</button>
     <label>Model<select disabled={busy||!models.length} value={model} onChange={e=>setModel(e.target.value)}>{(models.length?models:model?[model]:[]).map(m=><option key={m} value={m}>{m}</option>)}</select></label>
-    <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Save Configuration</button><button className="secondary" disabled={busy||access==='checking'||access==='protected'&&!model} onClick={()=>void execute('reset')}>Restore Defaults</button></div>
+    <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Save Configuration</button><button className="secondary" disabled={busy||access==='checking'||access==='protected'} onClick={()=>void execute('reset')}>Restore Defaults</button></div>
     {status&&<p className="connection-status" role="status">{status}</p>}{error&&<ErrorNotice error={error}/>}</div>}
     <div className="list-card field-stack lab-reset-section"><h2>Reset Lab Data</h2>
       <p>Restore all demo accounts, games, purchases, licenses, and refunds to the initial laboratory state. Permanently delete saved LevelUp conversations and captured Chat Trace data for all users. The Ollama connection configuration and deployed models remain unchanged.</p>
       <p>All existing sessions will be invalidated. Sign in again after the reset.</p>
-      <div className="actions"><button type="button" className="lab-reset-button" disabled={resetBusy||!session||access==='disabled'||access==='checking'||access==='protected'&&!model} onClick={()=>void resetData()}>{resetBusy?'Resetting…':'Reset Lab Data'}</button></div>
+      <div className="actions"><button type="button" className="lab-reset-button" disabled={resetBusy||!session||access==='disabled'||access==='checking'||access==='protected'} onClick={()=>void resetData()}>{resetBusy?'Resetting…':'Reset Lab Data'}</button></div>
       {!session&&<p className="ollama-lab-note">Sign in to reset the laboratory.</p>}
       {resetStatus&&<p className="connection-status" role="status">{resetStatus}</p>}{resetError&&<ErrorNotice error={resetError}/>}
     </div></section>;
