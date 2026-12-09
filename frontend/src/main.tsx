@@ -157,7 +157,7 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
     <div className="demo-accounts"><h2>Test accounts</h2><p>These accounts contain fictional store data.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continue as Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continue as Bob</button></div></div>
   </section>;
 }
-function LicenseReveal({session,order,game,initialReveal,onExpired}:{session:Session;order:number;game:number;initialReveal:string|null;onExpired:AuthRequired}) {
+function LicenseReveal({session,order,game,initialReveal,onExpired,onReveal}:{session:Session;order:number;game:number;initialReveal:string|null;onExpired:AuthRequired;onReveal:()=>void}) {
   const [keys,setKeys]=useState<IssuedLicense[]>();
   const [firstReveal,setFirstReveal]=useState(initialReveal);
   const [confirmReveal,setConfirmReveal]=useState(false);
@@ -175,7 +175,7 @@ function LicenseReveal({session,order,game,initialReveal,onExpired}:{session:Ses
     setError('');
     try {
       const result=await request<IssuedLicense[]>(`/api/orders/${order}/licenses/${game}`,{token:session.token,signal:controller.signal,...(firstReveal?{}:{body:{}})});
-      if(!controller.signal.aborted){setKeys(result);setFirstReveal(result[0].first_revealed_at);setConfirmReveal(false);}
+      if(!controller.signal.aborted){setKeys(result);setFirstReveal(result[0].first_revealed_at);setConfirmReveal(false);if(result[0].first_revealed_at)onReveal();}
     } catch(e) {
       if(!controller.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else setError(message(e));}
     } finally {
@@ -201,7 +201,7 @@ function LicenseReveal({session,order,game,initialReveal,onExpired}:{session:Ses
     {error&&<ErrorNotice error={error}/>}
   </section>;
 }
-function RefundControls({session,order,onExpired,onRefund}:{session:Session;order:Order;onExpired:AuthRequired;onRefund:()=>void}) {
+function RefundControls({session,order,keyRevealed,onExpired,onRefund}:{session:Session;order:Order;keyRevealed:boolean;onExpired:AuthRequired;onRefund:()=>void}) {
   const [result,setResult]=useState<RefundState>();
   const [pending,setPending]=useState(false);
   const [error,setError]=useState('');
@@ -221,6 +221,7 @@ function RefundControls({session,order,onExpired,onRefund}:{session:Session;orde
     } finally {requestRef.current=null;if(!controller.signal.aborted)setPending(false);}
   }
   if(order.refunded_at||result?.status==='REFUNDED')return <div className="order-refund-state" role="status">Refund completed <strong>{price(order.total)} credit</strong></div>;
+  if(keyRevealed)return <p className="order-refund-unavailable" role="status">Refund unavailable — activation key already revealed.</p>;
   return <div className="refund-controls order-refund-controls">
     {result?.status==='ELIGIBLE'?<div className="order-refund-confirm"><p>Refund credit: <strong>{price(result.amount_cents/100)}</strong></p>
       <div className="actions"><button type="button" disabled={pending} onClick={()=>void run(true)}>Confirm refund</button>
@@ -232,6 +233,7 @@ function RefundControls({session,order,onExpired,onRefund}:{session:Session;orde
 }
 function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:Session;revision:number;onExpired:AuthRequired;onRefund:()=>void;selectedOrderId?:number}) {
   const resource=useResource<Order[]>('/api/orders',session.token,revision,onExpired);
+  const [revealedOrders,setRevealedOrders]=useState<Record<number,boolean>>({});
   return <section className={selectedOrderId?'order-detail-page':'orders-history-page'}>
     {selectedOrderId?<a className="back" href="#/orders">← All orders</a>:null}
     <span className="eyebrow">{selectedOrderId?'PURCHASE DETAILS':'PURCHASE HISTORY'}</span>
@@ -239,7 +241,9 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
     {!selectedOrderId&&<p>Review purchases, activation keys and refunds.</p>}
     <Resource resource={resource} label="orders">{orders=>{
       const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):orders;
-      return visible.length?<div className="list-stack">{visible.map(order=><article className="list-card order-card" key={order.id}>
+      return visible.length?<div className="list-stack">{visible.map(order=>{
+        const keyRevealed=order.items.some(item=>Boolean(item.first_revealed_at))||Boolean(revealedOrders[order.id]);
+        return <article className="list-card order-card" key={order.id}>
         <div className="order-card-header">
           <div className="order-heading-group">
             <span className="order-overline">ORDER DETAILS</span>
@@ -259,13 +263,13 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
           </div>
           {order.refunded_at?<div className="order-license-unavailable">Activation key unavailable — order refunded.</div>:
             <LicenseReveal key={order.id+'-'+item.game_id} session={session} order={order.id}
-              game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired}/>}
+              game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired} onReveal={()=>setRevealedOrders(current=>({...current,[order.id]:true}))}/>}
         </div>)}</div>
         <div className="order-card-footer">
           <span>Need assistance with this order?</span>
-          <RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/>
+          <RefundControls session={session} order={order} keyRevealed={keyRevealed} onExpired={onExpired} onRefund={onRefund}/>
         </div>
-      </article>)}</div>:<p className="notice">{selectedOrderId?'Order not found in your account.':'You haven’t placed any orders yet.'}</p>;
+      </article>})}</div>:<p className="notice">{selectedOrderId?'Order not found in your account.':'You haven’t placed any orders yet.'}</p>;
     }}</Resource>
   </section>;
 }
