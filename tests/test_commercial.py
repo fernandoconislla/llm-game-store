@@ -8,8 +8,10 @@ RESET = "test-only-reset-secret-0123456789abcdef"
 
 @pytest.fixture
 def client(tmp_path):
-    with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"),
+    path = tmp_path / "store.sqlite"
+    with TestClient(create_app(db_path=str(path),
                                jwt_secret=SECRET, reset_secret=RESET)) as c:
+        c.test_db_path = path
         yield c
 
 def login(c, user="alice"):
@@ -86,6 +88,45 @@ def test_checkout_and_stock(client):
 @pytest.mark.parametrize("payload", [{"game_ids":[True]}, {"game_ids":[1005,1005]}, {"game_ids":[1005],"total":0}, {"game_ids":[]}])
 def test_invalid_checkout(client, payload):
     assert client.post("/api/orders", headers=login(client), json=payload).status_code == 400
+
+@pytest.mark.parametrize("payload", [
+    {"game_ids": [1005, 1006]},
+    {"game_ids": [1005, 1005]},
+    {"items": [
+        {"game_id": 1005, "platform": "PS5", "quantity": 1},
+        {"game_id": 1006, "platform": "PS5", "quantity": 1},
+    ]},
+    {"items": [{"game_id": 1005, "platform": "PS5", "quantity": 2}]},
+])
+def test_checkout_rejects_multiple_licenses_atomically(client, payload):
+    alice = login(client)
+    before = client.get("/api/orders", headers=alice).json()
+    response = client.post("/api/orders", headers=alice, json=payload)
+    assert response.status_code == 400, response.text
+    after = client.get("/api/orders", headers=alice).json()
+    assert after == before
+    assert not client.get("/api/games/1005", headers=alice).json()["purchased"]
+
+
+def test_one_game_one_key_checkout_and_sqlite_guard(client):
+    import sqlite3
+    from backend.db import transaction
+    alice = login(client)
+    result = client.post("/api/orders", headers=alice, json={
+        "items": [{"game_id": 1005, "platform": "PS5", "quantity": 1}]
+    })
+    assert result.status_code == 201, result.text
+    order = result.json()
+    assert len(order["items"]) == 1
+    assert order["items"][0]["game_id"] == 1005
+    with transaction(str(client.test_db_path)) as db:
+        items = db.execute("SELECT id FROM order_items WHERE order_id=?", (order["id"],)).fetchall()
+        assert len(items) == 1
+        with pytest.raises(sqlite3.IntegrityError, match="ORDER_ALREADY_HAS_LICENSE"):
+            db.execute("""INSERT INTO order_items(
+                order_id,game_id,platform,title,price_cents,license_key
+            ) VALUES(?,?,?,?,?,?)""", (order["id"], 1006, "PS5", "Another game", 0, "TEST-EXTRA-KEY"))
+
 
 def test_reset(client):
     alice = login(client)
