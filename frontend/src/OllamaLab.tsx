@@ -5,7 +5,7 @@ type Exchange = {
   method?:string; path?:string; request?:unknown; response?:unknown; status?:number; error?:string;
 };
 type Trace = { id:string; timestamp:string; exchanges:Exchange[] };
-type Props = { authenticated:boolean; onExpired:()=>void };
+type Props = { token?:string; onExpired:()=>void };
 function exampleBody(model:string):string {
   return JSON.stringify({
     model,
@@ -20,7 +20,8 @@ function exampleBody(model:string):string {
 function formatted(value:unknown):string {
   return value===undefined?'No response yet.':JSON.stringify(value,null,2);
 }
-export function OllamaLab({authenticated,onExpired}:Props) {
+export function OllamaLab({token,onExpired}:Props) {
+  const authenticated=Boolean(token);
   const [tab,setTab]=useState<'repeater'|'trace'|'prompt'>('repeater');
   const [body,setBody]=useState('');
   const [configuredModel,setConfiguredModel]=useState('');
@@ -63,7 +64,7 @@ export function OllamaLab({authenticated,onExpired}:Props) {
   async function refresh() {
     if(!authenticated){setTraces([]);setSelected('');return;}
     try{
-      const data=await request<{traces:Trace[]}>('/api/ai/debug/traces');
+      const data=await request<{traces:Trace[]}>('/api/ai/debug/traces',{token});
       setTraces(data.traces);
       setSelected(current=>data.traces.some(t=>t.id===current)?current:(data.traces[0]?.id||''));
     }catch(e){
@@ -76,12 +77,12 @@ export function OllamaLab({authenticated,onExpired}:Props) {
     void refresh();
     const timer=setInterval(()=>void refresh(),3500);
     return()=>clearInterval(timer);
-  },[tab,authenticated]);
+  },[tab,authenticated,token]);
   async function loadPrompt(){
     if(!authenticated){setPromptText('');setSavedPrompt('');setPromptSource('default');return;}
     setPromptBusy(true);setError('');setPromptNotice('');
     try{
-      const data=await request<{content:string;source:'default'|'custom'}>('/api/ai/debug/system-prompt');
+      const data=await request<{content:string;source:'default'|'custom'}>('/api/ai/debug/system-prompt',{token});
       setPromptText(data.content);setSavedPrompt(data.content);setPromptSource(data.source);
     }catch(e){
       if(e instanceof ApiError&&e.status===401)onExpired();
@@ -90,7 +91,7 @@ export function OllamaLab({authenticated,onExpired}:Props) {
   }
   useEffect(()=>{
     if(tab==='prompt')void loadPrompt();
-  },[tab,authenticated]);
+  },[tab,authenticated,token]);
   async function changePrompt(restore:boolean){
     if(!authenticated||promptBusy)return;
     if(restore&&!window.confirm('Restore the default LevelUp system prompt for this account?'))return;
@@ -98,8 +99,7 @@ export function OllamaLab({authenticated,onExpired}:Props) {
     try{
       const response=await fetch('/api/ai/debug/system-prompt',{
         method:restore?'DELETE':'PUT',
-        headers:restore?{}:{'Content-Type':'application/json'},
-        credentials:'same-origin',
+        headers:{Authorization:'Bearer '+token,...(restore?{}:{'Content-Type':'application/json'})},
         ...(restore?{}:{body:JSON.stringify({content:promptText})})
       });
       const data=await response.json() as {content?:string;source?:'default'|'custom';message?:string};
@@ -157,10 +157,10 @@ export function OllamaLab({authenticated,onExpired}:Props) {
     if(!authenticated)return;
     if(!window.confirm('Clear your captured Ollama requests and responses?'))return;
     try{
-      const response=await fetch('/api/ai/debug/traces',{method:'DELETE',credentials:'same-origin'});
-      if(!response.ok)throw new Error('Could not clear traces.');
+      const response=await fetch('/api/ai/debug/traces',{method:'DELETE',headers:{Authorization:'Bearer '+token}});
+      if(!response.ok)throw new ApiError(response.status,'Could not clear traces.');
       setTraces([]);setSelected('');setRound(0);
-    }catch(e){setError(e instanceof Error?e.message:'Could not clear traces.')}
+    }catch(e){if(e instanceof ApiError&&e.status===401)onExpired();else setError(e instanceof Error?e.message:'Could not clear traces.')}
   }
   const current=traces.find(t=>t.id===selected);
   const exchange=current?.exchanges[Math.min(round,Math.max(0,current.exchanges.length-1))];
