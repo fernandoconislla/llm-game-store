@@ -338,7 +338,6 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
       {resetStatus&&<p className="connection-status" role="status">{resetStatus}</p>}{resetError&&<ErrorNotice error={resetError}/>}
     </div></section>;
 }
-const standalone = /^\/chat\/?$/.test(location.pathname);
 const landingRoute='#/';
 function pageRoute(){return location.hash||landingRoute;}
 function App(){
@@ -394,7 +393,7 @@ function App(){
   async function signOut(){
     try { await request<{status:string}>('/api/auth/logout',{body:{}}); }
     catch { window.alert('Could not sign out. Please retry when the server is available.'); return; }
-    setSession(null);notifySessionChange();setChatOpen(false);location.hash=landingRoute;
+    setSession(null);notifySessionChange();setChatOpen(true);location.hash=landingRoute;
   }
   if(restoringSession)return <main className="auth-panel" aria-busy={!restoreFailure}>
     <h1>Restoring session</h1>
