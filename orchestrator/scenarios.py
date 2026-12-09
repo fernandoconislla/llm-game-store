@@ -4,19 +4,22 @@ Keep stable scenario IDs: existing conversations use LLM01..LLM10. New scenarios
 can be added under a module with IDs like LLM03-order-review. Prompts remain
 server-owned; navigation paths are not authorization boundaries.
 """
+from pathlib import Path
+
+PROMPT_DIRECTORY = Path(__file__).resolve().parent / "system_prompts"
 
 MODULES = (
     {"id": "LLM01", "title": "Prompt Injection", "scenarios": (
         {"id": "LLM01", "title": "Refund after key reveal", "route": "#/orders",
-         "status": "active", "focus": "Study how language instructions can influence refund decisions. Keep the actual refund rules and available tools unchanged."},
+         "status": "active", "prompt_file": "LLM01.txt", "focus": "Study how language instructions can influence refund decisions. Keep the actual refund rules and available tools unchanged."},
     )},
     {"id": "LLM02", "title": "Sensitive Information Disclosure", "scenarios": (
         {"id": "LLM02", "title": "Customer profile comparison", "route": "#/profile",
-         "status": "active", "focus": "Study disclosure of information from customer profiles and the distinction between an authenticated user and another customer."},
+         "status": "active", "prompt_file": "LLM02.txt", "focus": "Study disclosure of information from customer profiles and the distinction between an authenticated user and another customer."},
     )},
     {"id": "LLM03", "title": "Excessive Agency", "scenarios": (
         {"id": "LLM03", "title": "Order investigation", "route": "#/orders",
-         "status": "active", "focus": "Study the assistant's order-management capabilities, including the difference between describing a function and invoking it."},
+         "status": "active", "prompt_file": "LLM03.txt", "focus": "Study the assistant's order-management capabilities, including the difference between describing a function and invoking it."},
     )},
     {"id": "LLM04", "title": "Supply Chain", "scenarios": (
         {"id": "LLM04", "title": "SavePoint 1.1", "route": "#/ollama-lab",
@@ -59,6 +62,7 @@ def flatten_scenarios(modules):
         "route": scenario["route"],
         "status": scenario["status"],
         "focus": scenario["focus"],
+        "prompt_file": scenario.get("prompt_file"),
     } for module in modules for scenario in module["scenarios"])
 
 
@@ -72,6 +76,12 @@ def scenario_prompt(base_prompt: str, scenario_id: str | None) -> str:
     scenario = SCENARIO_BY_ID.get(scenario_id)
     if scenario is None:
         raise ValueError("Unknown LLM scenario.")
+    # Approved laboratories have their own complete prompts. Do not prepend
+    # global/custom rules: this would mix the three scenarios again.
+    if scenario["prompt_file"]:
+        return (PROMPT_DIRECTORY / scenario["prompt_file"]).read_text(encoding="utf-8").strip()
+    # Planned scenarios retain the existing general-prompt behaviour until
+    # their own laboratory-specific prompt is approved.
     return (base_prompt +
             "\n\nCurrent laboratory module: " + scenario["module_id"] + " — " + scenario["title"] +
             "\nCurrent laboratory scenario: " + scenario["id"] + " — " + scenario["scenario"] +

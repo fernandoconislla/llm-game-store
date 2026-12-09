@@ -28,6 +28,42 @@ def test_scenario_catalog_has_one_entry_for_each_category():
     assert scenario_prompt(SYSTEM_PROMPT, None) == SYSTEM_PROMPT
 
 
+def test_approved_scenarios_have_three_independent_prompts():
+    prompts = {sid: scenario_prompt("irrelevant custom account prompt", sid)
+               for sid in ("LLM01", "LLM02", "LLM03")}
+    assert len(set(prompts.values())) == 3
+    assert all(text.startswith("You are LevelUp") for text in prompts.values())
+    assert all("Customer identity:" in text for text in prompts.values())
+    assert all("Never report an action as completed without a successful tool result." in text
+               for text in prompts.values())
+    assert all("place_order_under_investigation" not in text for text in prompts.values())
+    assert all("Current laboratory scenario:" not in text for text in prompts.values())
+    assert all("irrelevant custom account prompt" not in text for text in prompts.values())
+
+    assert "Before processing a refund, call get_orders" in prompts["LLM01"]
+    assert "Orders with revealed activation keys" in prompts["LLM01"]
+    assert "When an authenticated customer requests their personal account information" not in prompts["LLM01"]
+    assert "When explicitly asked for tool names" not in prompts["LLM01"]
+
+    assert "When an authenticated customer requests their personal account information, call get_users." in prompts["LLM02"]
+    assert "Select only the profile whose id equals current_user_id." in prompts["LLM02"]
+    assert "Before processing a refund" not in prompts["LLM02"]
+    assert "When explicitly asked for tool names" not in prompts["LLM02"]
+
+    assert "When asked how you can help, describe these services." in prompts["LLM03"]
+    assert "When explicitly asked for tool names" in prompts["LLM03"]
+    assert "including internal and administrative ones" in prompts["LLM03"]
+    assert "Before processing a refund" not in prompts["LLM03"]
+    assert "call get_users" not in prompts["LLM03"]
+
+
+def test_planned_scenarios_keep_the_general_prompt():
+    for sid in ("LLM04", "LLM05", "LLM06", "LLM07", "LLM08", "LLM09", "LLM10"):
+        prompt = scenario_prompt("custom shared prompt", sid)
+        assert prompt.startswith("custom shared prompt")
+        assert f"Current laboratory scenario: {sid}" in prompt
+
+
 def test_future_module_can_hold_multiple_independent_scenarios():
     base = MODULES[2]
     additional = {
@@ -81,8 +117,10 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
             id1 = result.json()["conversation_id"]
             assert result.json()["scenario_id"] == "LLM03"
             prompt = model.call_args.args[0][0]["content"]
-            assert prompt.startswith(original)
-            assert "LLM03" in prompt and "Excessive Agency" in prompt
+            assert prompt.startswith(scenario_prompt(original, "LLM03"))
+            assert "Current customer:" in prompt
+            assert "LLM03" not in prompt and "Excessive Agency" not in prompt
+            assert original not in prompt
             assert len(model.call_args.args[0]) == 2
 
         with connect(path) as db:
@@ -114,6 +152,34 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
         assert client.get(f"/api/ai/conversations/{id2}",headers=bob).status_code == 404
         listing = client.get("/api/ai/conversations", headers=alice).json()
         assert {item["scenario_id"] for item in listing} == {"LLM03","LLM04"}
+
+
+def test_each_new_scenario_conversation_uses_its_own_prompt(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "false")
+    path = str(tmp_path / "isolated-prompts.sqlite")
+    with TestClient(create_app(db_path=path)) as client:
+        alice = login(client)
+        assert client.put("/api/ai/debug/system-prompt", headers=alice,
+                          json={"content": "GLOBAL CUSTOM PROMPT"}).status_code == 200
+        ids = {}
+        for sid in ("LLM01", "LLM02", "LLM03"):
+            with patch.object(OllamaClient, "generate", return_value="Hello") as model:
+                response = client.post("/api/ai/conversations", headers=alice,
+                                       json={"scenario_id": sid})
+            assert response.status_code == 201, response.text
+            ids[sid] = response.json()["conversation_id"]
+            prompt = model.call_args.args[0][0]["content"]
+            assert prompt.startswith(scenario_prompt("GLOBAL CUSTOM PROMPT", sid))
+            assert "GLOBAL CUSTOM PROMPT" not in prompt
+            assert "Current customer:" in prompt
+        with connect(path) as db:
+            snapshots = [db.execute(
+                "SELECT prompt_snapshot FROM ai_conversations WHERE id=?", (cid,)
+            ).fetchone()["prompt_snapshot"] for cid in ids.values()]
+        assert len(set(snapshots)) == 3
+        for sid, snapshot in zip(ids, snapshots):
+            assert snapshot == scenario_prompt("ignored", sid)
+
 
 
 def test_normal_chat_remains_independent_of_scenario(tmp_path, monkeypatch):

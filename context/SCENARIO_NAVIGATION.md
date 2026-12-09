@@ -42,17 +42,31 @@ navigation; they are not copies of those pages.
   such as `LLM03-order-review` under `MODULES[2].scenarios`; the same new ID
   must be registered in the frontend module catalog. Module IDs are not
   themselves selectable operations.
+- `LLM01`, `LLM02`, and `LLM03` have **complete, independent system
+  prompts** stored as `orchestrator/system_prompts/LLM01.txt`,
+  `LLM02.txt`, and `LLM03.txt`. These do **not** inherit the default
+  account prompt or the account's optional custom prompt. Each contains
+  only the instructions needed for its laboratory; shared style/identity
+  guidance is repeated intentionally. The tool catalog itself is not
+  filtered, so existing native tool-calling flows remain intact.
+- `LLM04`–`LLM10` are pending; they still inherit the general/custom
+  account prompt plus a brief scenario context until their dedicated prompts
+  are defined.
 - On `POST /api/ai/conversations` with `{"scenario_id":"LLM03"}`, the
-  effective prompt consists of the account's current normal LevelUp prompt
-  plus that scenario's context. A snapshot is saved on the conversation.
+  effective prompt is the entire `LLM03.txt` content. The server saves an
+  immutable snapshot for that conversation.
 - Later `POST /api/ai/chat` calls read that snapshot **from the owned
   conversation**, not from a caller-supplied scenario or mutable global prompt.
 - Switching categories creates a different conversation, preserving previous
   chat history and native tool execution history per conversation.
-- Ordinary LevelUp chats continue to use the original prompt. Existing
-  conversations without a scenario are not changed. Operator edits to the
-  custom system prompt affect **new** scenario conversations, not ones already
-  created.
+- Ordinary LevelUp chats continue to use the general prompt. Existing
+  conversations without a scenario are not changed. Edits made in Ollama
+  Inspector → System Prompt affect **new normal chats and planned scenarios**,
+  but not LLM01–LLM03, because those three use separate files. To revise
+  their prompts, edit the corresponding text file, rebuild/redeploy, and
+  select the scenario again to start a new conversation.
+- Existing conversations keep their original prompt snapshot after a file
+  change or Inspector adjustment. There is no silent mid-conversation swap.
 - Selecting a scenario while signed out navigates to the page but prompts the
   visitor to sign in; authenticated store data and private tools remain
   protected. Reloading a scenario URL restores an already-active conversation
