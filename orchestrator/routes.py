@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .ollama import InferenceError, start_trace, end_trace, trace, begin_http_capture, finish_http_capture
 from .service import LevelUpOrchestrator
-from .scenarios import SCENARIOS
+from .scenarios import MODULES, SCENARIOS
 
 
 class Error(BaseModel):
@@ -34,7 +34,7 @@ class ChatRequest(BaseModel):
 
 class StartConversationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    scenario_id: str | None = Field(default=None, pattern=r"^LLM(0[1-9]|10)$")
+    scenario_id: str | None = Field(default=None, max_length=56, pattern=r"^LLM(0[1-9]|10)(?:-[a-z0-9][a-z0-9-]{0,47})?$")
 
 
 class SystemPromptRequest(BaseModel):
@@ -110,6 +110,17 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
             if capture_token is not None:
                 finish_http_capture(capture_token)
             end_trace(token)
+
+    @router.get("/modules")
+    def list_modules():
+        """OWASP navigation hierarchy. Only public metadata is returned."""
+        return [{
+            "id": module["id"],
+            "title": module["title"],
+            "scenarios": [{
+                key: scenario[key] for key in ("id", "title", "route", "status")
+            } for scenario in module["scenarios"]]
+        } for module in MODULES]
 
     @router.get("/scenarios")
     def list_scenarios():

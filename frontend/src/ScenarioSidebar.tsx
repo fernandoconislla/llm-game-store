@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { SCENARIOS, type Scenario, type ScenarioId } from './scenarios';
+import { useEffect, useState } from 'react';
+import { MODULES, moduleForScenario, type ModuleId, type Scenario, type ScenarioId } from './scenarios';
 
 type Props = {
   open:boolean;
@@ -10,12 +10,31 @@ type Props = {
 };
 
 export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
+  const [expandedModule,setExpandedModule]=useState<ModuleId|undefined>(()=>moduleForScenario(active)?.id);
+
+  // When a saved scenario is restored, reveal its parent module.
+  useEffect(()=>{
+    const parent=moduleForScenario(active);
+    if(parent)setExpandedModule(parent.id);
+  },[active]);
+
   useEffect(()=>{
     if(!open)return;
     const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')onClose();};
     window.addEventListener('keydown',onKey);
     return()=>window.removeEventListener('keydown',onKey);
   },[open,onClose]);
+
+  const toggleModule=(id:ModuleId)=>{
+    if(!open){
+      // Collapsed rail: first reveal the category and its child scenarios.
+      setExpandedModule(id);
+      onToggle();
+      return;
+    }
+    setExpandedModule(previous=>previous===id?undefined:id);
+  };
+
   return <>
     {open&&<button type="button" className="scenario-mobile-backdrop"
       aria-label="Collapse scenario navigation" onClick={onClose}/>}
@@ -34,24 +53,49 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
         </button>
         {open&&<div className="scenario-sidebar-brand">
           <span>OWASP LLM 2026</span>
-          <strong>Scenarios</strong>
+          <strong>Modules</strong>
         </div>}
       </div>
       <div className="scenario-sidebar-separator"/>
-      <nav aria-label="Scenario categories" className="scenario-nav">
-        {SCENARIOS.map(item=><button type="button" key={item.id}
-          className={'scenario-nav-item'+(active===item.id?' is-current':'')}
-          aria-label={item.id+' '+item.title+' — '+item.scenarioTitle}
-          aria-current={active===item.id?'page':undefined}
-          title={!open?item.id+' · '+item.title:undefined}
-          onClick={()=>onSelect(item)}>
-          <span className="scenario-nav-glyph" aria-hidden="true">{item.id}</span>
-          {open&&<span className="scenario-info">
-            <strong>{item.title}</strong>
-            <span className="scenario-child">{item.scenarioTitle}</span>
-            <small>{item.status==='active'?'Implemented':'Planned'}</small>
-          </span>}
-        </button>)}
+      <nav aria-label="OWASP modules" className="scenario-nav">
+        {MODULES.map(module=>{
+          const expanded=open&&expandedModule===module.id;
+          const selected=module.scenarios.some(scenario=>scenario.id===active);
+          return <div key={module.id} className="scenario-module">
+            <button type="button"
+              className={'scenario-module-trigger'+(selected?' is-current':'')}
+              aria-label={module.id+' '+module.title}
+              aria-expanded={expanded}
+              aria-controls={'scenario-module-'+module.id}
+              title={!open?module.id+' · '+module.title:undefined}
+              onClick={()=>toggleModule(module.id)}>
+              <span className="scenario-nav-glyph" aria-hidden="true">{module.id}</span>
+              {open&&<>
+                <span className="scenario-module-title">{module.title}</span>
+                <svg className={'scenario-module-chevron'+(expanded?' is-expanded':'')}
+                  viewBox="0 0 24 24" width="16" height="16" fill="none"
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                  strokeLinejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </>}
+            </button>
+            {expanded&&<div id={'scenario-module-'+module.id} className="scenario-module-children"
+              aria-label={module.id+' scenarios'}>
+              {module.scenarios.map((scenario,index)=><button type="button" key={scenario.id}
+                className={'scenario-scenario-item'+(active===scenario.id?' is-current':'')}
+                aria-label={scenario.title}
+                aria-current={active===scenario.id?'page':undefined}
+                onClick={()=>onSelect(scenario)}>
+                <span className="scenario-scenario-number">{String(index+1).padStart(2,'0')}</span>
+                <span className="scenario-scenario-label">
+                  <strong>{scenario.title}</strong>
+                  <small>{scenario.status==='active'?'Implemented':'Planned'}</small>
+                </span>
+              </button>)}
+            </div>}
+          </div>;
+        })}
       </nav>
       <div className="scenario-sidebar-footer">
         <img src="/assets/brand/isotype.svg" alt="" width="27" height="27"/>

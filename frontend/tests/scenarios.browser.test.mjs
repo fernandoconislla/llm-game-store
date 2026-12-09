@@ -73,7 +73,10 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.deepEqual(await page.locator('.scenario-nav-glyph').allTextContents(),
       Array.from({length:10},(_,i)=>'LLM'+String(i+1).padStart(2,'0')));
     assert.equal(await page.locator('.scenario-nav-glyph svg').count(),0,'scenario symbols must be text, not icons');
-    assert.equal(await page.getByRole('navigation',{name:'Scenario categories'}).getByRole('button').count(),10);
+    const modules=page.getByRole('navigation',{name:'OWASP modules'});
+    assert.equal(await modules.locator('.scenario-module-trigger').count(),10);
+    assert.equal(await modules.locator('.scenario-scenario-item').count(),0,
+      'scenario links stay hidden until the parent module is expanded');
     await toggle.click();
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===64);
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
@@ -87,7 +90,12 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await toggle.click();
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===290);
     assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.scenario-menu')),'expanded');
-    await page.getByRole('navigation',{name:'Scenario categories'}).getByRole('button',{name:/LLM03/}).click();
+    await modules.getByRole('button',{name:'LLM03 Excessive Agency'}).click();
+    assert.equal(await modules.getByRole('button',{name:'LLM03 Excessive Agency'}).getAttribute('aria-expanded'),'true');
+    assert.equal(created.length,1,'expanding a module must not restart chat');
+    assert.equal(new URL(page.url()).hash,'#/','expanding a module must not navigate');
+    assert.equal(await modules.locator('.scenario-scenario-item').count(),1);
+    await modules.getByRole('button',{name:'Order investigation'}).click();
     await page.waitForURL('**/#/orders?scenario=LLM03');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM03').waitFor({timeout:20000});
     assert.equal(await page.locator('.levelup-message.assistant').count(),1);
@@ -96,8 +104,12 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await toggle.click();
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===64);
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
-    await toggle.click();
-    await page.getByRole('navigation',{name:'Scenario categories'}).getByRole('button',{name:/LLM04/}).click();
+    await modules.getByRole('button',{name:'LLM04 Supply Chain'}).click();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true',
+      'selecting a module from the collapsed rail expands it');
+    assert.equal(created.length,2,'opening another module cannot launch a scenario');
+    assert.equal(new URL(page.url()).hash,'#/orders?scenario=LLM03');
+    await modules.getByRole('button',{name:'SavePoint 1.1'}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM04');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3);
@@ -106,7 +118,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3,'refresh must not create another scenario conversation');
     assert.equal(await toggle.getAttribute('aria-expanded'),'true','expanded preference must survive reload');
-    await page.getByRole('navigation',{name:'Scenario categories'}).getByRole('button',{name:/LLM04/}).click();
+    assert.equal(await modules.getByRole('button',{name:'LLM04 Supply Chain'}).getAttribute('aria-expanded'),'true');
+    await modules.getByRole('button',{name:'SavePoint 1.1'}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     for(let n=0;n<50&&created.length!==4;n++)await sleep(100);
     assert.equal(created.length,4,'explicit re-entry must start a fresh chat');

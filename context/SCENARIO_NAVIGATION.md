@@ -1,13 +1,16 @@
 # OWASP LLM Scenario Navigation
 
-The collapsible **Scenarios** sidebar displays ten OWASP GenAI LLM categories. Each category
-has exactly one laboratory scenario. Selecting a category opens the relevant existing
-store page, opens LevelUp, and **starts a new conversation**, with a scenario-specific
-system prompt. Previous conversations stay available in the history selector.
+The collapsible sidebar displays ten **OWASP modules (LLM01–LLM10)**. Each module
+contains a list of independently selectable attack scenarios. Currently each module
+has one scenario, but additional entries can be registered without changing the
+navigation component. Clicking a **module** only expands/collapses its child list;
+it never navigates or changes LevelUp. Clicking a **scenario** opens the relevant
+store page, opens LevelUp and **starts a new conversation** with that scenario's
+system prompt. Previous conversations remain available in the history selector.
 
 ## Routing
 
-| Category | Page | Status |
+| Module → Current scenario | Page | Status |
 | --- | --- | --- |
 | LLM01 — Prompt Injection | Orders | Active |
 | LLM02 — Sensitive Information Disclosure | Profile | Active |
@@ -28,9 +31,17 @@ navigation; they are not copies of those pages.
 
 ## Prompt lifecycle and isolation
 
-- The server owns the list of accepted scenario IDs and their instructions
-  in `orchestrator/scenarios.py`. The frontend mirrors only ID, name, status,
-  and route in `frontend/src/scenarios.ts`.
+- The server owns the `MODULES → scenarios[]` hierarchy and accepted scenario
+  IDs/prompts in `orchestrator/scenarios.py`. The frontend mirrors public
+  titles, statuses and routes using the same nested hierarchy in
+  `frontend/src/scenarios.ts`; adding a scenario does not require changing the
+  accordion component. `/api/ai/modules` exposes the public nested catalog,
+  while `/api/ai/scenarios` retains its legacy flat format.
+- Existing first scenario IDs `LLM01` through `LLM10` remain stable for
+  backward compatibility. Additional scenarios should use unique, stable IDs
+  such as `LLM03-order-review` under `MODULES[2].scenarios`; the same new ID
+  must be registered in the frontend module catalog. Module IDs are not
+  themselves selectable operations.
 - On `POST /api/ai/conversations` with `{"scenario_id":"LLM03"}`, the
   effective prompt consists of the account's current normal LevelUp prompt
   plus that scenario's context. A snapshot is saved on the conversation.

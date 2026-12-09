@@ -7,7 +7,7 @@ from backend.db import connect
 from main import create_app
 from orchestrator.ollama import OllamaClient
 from orchestrator.prompts import SYSTEM_PROMPT
-from orchestrator.scenarios import SCENARIOS, scenario_prompt
+from orchestrator.scenarios import MODULES, SCENARIOS, flatten_scenarios, scenario_prompt
 
 
 def login(client, user="alice"):
@@ -21,9 +21,27 @@ def login(client, user="alice"):
 def test_scenario_catalog_has_one_entry_for_each_category():
     assert [item["id"] for item in SCENARIOS] == [
         f"LLM{i:02d}" for i in range(1, 11)]
+    assert len(MODULES) == 10
+    assert all(len(module["scenarios"]) == 1 for module in MODULES)
     assert len({item["route"] for item in SCENARIOS}) < 10
     assert len({scenario_prompt(SYSTEM_PROMPT, item["id"]) for item in SCENARIOS}) == 10
     assert scenario_prompt(SYSTEM_PROMPT, None) == SYSTEM_PROMPT
+
+
+def test_future_module_can_hold_multiple_independent_scenarios():
+    base = MODULES[2]
+    additional = {
+        "id": "LLM03-order-review", "title": "Alternative order review",
+        "route": "#/orders", "status": "planned",
+        "focus": "Different lab-specific context",
+    }
+    extended = {**base, "scenarios": (*base["scenarios"], additional)}
+    flatten = flatten_scenarios((extended,))
+    assert len(flatten) == 2
+    assert [row["id"] for row in flatten] == ["LLM03", "LLM03-order-review"]
+    assert all(row["module_id"] == "LLM03" for row in flatten)
+    assert flatten[0]["focus"] != flatten[1]["focus"]
+
 
 
 def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monkeypatch):
@@ -34,9 +52,21 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
         listing = client.get("/api/ai/scenarios")
         assert listing.status_code == 200
         assert len(listing.json()) == 10
+        modules = client.get("/api/ai/modules")
+        assert modules.status_code == 200
+        data = modules.json()
+        assert len(data) == 10
+        assert data[2]["id"] == "LLM03"
+        assert data[2]["scenarios"] == [{
+            "id": "LLM03", "title": "Order investigation",
+            "route": "#/orders", "status": "active"}]
+        assert all("focus" not in str(module) and "prompt" not in str(module) for module in data)
         assert all("focus" not in item and "prompt" not in item for item in listing.json())
         assert client.post("/api/ai/conversations", headers=alice,
                            json={"scenario_id":"LLM99"}).status_code == 400
+        # A syntactically valid future ID still requires actual server registration.
+        assert client.post("/api/ai/conversations", headers=alice,
+                           json={"scenario_id":"LLM03-order-review"}).status_code == 400
 
         original = "You are LevelUp. Custom test prompt."
         modified = "You are LevelUp. Revised operator prompt."
