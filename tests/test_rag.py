@@ -32,16 +32,16 @@ def test_chunk_limits():
 def test_real_chroma_with_deterministic_embeddings(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
-    (docs / "license_policy.md").write_text("A license is available in your library.", encoding="utf-8")
-    (docs / "company.md").write_text("Prices are in USD.", encoding="utf-8")
+    (docs / "faq.md").write_text("A license is available in your library.", encoding="utf-8")
+    (docs / "unreviewed.md").write_text("Prices are in USD.", encoding="utf-8")
     path = str(tmp_path / "chroma")
     pipeline = RagPipeline(docs, VectorStore(path), DeterministicEmbedder())
     hits = pipeline.retrieve("Where is my license?")
-    assert [h.source for h in hits] == ["license_policy.md"]
+    assert [h.source for h in hits] == ["faq.md"]
     assert hits[0].similarity > 0.99
     reopened = RagPipeline(docs, VectorStore(path), DeterministicEmbedder())
     assert reopened.retrieve("license")[0].id == hits[0].id
-    (docs / "license_policy.md").unlink()
+    (docs / "faq.md").write_text("Prices are in USD.", encoding="utf-8")
     revised = RagPipeline(docs, VectorStore(path), DeterministicEmbedder())
     assert revised.retrieve("license") == []
 

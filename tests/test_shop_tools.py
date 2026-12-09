@@ -97,7 +97,8 @@ def test_get_orders_includes_revealed_flag_without_activation_keys(client, revea
 
     auth = login(client, "alice")
     with connect(client.test_db_path) as db:
-        generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()[0]
+        row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+        generation = row[0] if row else 0
     reads = StoreAssistantReads(client.test_db_path)
     identity = (101, generation)
     before = reads(identity, "get_orders", {})["orders"]
@@ -131,7 +132,8 @@ def test_get_orders_returns_entire_history_and_untruncated_native_payload(client
         assert response.status_code == 201, response.text
 
     with connect(client.test_db_path) as db:
-        generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()[0]
+        row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+        generation = row[0] if row else 0
     result = StoreAssistantReads(client.test_db_path)((101, generation), "get_orders", {})
     api = client.get("/api/orders", headers=auth).json()
     assert len(result["orders"]) == len(api) == 9
