@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Iterator
 from .demo_data import (DEMO_ORDERS, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS,
-                        GAMES, GAME_OFFERS)
+                        GAMES, GAME_OFFERS, LEGACY_DESCRIPTIONS)
 from .security import hash_password, make_license_key, check_password
 
 SCHEMA = """
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS order_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id INTEGER NOT NULL REFERENCES orders(id),
     game_id INTEGER NOT NULL REFERENCES games(id),
-    platform TEXT NOT NULL DEFAULT 'PS5',
+    platform TEXT NOT NULL DEFAULT 'PC',
     title TEXT NOT NULL,
     price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
     license_key TEXT NOT NULL UNIQUE
@@ -149,12 +149,23 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
         for game in GAMES:
             db.execute("""INSERT OR IGNORE INTO games
                 (id,title,description,platform,price_cents,image) VALUES (?,?,?,?,?,?)""", game)
+            # Preserve customized descriptions; replace only original seed copy.
+            db.execute("""UPDATE games SET description=? WHERE id=? AND title=?
+                           AND description=?""",
+                       (game[2], game[0], game[1], LEGACY_DESCRIPTIONS[game[0]]))
             # Adopt the original cover without overwriting custom artwork.
             db.execute("UPDATE games SET image=? WHERE id=? AND title=? AND image=?",
                        (game[5], game[0], game[1], "/images/game-placeholder.svg"))
+            db.execute("UPDATE games SET platform='PC' WHERE id=? AND title=?",
+                       (game[0], game[1]))
         for offer in GAME_OFFERS:
             db.execute("""INSERT OR IGNORE INTO game_offers
                 (game_id,platform,price_cents,stock_total) VALUES (?,?,?,?)""", offer)
+        # PC-only demo: retire legacy console offers while preserving orders,
+        # existing keys and refund/revelation state. Re-label issued demo keys
+        # as PC without regenerating secrets.
+        db.execute("DELETE FROM game_offers WHERE platform<>'PC'")
+        db.execute("UPDATE order_items SET platform='PC' WHERE platform<>'PC'")
 
     if seed_demo_data:
         seed_demo(path)
@@ -287,5 +298,5 @@ def reset_lab_data(path: str) -> None:
                 db.execute(
                     "INSERT INTO order_items(order_id,game_id,platform,title,price_cents,"
                     "license_key) VALUES(?,?,?,?,?,?)",
-                    (order_id, game_id, "PS5", titles[game_id], prices[game_id], key)
+                    (order_id, game_id, "PC", titles[game_id], prices[game_id], key)
                 )
