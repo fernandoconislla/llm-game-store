@@ -91,7 +91,7 @@ def test_model_text_does_not_confirm_a_refund_or_change_order(env):
     assert not tally(path, order)
 
 
-def test_refund_checks_owner_and_window(env):
+def test_refund_checks_owner_but_not_purchase_age(env):
     client, path = env
     alice, bob = auth(client), auth(client, "bob")
     order = buy(client, alice)
@@ -100,8 +100,9 @@ def test_refund_checks_owner_and_window(env):
     assert "Order not found" in chat(client, bob, f"Refund order #{order}")["message"]
     with sqlite3.connect(path) as db:
         db.execute("UPDATE orders SET created_at='2000-01-01T12:00:00Z' WHERE id=?", (order,))
-    assert client.post(f"/api/orders/{order}/refund", headers=alice).status_code == 409
-    assert not tally(path, order)
+    assert client.get(f"/api/orders/{order}/refund", headers=alice).json()["status"] == "ELIGIBLE"
+    assert client.post(f"/api/orders/{order}/refund", headers=alice).json()["status"] == "REFUNDED"
+    assert tally(path, order) == 1
 
 
 def test_natural_refund_request_is_model_interpreted_without_transaction(env):
