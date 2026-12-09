@@ -326,10 +326,11 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         if(session)onStoreUpdate();
       }catch(e){
         if(!signal.aborted){
-          // If a competing server write was accepted, recover its canonical state.
-          if(e instanceof ApiError&&e.status===409&&cid){
-            await hydrate(cid,signal).catch(()=>{});
-          }
+          // A timed-out request may still have committed on the server.
+          // Reconcile once on failure rather than broadcasting an unpersisted
+          // user turn or repeatedly polling the conversation.
+          apply(cid,previous);
+          if(session&&cid)await hydrate(cid,signal).catch(()=>{});
           publish(conversationRef.current,messagesRef.current,false);
         }
         throw e;
