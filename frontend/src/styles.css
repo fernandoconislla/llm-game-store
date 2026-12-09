@@ -370,3 +370,14 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
    The launcher only appears when minimized; no fullscreen control is offered. */
 .floating-chat-window{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 105px)}
 .floating-chat-toggle{box-shadow:0 8px 25px rgba(0,0,0,.28)}
+
+
+/* First-time reveal and already-revealed keys are different purchase states. */
+.order-license[data-key-state="sealed"]{border-color:var(--primary-33);background:var(--surface-inset)}
+.order-license[data-key-state="revealed"]{border-color:var(--contrast-33);background:var(--secondary)}
+.order-license[data-key-state="revealed"] .order-license-symbol{color:var(--contrast-78);border-color:var(--contrast-33)}
+.order-license-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.order-key-state{display:inline-flex;align-items:center;min-height:20px;padding:3px 7px;border-radius:4px;border:1px solid var(--primary-33);color:var(--primary);background:var(--panel);font-size:.64rem;font-weight:800;letter-spacing:.045em;line-height:1}
+.order-license[data-key-state="revealed"] .order-key-state{color:var(--contrast-78);border-color:var(--contrast-33)}
+.order-license-label .order-license-policy{color:var(--contrast-78);font-size:.72rem;line-height:1.35}
+.order-license[data-key-state="revealed"] .order-license-policy{color:var(--warning)}
