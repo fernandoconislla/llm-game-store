@@ -119,6 +119,15 @@ The chat response includes `kb_used` and `sources` (filenames actually included 
 
 Existing LLM Game Store databases from before the rename migrate the two seeded demo email addresses and the old default demo password automatically on startup. Existing orders and issued licenses are preserved; sign in again after migration.
 
+Each account has three fictional, single-game purchases in a fresh or reset demo:
+
+| Account | Key not yet revealed | Key already revealed | Under investigation |
+|---|---|---|---|
+| Alice | #5001 — Horizon Zero Dawn Remastered | #5002 — Detroit: Become Human | #5005 — Portal 2 |
+| Bob | #5003 — NieR: Automata | #5004 — System Shock | #5006 — Terminator: Resistance |
+
+The investigated orders block activation-key access; already revealed keys remain visible in the owner's library. Initial seeding preserves existing purchases and revelation state. To restore **exactly** these three purchases per user in an existing installation, explicitly use **Reset Lab Data**. Reset replaces existing demo purchases and clears saved LevelUp conversations; it is not done automatically on startup.
+
 The catalog includes 20 titles and fictional platform offers. All prices, purchases and licenses are simulated. No real payments or activation services are used. The catalog uses the original twenty SIMA Store pixel-art covers, matched by game ID and title.
 
 ## Commercial API
