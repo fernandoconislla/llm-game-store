@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .ollama import InferenceError, start_trace, end_trace, trace, begin_http_capture, finish_http_capture
 from .service import LevelUpOrchestrator
+from .scenarios import SCENARIOS
 
 
 class Error(BaseModel):
@@ -29,6 +30,11 @@ class ChatRequest(BaseModel):
         if not value.strip():
             raise ValueError("Message cannot be blank")
         return value.strip()
+
+
+class StartConversationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    scenario_id: str | None = Field(default=None, pattern=r"^LLM(0[1-9]|10)$")
 
 
 class SystemPromptRequest(BaseModel):
@@ -56,6 +62,7 @@ class ChatResponse(BaseModel):
     kb_used: bool
     sources: list[str]
     llm_trace: list[dict[str, Any]] | None = None
+    scenario_id: str | None = None
 
 
 def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, trace_store=None, prompt_store=None) -> APIRouter:
@@ -104,16 +111,23 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 finish_http_capture(capture_token)
             end_trace(token)
 
+    @router.get("/scenarios")
+    def list_scenarios():
+        """Public scenario metadata; never expose system prompts here."""
+        return [{key: item[key] for key in ("id", "title", "route", "status")}
+                for item in SCENARIOS]
+
     @router.post("/conversations", response_model=ChatResponse,
                  response_model_exclude_none=True, status_code=201,
                  summary="Start a conversation with an LLM-generated greeting",
                  responses={code: {"model": Error} for code in (401, 409, 429, 502, 503, 504)})
-    async def start_conversation(identity=Depends(auth_dependency)):
+    async def start_conversation(data: StartConversationRequest = StartConversationRequest(),
+                                 identity=Depends(auth_dependency)):
         token = start_trace()
         capture_token = begin_http_capture(force=True)
         trace("chat_received", route="greeting", native_tools_enabled=False)
         try:
-            result = await orchestrator.start_conversation(identity)
+            result = await orchestrator.start_conversation(identity, data.scenario_id)
             exchanges = finish_http_capture(capture_token)
             capture_token = None
             if exchanges is not None:

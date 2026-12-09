@@ -463,3 +463,24 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .not-found-page h1{margin:0;font-size:clamp(2rem,5vw,3rem)}
 .not-found-page p{margin:0;max-width:480px;color:var(--contrast-70)}
 .not-found-home{width:fit-content;min-height:46px;margin-top:10px;padding:12px 24px}
+
+/* Collapsible OWASP LLM scenario navigation; current storefront tokens. */
+.scenario-menu-toggle{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--contrast);white-space:nowrap;font-size:.8rem}
+.scenario-menu-toggle:hover,.scenario-close:hover{border-color:var(--primary);color:var(--primary)}
+.scenario-menu-toggle span:first-child{font-size:1.2rem;line-height:1}
+.scenario-backdrop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);border:0;border-radius:0;width:100%;padding:0;cursor:default}
+.scenario-sidebar{position:fixed;inset:0 auto 0 0;width:min(368px,88vw);z-index:61;background:var(--secondary);border-right:1px solid var(--border);box-shadow:18px 0 48px rgba(0,0,0,.3);display:flex;flex-direction:column;transform:translateX(-110%);visibility:hidden;pointer-events:none;transition:transform .19s ease,visibility .19s}
+.scenario-sidebar.is-open{transform:translateX(0);visibility:visible;pointer-events:auto}
+.scenario-sidebar-header{display:flex;align-items:flex-start;justify-content:space-between;padding:26px 22px 8px;gap:12px}
+.scenario-sidebar-header h2{margin:7px 0 0;font-size:1.4rem}
+.scenario-close{width:36px;height:36px;padding:0;background:var(--panel);border:1px solid var(--border);color:var(--contrast);font-size:1.6rem}
+.scenario-sidebar-intro{padding:0 22px;font-size:.82rem;line-height:1.5;margin:10px 0 18px}
+.scenario-nav{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:4px 13px 24px;overflow:auto;min-height:0}
+.scenario-nav-item{display:flex;align-items:center;text-align:left;gap:13px;width:100%;padding:13px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--contrast);font-weight:400}
+.scenario-nav-item:hover,.scenario-nav-item.is-current{background:var(--panel);border-color:var(--primary-33)}
+.scenario-nav-item.is-current .scenario-code{color:var(--primary)}
+.scenario-code{font-family:monospace;font-weight:800;letter-spacing:.01em;color:var(--contrast-70);font-size:.88rem}
+.scenario-info{display:flex;flex-direction:column;gap:4px;min-width:0}.scenario-info strong{font-size:.88rem}.scenario-info small{font-size:.69rem;color:var(--contrast-60)}
+.scenario-signin-note{padding:12px 15px;border:1px solid var(--border);border-radius:7px;margin:0 0 22px;color:var(--contrast-78);font-size:.83rem}
+@media(max-width:1100px){.scenario-menu-toggle{padding:9px}.scenario-menu-toggle span:last-child{display:none}}
+@media(prefers-reduced-motion:reduce){.scenario-sidebar{transition:none}}

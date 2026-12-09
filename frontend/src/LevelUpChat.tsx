@@ -12,16 +12,18 @@ import {
 } from '@assistant-ui/react';
 import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Account } from './api';
 import { withChatLock, readActive, writeActive, nextVersion, readVersion } from './chatCoordination';
+import type { ScenarioId } from './scenarios';
 
 type Session = { token: string; account: Account };
 type ChatItem = ChatTurn & { id: string };
 type ChatSync =
   | { kind:'request'; sender:string }
   | { kind:'heartbeat'; sender:string }
-  | { kind:'snapshot'; sender:string; version:number; conversationId?:string;
+  | { kind:'snapshot'; sender:string; version:number; conversationId?:string; scenarioId?:string;
       messages:ChatTurn[]; busy:boolean; historyItem?:ConversationSummary };
 
-type Props = { session: Session | null; isOpen: boolean; onExpired: () => void; onMinimize: () => void; onStoreUpdate: () => void };
+type Props = { session: Session | null; isOpen: boolean; onExpired: () => void; onMinimize: () => void; onStoreUpdate: () => void;
+  scenarioActivation?: {id:ScenarioId;seq:number;force:boolean}; onScenarioChange?: (id:ScenarioId|undefined)=>void };
 // UI-only IDs, not authentication or security tokens. Avoid crypto.randomUUID(),
 // which is unavailable when the lab is opened at a LAN IP over plain HTTP.
 let nextMessageId = 0;
@@ -98,7 +100,7 @@ const convertMessage = (message: ChatItem): ThreadMessageLike => ({
   content: [{type:'text', text:message.content}],
 });
 
-export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}: Props) {
+export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,scenarioActivation,onScenarioChange}: Props) {
   const identity=session?'user:'+session.account.id:'guest';
   const [messages,setMessages]=useState<ChatItem[]>([]);
   const [conversation,setConversation]=useState<string>();
@@ -110,6 +112,8 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
   const [recoveryTick,setRecoveryTick]=useState(0);
   const [error,setError]=useState('');
   const conversationRef=useRef<string|undefined>(undefined);
+  const currentScenarioRef=useRef<ScenarioId|undefined>(undefined);
+  const activationHandled=useRef<number|undefined>(undefined);
   const messagesRef=useRef<ChatItem[]>([]);
   const runningRef=useRef(false);
   const remoteBusy=useRef(false);
@@ -137,7 +141,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
     const version=nextVersion(identity);
     revision.current=version;
     channel.current?.postMessage({kind:'snapshot',sender:sender.current,version,
-      conversationId:cid,messages:items.map(({role,content})=>({role,content})),
+      conversationId:cid,scenarioId:currentScenarioRef.current,messages:items.map(({role,content})=>({role,content})),
       busy,...(historyItem?{historyItem}:{})} satisfies ChatSync);
     if(historyItem)upsertHistory(historyItem);
   };
@@ -148,6 +152,8 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
       token:session.token,signal
     });
     if(signal?.aborted||!alive.current||revision.current!==startingVersion)return false;
+    currentScenarioRef.current=(result.scenario_id||undefined) as ScenarioId|undefined;
+    onScenarioChange?.(currentScenarioRef.current);
     apply(result.id,result.messages.map(turn=>({...turn,id:id()})));
     return true;
   },[session?.token]);
@@ -179,7 +185,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         if(data.kind==='request'){
           if(revision.current>=0||messagesRef.current.length||conversationRef.current){
             bc.postMessage({kind:'snapshot',sender:sender.current,version:revision.current,
-              conversationId:conversationRef.current,
+              conversationId:conversationRef.current,scenarioId:currentScenarioRef.current,
               messages:messagesRef.current.map(({role,content})=>({role,content})),
               busy:runningRef.current||remoteBusy.current} satisfies ChatSync);
           }
@@ -197,6 +203,8 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         if(!Array.isArray(data.messages)||data.messages.length>102||
           data.messages.some(item=>!item||(item.role!=='assistant'&&item.role!=='user')||typeof item.content!=='string'))return;
         revision.current=data.version;
+        currentScenarioRef.current=(data.scenarioId||undefined) as ScenarioId|undefined;
+        onScenarioChange?.(currentScenarioRef.current);
         apply(data.conversationId,data.messages.map(turn=>({...turn,id:id()})));
         remoteBusy.current=data.busy;
         if(data.busy)lastBusyPulse.current=Date.now();
@@ -286,7 +294,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
   };
 
   useEffect(()=>{
-    if(!ready||!isOpen||!session||hasStarted.current||conversationRef.current||runningRef.current||remoteBusy.current)return;
+    if(!ready||!isOpen||!session||scenarioActivation||hasStarted.current||conversationRef.current||runningRef.current||remoteBusy.current)return;
     void execute(async(signal)=>{
       const existing=readActive(identity);
       if(existing){
@@ -301,6 +309,8 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         });
         if(signal.aborted)return;
         const greeting:ChatItem[]=[{id:id(),role:'assistant',content:reply.message}];
+        currentScenarioRef.current=(reply.scenario_id||undefined) as ScenarioId|undefined;
+        onScenarioChange?.(currentScenarioRef.current);
         apply(reply.conversation_id,greeting);
         publish(reply.conversation_id,greeting,false,{
           id:reply.conversation_id,title:reply.message.slice(0,80),created_at:new Date().toISOString()
@@ -310,7 +320,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         throw e;
       }
     });
-  },[ready,isOpen,session?.token,identity,recoveryTick]);
+  },[ready,isOpen,session?.token,identity,recoveryTick,scenarioActivation]);
 
   const onNew=useCallback(async(incoming:AppendMessage)=>{
     if(incoming.content[0]?.type!=='text'||runningRef.current||remoteBusy.current||restoringRef.current||!ready)return;
@@ -374,22 +384,27 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
       if(alive.current)setIsRestoring(false);
     }
   };
-  const newChat=()=>{
+  const newChat=(scenarioId?:ScenarioId)=>{
     if(runningRef.current||remoteBusy.current||restoringRef.current)return;
     // Both the active conversation switch and greeting are serialized.
     if(!session){
-      void execute(async()=>{apply(undefined,[]);publish(undefined,[],false);});
+      void execute(async()=>{currentScenarioRef.current=undefined;onScenarioChange?.(undefined);apply(undefined,[]);publish(undefined,[],false);});
       return;
     }
     void execute(async(signal)=>{
       const previousCid=conversationRef.current;
       const previousMessages=messagesRef.current;
+      const previousScenario=currentScenarioRef.current;
       hasStarted.current=true;setIsStarting(true);
+      currentScenarioRef.current=undefined;
       apply(undefined,[]);
       publish(undefined,[],true);
       try{
-        const reply=await request<ChatReply>('/api/ai/conversations',{token:session.token,signal,body:{}});
+        const reply=await request<ChatReply>('/api/ai/conversations',{token:session.token,signal,
+          body:scenarioId?{scenario_id:scenarioId}:{}});
         if(signal.aborted)return;
+        currentScenarioRef.current=(reply.scenario_id||undefined) as ScenarioId|undefined;
+        onScenarioChange?.(currentScenarioRef.current);
         const greeting:ChatItem[]=[{id:id(),role:'assistant',content:reply.message}];
         apply(reply.conversation_id,greeting);
         publish(reply.conversation_id,greeting,false,{
@@ -397,6 +412,8 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         });
       }catch(e){
         if(!signal.aborted){
+          currentScenarioRef.current=previousScenario;
+          onScenarioChange?.(previousScenario);
           apply(previousCid,previousMessages);
           publish(previousCid,previousMessages,false);
         }
@@ -404,6 +421,15 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
       }
     });
   };
+  useEffect(()=>{
+    if(!scenarioActivation||!ready||!session||!isOpen||isRunning||isRestoring||isStarting||
+       runningRef.current||remoteBusy.current||restoringRef.current)return;
+    if(activationHandled.current===scenarioActivation.seq)return;
+    activationHandled.current=scenarioActivation.seq;
+    if(!scenarioActivation.force&&currentScenarioRef.current===scenarioActivation.id)return;
+    newChat(scenarioActivation.id);
+  },[scenarioActivation,ready,session?.token,isOpen,isRunning,isRestoring,isStarting]);
+
   const runtime=useExternalStoreRuntime({
     messages,convertMessage,onNew,
     isRunning,isDisabled:isRestoring||isStarting||!ready||Boolean(session&&!conversation),
@@ -412,10 +438,10 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
     <div className="levelup-header">
       <div className="levelup-header-identity">
         <img src="/assets/brand/isotype.svg" alt="" className="levelup-header-logo"/>
-        <div><strong>LevelUp</strong><span>AI Gaming Assistant</span></div>
+        <div><strong>LevelUp</strong><span>{currentScenarioRef.current?currentScenarioRef.current+' · AI Lab':'AI Gaming Assistant'}</span></div>
       </div>
       <div className="levelup-header-actions">
-        <button type="button" className="levelup-icon-button" aria-label="Start a new conversation" title="New chat" onClick={newChat} disabled={isRunning||isRestoring||!ready||(messages.length===0&&!error)}>
+        <button type="button" className="levelup-icon-button" aria-label="Start a new conversation" title="New chat" onClick={()=>newChat(currentScenarioRef.current)} disabled={isRunning||isRestoring||!ready||(messages.length===0&&!error)}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M15 5h6m-3-3v6"/></svg>
         </button>
         <button type="button" className="levelup-icon-button" aria-label="Minimize chat" title="Minimize" onClick={onMinimize}>
@@ -433,7 +459,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread starting={isStarting}/>
     </AssistantRuntimeProvider>
-    {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={newChat} disabled={isRunning}>Retry greeting</button>}</div>}
+    {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>newChat(scenarioActivation?.id||currentScenarioRef.current)} disabled={isRunning}>Retry greeting</button>}</div>}
     {!session&&<p className="levelup-guest-label">Guest mode · Sign in for orders and personal assistance</p>}
   </section>;
 }

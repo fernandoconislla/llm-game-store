@@ -18,6 +18,11 @@ class ConversationManager:
             db.execute("""CREATE TABLE IF NOT EXISTS ai_conversations (
                 id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 created_at TEXT NOT NULL)""")
+            existing = {row["name"] for row in db.execute("PRAGMA table_info(ai_conversations)")}
+            if "scenario_id" not in existing:
+                db.execute("ALTER TABLE ai_conversations ADD COLUMN scenario_id TEXT")
+            if "prompt_snapshot" not in existing:
+                db.execute("ALTER TABLE ai_conversations ADD COLUMN prompt_snapshot TEXT")
             db.execute("""CREATE TABLE IF NOT EXISTS ai_messages (
                 conversation_id TEXT NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
                 ordinal INTEGER NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant')),
@@ -81,15 +86,24 @@ class ConversationManager:
                     json.loads(entry["transcript_json"]))
             return messages
 
-    def start(self, identity, greeting):
+    def scenario_context(self, identity, cid):
+        """Return scenario metadata and its immutable prompt for an owned chat."""
+        with self.transaction() as db:
+            self._owned(db, identity, cid)
+            row = db.execute("SELECT scenario_id,prompt_snapshot FROM ai_conversations WHERE id=?",
+                             (cid,)).fetchone()
+            return row["scenario_id"], row["prompt_snapshot"]
+
+    def start(self, identity, greeting, *, scenario_id=None, prompt_snapshot=None):
         """Persist an LLM-generated assistant message as turn one."""
         with self.transaction() as db:
             self._verify(db, identity)
             self._capacity(db, identity)
             stamp = datetime.now(timezone.utc).isoformat()
             cid = uuid4().hex
-            db.execute("INSERT INTO ai_conversations(id,user_id,created_at) VALUES(?,?,?)",
-                       (cid, identity[0], stamp))
+            db.execute("""INSERT INTO ai_conversations
+                (id,user_id,created_at,scenario_id,prompt_snapshot) VALUES(?,?,?,?,?)""",
+                       (cid, identity[0], stamp, scenario_id, prompt_snapshot))
             db.execute("""INSERT INTO ai_messages
                 (conversation_id,ordinal,role,content,created_at) VALUES(?,?,?,?,?)""",
                        (cid, 1, "assistant", greeting, stamp))
@@ -133,20 +147,22 @@ class ConversationManager:
     def list(self, identity):
         with self.transaction() as db:
             self._verify(db, identity)
-            rows = db.execute("""SELECT c.id,c.created_at,
+            rows = db.execute("""SELECT c.id,c.created_at,c.scenario_id,
                 (SELECT content FROM ai_messages WHERE conversation_id=c.id
                  AND role='user' ORDER BY ordinal LIMIT 1) AS first_user,
                 (SELECT content FROM ai_messages WHERE conversation_id=c.id
                  AND ordinal=1) AS first_message
                 FROM ai_conversations c WHERE user_id=? ORDER BY created_at DESC""", (identity[0],)).fetchall()
-            return [{"id":r["id"],"created_at":r["created_at"],
+            return [{"id":r["id"],"created_at":r["created_at"],"scenario_id":r["scenario_id"],
                      "title":(r["first_user"] or r["first_message"] or "New conversation")[:80]}
                     for r in rows]
 
     def detail(self, identity, cid):
         with self.transaction() as db:
             self._owned(db, identity, cid)
-            return {"id": cid, "messages": [dict(r) for r in db.execute(
+            scenario = db.execute("SELECT scenario_id FROM ai_conversations WHERE id=?", (cid,)).fetchone()
+            return {"id": cid, "scenario_id": scenario["scenario_id"],
+                    "messages": [dict(r) for r in db.execute(
                 "SELECT role,content,created_at FROM ai_messages WHERE conversation_id=? ORDER BY ordinal",
                 (cid,)).fetchall()]}
 

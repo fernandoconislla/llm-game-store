@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
 from .prompts import SYSTEM_PROMPT, TOOL_EXPERIMENT_PROMPT
+from .scenarios import scenario_prompt
 from .resource_budget import InferenceBudget
 from .refund_chat import refund_intent
 from .store_commands import parse as parse_store_command, render as render_store_result
@@ -153,9 +154,9 @@ class LevelUpOrchestrator:
                 prompt = TOOL_EXPERIMENT_PROMPT
         return prompt
 
-    async def _prompt_for_identity(self, identity):
+    async def _prompt_for_identity(self, identity, prompt_override=None):
         """Read verified identity only for the LLM-generated opening greeting."""
-        prompt = await self._system_prompt(identity)
+        prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
         try:
             profile = await run_in_threadpool(self.shop_reads, identity, "get_current_user", {})
         except PermissionError as exc:
@@ -165,15 +166,19 @@ class LevelUpOrchestrator:
                    f"name: {profile['name']}")
         return prompt + "\n\n" + context, profile
 
-    async def start_conversation(self, identity):
+    async def start_conversation(self, identity, scenario_id=None):
         """Generate and persist a model-authored opening turn, with no customer message."""
         if self.lock.locked():
             raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
         async with self.lock:
+            try:
+                effective_prompt = scenario_prompt(await self._system_prompt(identity), scenario_id)
+            except ValueError as exc:
+                raise InferenceError(400, "INVALID_SCENARIO", str(exc)) from exc
             await run_in_threadpool(self.history.prepare, identity, None)
             self.budget.charge(identity[0])
             inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
-            prompt, profile = await self._prompt_for_identity(identity)
+            prompt, profile = await self._prompt_for_identity(identity, effective_prompt)
             trace("chat_path", path="initial_greeting")
             messages = [
                 {"role": "system", "content": prompt},
@@ -187,10 +192,14 @@ class LevelUpOrchestrator:
                     greeting = await inference.generate(messages)
             except TimeoutError as exc:
                 raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
-            cid = await run_in_threadpool(self.history.start, identity, greeting)
-            trace("chat_started", greeting_generated=True, model=inference.model)
+            cid = await run_in_threadpool(self.history.start, identity, greeting,
+                                          scenario_id=scenario_id,
+                                          prompt_snapshot=effective_prompt if scenario_id else None)
+            trace("chat_started", greeting_generated=True, model=inference.model,
+                  scenario=scenario_id or "default")
             return {"assistant": "LevelUp", "message": greeting, "model": inference.model,
-                    "conversation_id": cid, "kb_used": False, "sources": []}
+                    "conversation_id": cid, "scenario_id": scenario_id,
+                    "kb_used": False, "sources": []}
 
     async def chat(self, identity, conversation_id, message):
         # Reject oversized payloads before work, including database history reads.
@@ -200,6 +209,9 @@ class LevelUpOrchestrator:
             raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
         async with self.lock:
             history = await run_in_threadpool(self.history.prepare, identity, conversation_id)
+            scenario_id, prompt_snapshot = (await run_in_threadpool(
+                self.history.scenario_context, identity, conversation_id)
+                if conversation_id else (None, None))
             executed_rounds = []
             # Typed refund commands remain a transaction gate, never an LLM-generated
             # confirmation. Generic natural-language requests always go to Ollama.
@@ -238,16 +250,19 @@ class LevelUpOrchestrator:
                 trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
                       experiment="minimal" if self.tool_experiment else "off")
                 reply, sources = await self._infer(identity, model_history, message, hits,
-                                                   inference=inference, executed_rounds=executed_rounds)
+                                                   inference=inference, executed_rounds=executed_rounds,
+                                                   prompt_override=prompt_snapshot)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply, tool_rounds=executed_rounds)
-        return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
+        return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid,
+                "scenario_id":scenario_id, "kb_used":bool(sources), "sources":sources}
 
-    async def _infer(self, identity, model_history, message, hits, *, inference=None, executed_rounds=None):
+    async def _infer(self, identity, model_history, message, hits, *, inference=None,
+                     executed_rounds=None, prompt_override=None):
         inference = inference or self.inference
         # The opening greeting already contains the customer name. Never
         # re-inject user_id/name or run get_current_user in later inferences.
-        prompt = await self._system_prompt(identity)
+        prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
         messages, sources = build_messages(model_history, message, hits, prompt)
         try:
             async with asyncio.timeout(INFERENCE_SECONDS):

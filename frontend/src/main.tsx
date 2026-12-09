@@ -1,4 +1,6 @@
 import { LevelUpChat } from './LevelUpChat';
+import { ScenarioSidebar } from './ScenarioSidebar';
+import { sceneHash, scenarioFromHash, type Scenario, type ScenarioId } from './scenarios';
 import { OllamaLab } from './OllamaLab';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -401,7 +403,7 @@ function NotFound() {
   </section>;
 }
 const landingRoute='#/';
-function pageRoute(){return location.hash||landingRoute;}
+function pageRoute(){return (location.hash||landingRoute).split('?')[0];}
 function App(){
   const [session,setSession]=useState<Session|null>(null);
   const [restoringSession,setRestoringSession]=useState(true);
@@ -458,6 +460,22 @@ function App(){
     return()=>controller.abort();
   },[restoreRetry]);
   const [route,setRoute]=useState(pageRoute);
+  const [scenarioMenuOpen,setScenarioMenuOpen]=useState(false);
+  const [activeScenario,setActiveScenario]=useState<ScenarioId|undefined>(()=>scenarioFromHash(location.hash)?.id);
+  const selectionCounter=useRef(0);
+  const [scenarioActivation,setScenarioActivation]=useState<{id:ScenarioId;seq:number;force:boolean}|undefined>(()=>{
+    const initial=scenarioFromHash(location.hash);
+    return initial?{id:initial.id,seq:0,force:false}:undefined;
+  });
+  const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
+  const chooseScenario=(scenario:Scenario)=>{
+    selectionCounter.current+=1;
+    setActiveScenario(scenario.id);
+    setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
+    setScenarioMenuOpen(false);
+    setChatOpen(true);
+    location.hash=sceneHash(scenario);
+  };
   const [revision,setRevision]=useState(0);
   const onStoreUpdate=useCallback(()=>setRevision(v=>v+1),[]);
   useEffect(()=>{
@@ -467,7 +485,18 @@ function App(){
   },[onStoreUpdate]);
   const [chatOpen,setChatOpen]=useState(true);
   const returnRoute=useRef(landingRoute);
-  useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}if(location.hash==='#/library'){location.replace('#/orders');return;}if(location.hash==='#/account'){location.replace('#/profile');return;}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
+  useEffect(()=>{const listener=()=>{
+    if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}
+    if(location.hash==='#/library'){location.replace('#/orders');return;}
+    if(location.hash==='#/account'){location.replace('#/profile');return;}
+    const scene=scenarioFromHash(location.hash);
+    if(scene)setScenarioActivation(previous=>{
+      if(previous?.id===scene.id)return previous;
+      selectionCounter.current+=1;
+      return {id:scene.id,seq:selectionCounter.current,force:false};
+    });
+    setRoute(pageRoute());
+  };listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
   const onExpired=useCallback(()=>{clearAuthToken();setStorageWarning(false);setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
@@ -484,7 +513,11 @@ function App(){
     <p role="status">Verifying your account…</p>
   </main>;
   return <>
-    <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
+    <header><div className="header-inner">
+      <button type="button" className="scenario-menu-toggle" aria-expanded={scenarioMenuOpen} aria-controls="scenario-sidebar" aria-label="Toggle OWASP scenario menu" onClick={()=>setScenarioMenuOpen(v=>!v)}>
+        <span aria-hidden="true">☰</span><span>Scenarios</span>
+      </button>
+      <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
       <div className="lab-navigation"><a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a></div>
@@ -493,11 +526,13 @@ function App(){
         <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
       </a><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
+    <div id="scenario-sidebar"><ScenarioSidebar open={scenarioMenuOpen} active={activeScenario} onClose={closeScenarioMenu} onSelect={chooseScenario}/></div>
     <main>{storageWarning&&<div className="notice error session-restore-warning" role="alert">Browser storage is unavailable. Your sign-in works in this tab but cannot be preserved after reloading or reopening it.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
       <span>Could not verify your account session: {restoreFailure}. Public pages remain available; sign in to access orders and profile.</span>
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Retry session</button>
     </div>}
+    {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
     {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
@@ -507,7 +542,7 @@ function App(){
       :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired}/>:<NotFound/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
-      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate}/></div>
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={setActiveScenario}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
     </aside>
   </>;
