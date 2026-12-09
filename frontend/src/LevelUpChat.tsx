@@ -11,7 +11,7 @@ import {
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Account } from './api';
-import { withChatLock, readActive, writeActive, nextVersion } from './chatCoordination';
+import { withChatLock, readActive, writeActive, nextVersion, readVersion } from './chatCoordination';
 
 type Session = { token: string; account: Account };
 type ChatItem = ChatTurn & { id: string };
@@ -107,6 +107,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
   const [isStarting,setIsStarting]=useState(false);
   const [isRestoring,setIsRestoring]=useState(false);
   const [ready,setReady]=useState(false);
+  const [recoveryTick,setRecoveryTick]=useState(0);
   const [error,setError]=useState('');
   const conversationRef=useRef<string|undefined>(undefined);
   const messagesRef=useRef<ChatItem[]>([]);
@@ -141,10 +142,11 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
   };
   const hydrate=useCallback(async(cid:string,signal?:AbortSignal)=>{
     if(!session)return;
+    const startingVersion=revision.current;
     const result=await request<Conversation>('/api/ai/conversations/'+encodeURIComponent(cid),{
       token:session.token,signal
     });
-    if(signal?.aborted||!alive.current)return;
+    if(signal?.aborted||!alive.current||revision.current!==startingVersion)return;
     apply(result.id,result.messages.map(turn=>({...turn,id:id()})));
   },[session?.token]);
 
@@ -219,7 +221,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
     // This checks local state, never the backend.
     busyCheck=window.setInterval(()=>{
       if(!remoteBusy.current||Date.now()-lastBusyPulse.current<45000)return;
-      remoteBusy.current=false;setIsRunning(false);
+      remoteBusy.current=false;setIsRunning(false);setRecoveryTick(value=>value+1);
       const cid=conversationRef.current;
       if(session&&cid){
         void hydrate(cid).catch(()=>{}); // One recovery read after an interrupted owner.
@@ -246,9 +248,15 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
         if(controller.signal.aborted)return;
         // Re-read the active conversation after acquiring the lock. Another
         // tab may have completed a message while this tab waited.
-        if(session){
-          const active=readActive(identity);
-          if(active&&active!==conversationRef.current)await hydrate(active,controller.signal);
+        const latest=readActive(identity);
+        if(session&&latest){
+          if(latest!==conversationRef.current||revision.current<readVersion(identity)){
+            await hydrate(latest,controller.signal);
+          }
+        }else if(revision.current<readVersion(identity)&&revision.current>=0){
+          // Guests have no persisted server history: prevent a stale tab from
+          // sending on top of an unknown newer message.
+          throw new Error('The chat changed in another tab. Retry after it synchronizes.');
         }
         await operation(controller.signal);
       },controller.signal);
@@ -289,7 +297,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
         throw e;
       }
     });
-  },[ready,isOpen,session?.token,identity]);
+  },[ready,isOpen,session?.token,identity,recoveryTick]);
 
   const onNew=useCallback(async(incoming:AppendMessage)=>{
     if(incoming.content[0]?.type!=='text'||runningRef.current||remoteBusy.current||isRestoring||!ready)return;
@@ -343,7 +351,10 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
   const newChat=()=>{
     if(runningRef.current||remoteBusy.current||isRestoring)return;
     // Both the active conversation switch and greeting are serialized.
-    if(!session){apply(undefined,[]);return;}
+    if(!session){
+      void execute(async()=>{apply(undefined,[]);publish(undefined,[],false);});
+      return;
+    }
     void execute(async(signal)=>{
       hasStarted.current=true;setIsStarting(true);
       publish(undefined,[],true);
