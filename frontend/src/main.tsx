@@ -472,7 +472,6 @@ function App(){
     selectionCounter.current+=1;
     setActiveScenario(scenario.id);
     setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
-    setScenarioMenuOpen(false);
     setChatOpen(true);
     location.hash=sceneHash(scenario);
   };
@@ -513,10 +512,11 @@ function App(){
     <p role="status">Verifying your account…</p>
   </main>;
   return <>
+    <div className={'scenario-app-layout'+(scenarioMenuOpen?' is-expanded':'')}>
+      <ScenarioSidebar open={scenarioMenuOpen} active={activeScenario} onClose={closeScenarioMenu}
+        onToggle={()=>setScenarioMenuOpen(v=>!v)} onSelect={chooseScenario}/>
+      <div className="scenario-workspace">
     <header><div className="header-inner">
-      <button type="button" className="scenario-menu-toggle" aria-expanded={scenarioMenuOpen} aria-controls="scenario-sidebar" aria-label="Toggle OWASP scenario menu" onClick={()=>setScenarioMenuOpen(v=>!v)}>
-        <span aria-hidden="true">☰</span><span>Scenarios</span>
-      </button>
       <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
       <div className="lab-navigation"><a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
@@ -526,7 +526,6 @@ function App(){
         <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
       </a><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
-    <div id="scenario-sidebar"><ScenarioSidebar open={scenarioMenuOpen} active={activeScenario} onClose={closeScenarioMenu} onSelect={chooseScenario}/></div>
     <main>{storageWarning&&<div className="notice error session-restore-warning" role="alert">Browser storage is unavailable. Your sign-in works in this tab but cannot be preserved after reloading or reopening it.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
       <span>Could not verify your account session: {restoreFailure}. Public pages remain available; sign in to access orders and profile.</span>
@@ -541,6 +540,8 @@ function App(){
       :null
       :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired}/>:<NotFound/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
+      </div>
+    </div>
     <aside className="floating-chat" aria-label="LevelUp assistant">
       <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={setActiveScenario}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}

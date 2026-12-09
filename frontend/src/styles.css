@@ -464,25 +464,44 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .not-found-page p{margin:0;max-width:480px;color:var(--contrast-70)}
 .not-found-home{width:fit-content;min-height:46px;margin-top:10px;padding:12px 24px}
 
-/* Collapsible OWASP LLM scenario navigation; current storefront tokens. */
-.scenario-menu-toggle{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--contrast);white-space:nowrap;font-size:.8rem}
-.scenario-menu-toggle:hover,.scenario-close:hover{border-color:var(--primary);color:var(--primary)}
-.scenario-menu-toggle span:first-child{font-size:1.2rem;line-height:1}
-.scenario-backdrop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);border:0;border-radius:0;width:100%;padding:0;cursor:default}
-.scenario-sidebar{position:fixed;inset:0 auto 0 0;width:min(368px,88vw);z-index:61;background:var(--secondary);border-right:1px solid var(--border);box-shadow:18px 0 48px rgba(0,0,0,.3);display:flex;flex-direction:column;transform:translateX(-110%);visibility:hidden;pointer-events:none;transition:transform .19s ease,visibility .19s}
-.scenario-sidebar.is-open{transform:translateX(0);visibility:visible;pointer-events:auto}
-.scenario-sidebar-header{display:flex;align-items:flex-start;justify-content:space-between;padding:26px 22px 8px;gap:12px}
-.scenario-sidebar-header h2{margin:7px 0 0;font-size:1.4rem}
-.scenario-close{width:36px;height:36px;padding:0;background:var(--panel);border:1px solid var(--border);color:var(--contrast);font-size:1.6rem}
-.scenario-sidebar-intro{padding:0 22px;font-size:.82rem;line-height:1.5;margin:10px 0 18px}
-.scenario-nav{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:4px 13px 24px;overflow:auto;min-height:0}
-.scenario-nav-item{display:flex;align-items:center;text-align:left;gap:13px;width:100%;padding:13px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--contrast);font-weight:400}
-.scenario-nav-item:hover,.scenario-nav-item.is-current{background:var(--panel);border-color:var(--primary-33)}
-.scenario-nav-item.is-current .scenario-code{color:var(--primary)}
-.scenario-code{font-family:monospace;font-weight:800;letter-spacing:.01em;color:var(--contrast-70);font-size:.88rem}
-.scenario-info{display:flex;flex-direction:column;gap:4px;min-width:0}.scenario-info strong{font-size:.88rem}.scenario-info small{font-size:.69rem;color:var(--contrast-60)}
-.scenario-signin-note{padding:12px 15px;border:1px solid var(--border);border-radius:7px;margin:0 0 22px;color:var(--contrast-78);font-size:.83rem}
-@media(max-width:1100px){.scenario-menu-toggle{padding:9px}.scenario-menu-toggle span:last-child{display:none}}
-@media(prefers-reduced-motion:reduce){.scenario-sidebar{transition:none}}
 
-.scenario-child{display:block;font-size:.79rem;font-weight:600;color:var(--contrast-78)}
+/* Persistent collapsible left rail, like a desktop research workspace. */
+.scenario-app-layout{--scenario-rail-width:64px}
+.scenario-app-layout.is-expanded{--scenario-rail-width:290px}
+.scenario-workspace{margin-left:var(--scenario-rail-width);min-width:0;transition:margin-left .2s ease}
+.scenario-sidebar{position:fixed;top:0;left:0;bottom:0;z-index:35;width:var(--scenario-rail-width);background:var(--secondary);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;transition:width .2s ease}
+.scenario-sidebar-top{display:flex;align-items:center;gap:12px;min-height:70px;padding:14px 10px}
+.scenario-sidebar-toggle{display:grid;place-items:center;width:42px;height:42px;min-width:42px;background:transparent;border:1px solid transparent;border-radius:9px;color:var(--contrast-70);padding:0}
+.scenario-sidebar-toggle:hover{background:var(--panel);border-color:var(--contrast-25);color:var(--primary)}
+.scenario-sidebar-toggle:focus-visible,.scenario-nav-item:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.scenario-sidebar-brand{min-width:0;display:flex;flex-direction:column;gap:3px;white-space:nowrap}
+.scenario-sidebar-brand span{font-size:.62rem;letter-spacing:.14em;font-weight:700;color:var(--primary)}
+.scenario-sidebar-brand strong{font-size:1.03rem;color:var(--contrast)}
+.scenario-sidebar-separator{height:1px;background:var(--border);margin:0 12px 13px;flex-shrink:0}
+.scenario-nav{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:0;overflow-x:hidden;overflow-y:auto;padding:0 9px 12px;scrollbar-width:thin}
+.scenario-nav-item{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:46px;padding:5px 8px;background:transparent;border:1px solid transparent;border-radius:9px;color:var(--contrast-78);font-weight:400;overflow:hidden;flex-shrink:0}
+.scenario-nav-item:hover{background:var(--panel);border-color:var(--contrast-15);color:var(--contrast)}
+.scenario-nav-item.is-current{background:var(--panel);border-color:var(--primary-33);color:var(--primary)}
+.scenario-nav-glyph{flex:none;width:28px;height:32px;display:grid;place-items:center}
+.scenario-info{min-width:0;display:flex;flex-direction:column;gap:4px;white-space:normal;line-height:1.25}
+.scenario-info strong{font-size:.8rem;color:var(--contrast);font-weight:700}
+.scenario-code{color:var(--primary);font-size:.73rem;margin-right:4px;white-space:nowrap}
+.scenario-child{font-size:.72rem;color:var(--contrast-70);font-weight:500}
+.scenario-info small{font-size:.64rem;color:var(--contrast-60)}
+.scenario-sidebar-footer{margin-top:auto;flex-shrink:0;min-height:67px;padding:16px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--border)}
+.scenario-sidebar-footer img{width:27px;height:27px;flex-shrink:0}
+.scenario-sidebar-footer div{display:flex;flex-direction:column;gap:4px;white-space:nowrap}
+.scenario-sidebar-footer strong{font-size:.75rem;color:var(--contrast)}
+.scenario-sidebar-footer span{font-size:.66rem;color:var(--contrast-60)}
+.scenario-mobile-backdrop{display:none}
+.scenario-signin-note{padding:12px 15px;border:1px solid var(--border);border-radius:7px;margin:0 0 22px;color:var(--contrast-78);font-size:.83rem}
+@media(max-width:700px){
+  .scenario-app-layout,.scenario-app-layout.is-expanded{--scenario-rail-width:56px}
+  .scenario-sidebar{width:56px;z-index:50}
+  .scenario-sidebar.is-open{width:min(290px,87vw);z-index:62;box-shadow:10px 0 40px rgba(0,0,0,.4)}
+  .scenario-nav{padding-left:5px;padding-right:5px}
+  .scenario-sidebar-top{padding-left:6px}
+  .scenario-sidebar-footer{padding:12px}
+  .scenario-mobile-backdrop{display:block;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.54);border:0;border-radius:0;padding:0;width:100%;cursor:default}
+}
+@media(prefers-reduced-motion:reduce){.scenario-sidebar,.scenario-workspace{transition:none}}
