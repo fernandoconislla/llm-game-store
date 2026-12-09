@@ -50,12 +50,17 @@ def mock_transport(handler):
 def test_personal_tool_results_are_scoped_and_minimized(client, username, order, game, other):
     auth = login(client, username)
     summary = client.get("/api/library/summary", headers=auth).json()
-    assert [item["game_id"] for item in summary] == [game]
-    assert client.get("/api/library", headers=auth).json() == []
+    assert len(summary) == 3
+    assert game in {item["game_id"] for item in summary}
+    # The newly seeded revealed purchase is available in the key library,
+    # while sealed and investigated purchases must not expose their keys.
+    before_library = client.get("/api/library", headers=auth).json()
+    assert len(before_library) == 1
     disclosure = client.post(f"/api/orders/{order}/licenses/{game}", headers=auth)
     assert disclosure.status_code == 200, disclosure.text
     library = client.get("/api/library", headers=auth).json()
-    license_key = library[0]["license_key"]
+    license_key = next(item["license_key"] for item in library if item["game_id"] == game)
+    assert len(library) == 2
     requests = []
 
     def handler(request):
@@ -74,15 +79,18 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         messages = payload["messages"]
         assert messages[-3]["role"] == "assistant"
         orders, owned = [json.loads(item["content"]) for item in messages[-2:]]
-        assert [row["order_id"] for row in orders["orders"]] == [order]
+        assert len(orders["orders"]) == 3
+        assert order in {row["order_id"] for row in orders["orders"]}
         assert all(row["order_id"] != other for row in orders["orders"])
-        assert [row["game_id"] for row in owned["games"]] == [game]
-        return model(content="You have one order and one game.")
+        assert {row["game_id"] for row in owned["games"]} == {
+            item["game_id"] for item in library
+        }
+        return model(content="You have three orders and three games.")
 
     with mock_transport(handler):
         result = client.post("/api/ai/chat", headers=auth, json={"message": "What do I own?"})
     assert result.status_code == 200
-    assert result.json()["message"] == "You have one order and one game."
+    assert result.json()["message"] == "You have three orders and three games."
     assert len(requests) == 2
     cid = result.json()["conversation_id"]
     history = client.get(f"/api/ai/conversations/{cid}", headers=auth).json()["messages"]
@@ -381,7 +389,7 @@ def test_natural_language_orders_are_decided_by_model_and_real_tool_data(client)
             assert payload["messages"][-1]["content"] == "dime mis órdenes"
             return model(call("get_orders"))
         data = json.loads(payload["messages"][-1]["content"])
-        assert [x["order_id"] for x in data["orders"]] == [5001]
+        assert {x["order_id"] for x in data["orders"]} == {5001,5002,5005}
         assert "tools" in payload  # subsequent native inference may still offer another tool
         return model(content="Tu pedido es el #5001.")
     with mock_transport(handler):
@@ -527,7 +535,7 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
             if len(observed) == 1:
                 return model(call("get_orders"))
             data = json.loads(payload["messages"][-1]["content"])
-            assert [row["order_id"] for row in data["orders"]] == [5001]
+            assert {row["order_id"] for row in data["orders"]} == {5001,5002,5005}
             return model(content="Tu pedido real es #5001.")
         with mock_transport(handler):
             response = c.post("/api/ai/chat", headers=auth,
