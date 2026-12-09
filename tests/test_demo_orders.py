@@ -102,3 +102,25 @@ def test_reset_restores_three_seed_orders_per_account(environment):
         assert orders[states["sealed"][0]]["items"][0]["first_revealed_at"] is None
         assert orders[states["revealed"][0]]["items"][0]["first_revealed_at"]
         assert orders[states["investigation"][0]]["investigation_started_at"]
+
+
+def test_upgrade_preserves_user_created_order_ids_without_inserting_extra_seeds(environment):
+    _, path = environment
+    # Emulate a database from the earlier two-order seed that already contains
+    # a user-created purchase with an ID reserved by the new demo examples.
+    with sqlite3.connect(path) as db:
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("DELETE FROM order_items WHERE order_id IN (5002,5004,5005,5006)")
+        db.execute("DELETE FROM orders WHERE id IN (5002,5004,5005,5006)")
+        db.execute("""INSERT INTO orders(id,user_id,total_cents,created_at,refund_tracked)
+            VALUES(5004,101,1999,'2026-12-06T12:00:00Z',1)""")
+        db.execute("""INSERT INTO order_items(order_id,game_id,title,price_cents,license_key)
+            VALUES(5004,2005,'Mega Man X Legacy Collection',1999,'LGS-HISTORICAL-KEY')""")
+        db.commit()
+
+    seed_demo(path)
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 3
+        row = db.execute("""SELECT o.user_id,i.game_id,i.license_key
+            FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=5004""").fetchone()
+        assert row == (101,2005,'LGS-HISTORICAL-KEY')
