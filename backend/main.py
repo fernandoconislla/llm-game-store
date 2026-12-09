@@ -25,7 +25,7 @@ from .demo_examples import (ALICE_CATALOG_EXAMPLE, ALICE_GAME_DETAIL_EXAMPLE,
 from .models import (CreateOrderRequest, Error, Game, GameDetail, IssuedLicense, LibraryItem, LibrarySummary,
                      LoginRequest, Order, RefundState, Token, UserProfile)
 from .refunds import refund_order, refund_status
-from .security import check_password, make_license_key, make_token, parse_token
+from .security import check_password, make_license_key, make_token, parse_token, persistent_jwt_secret
 
 IMAGES_PATH = Path(__file__).resolve().parent.parent / "public" / "images"
 BRAND_PATH = Path(__file__).resolve().parent.parent / "public" / "brand"
@@ -61,7 +61,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                seed_demo_data: bool | None = None, reset_secret: str | None = None,
                extra_router_factory=None, extra_startup=None) -> FastAPI:
     db_file = db_path or os.environ.get("SQLITE_PATH", "./data/llm-game-store.sqlite")
-    secret = jwt_secret if jwt_secret is not None else (os.environ.get("JWT_SECRET") or secrets.token_urlsafe(48))
+    secret = jwt_secret if jwt_secret is not None else (os.environ.get("JWT_SECRET") or persistent_jwt_secret(db_file))
     seed = seed_demo_data if seed_demo_data is not None else os.environ.get("SEED_DEMO_DATA", "true").lower() != "false"
     reset_code = reset_secret if reset_secret is not None else os.environ.get("LAB_RESET_SECRET", "")
     if reset_code and len(reset_code) < 32:
