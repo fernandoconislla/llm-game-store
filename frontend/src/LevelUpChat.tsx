@@ -23,7 +23,8 @@ type ChatSync =
       messages:ChatTurn[]; busy:boolean; historyItem?:ConversationSummary };
 
 type Props = { session: Session | null; isOpen: boolean; onExpired: () => void; onMinimize: () => void; onStoreUpdate: () => void;
-  scenarioActivation?: {id:ScenarioId;seq:number;force:boolean}; onScenarioChange?: (id:ScenarioId|undefined)=>void };
+  scenarioActivation?: {id:ScenarioId;seq:number;force:boolean}; onScenarioChange?: (id:ScenarioId|undefined)=>void;
+  onConversationChange?: (id:string|undefined, scenarioId:ScenarioId|undefined)=>void };
 // UI-only IDs, not authentication or security tokens. Avoid crypto.randomUUID(),
 // which is unavailable when the lab is opened at a LAN IP over plain HTTP.
 let nextMessageId = 0;
@@ -100,7 +101,7 @@ const convertMessage = (message: ChatItem): ThreadMessageLike => ({
   content: [{type:'text', text:message.content}],
 });
 
-export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,scenarioActivation,onScenarioChange}: Props) {
+export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,scenarioActivation,onScenarioChange,onConversationChange}: Props) {
   const identity=session?'user:'+session.account.id:'guest';
   const [messages,setMessages]=useState<ChatItem[]>([]);
   const [conversation,setConversation]=useState<string>();
@@ -129,6 +130,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
   const apply=(cid:string|undefined,items:ChatItem[])=>{
     conversationRef.current=cid;setConversation(cid);
     messagesRef.current=items;setMessages(items);
+    onConversationChange?.(cid,currentScenarioRef.current);
     if(cid||items.length)hasStarted.current=true;
   };
   const upsertHistory=(item:ConversationSummary)=>{
