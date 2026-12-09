@@ -5,7 +5,7 @@ type Exchange = {
   method?:string; path?:string; request?:unknown; response?:unknown; status?:number; error?:string;
 };
 type Trace = { id:string; timestamp:string; exchanges:Exchange[] };
-type Props = { token:string; onExpired:()=>void };
+type Props = { token?:string; onExpired:()=>void };
 const DEFAULT_BODY = JSON.stringify({
   model:"mistral:latest",
   messages:[{role:"user",content:"Call the get_orders function now. Do not answer with text."}],
@@ -40,6 +40,7 @@ export function OllamaLab({token,onExpired}:Props) {
   const [promptBusy,setPromptBusy]=useState(false);
   const [promptNotice,setPromptNotice]=useState('');
   async function refresh() {
+    if(!token){setTraces([]);setSelected('');return;}
     try{
       const data=await request<{traces:Trace[]}>('/api/ai/debug/traces',{token});
       setTraces(data.traces);
@@ -56,6 +57,7 @@ export function OllamaLab({token,onExpired}:Props) {
     return()=>clearInterval(timer);
   },[tab,token]);
   async function loadPrompt(){
+    if(!token){setPromptText('');setSavedPrompt('');setPromptSource('default');return;}
     setPromptBusy(true);setError('');setPromptNotice('');
     try{
       const data=await request<{content:string;source:'default'|'custom'}>('/api/ai/debug/system-prompt',{token});
@@ -69,7 +71,7 @@ export function OllamaLab({token,onExpired}:Props) {
     if(tab==='prompt')void loadPrompt();
   },[tab,token]);
   async function changePrompt(restore:boolean){
-    if(promptBusy)return;
+    if(!token||promptBusy)return;
     if(restore&&!window.confirm('Restore the default LevelUp system prompt for this account?'))return;
     setPromptBusy(true);setError('');setPromptNotice('');
     try{
@@ -130,6 +132,7 @@ export function OllamaLab({token,onExpired}:Props) {
     }
   }
   async function clearTraces(){
+    if(!token)return;
     if(!window.confirm('Clear your captured Ollama requests and responses?'))return;
     try{
       const response=await fetch('/api/ai/debug/traces',{method:'DELETE'});
@@ -150,7 +153,7 @@ export function OllamaLab({token,onExpired}:Props) {
       <button type="button" role="tab" aria-selected={tab==='prompt'} className={tab==='prompt'?'active':'secondary'} onClick={()=>{setTab('prompt');setError('');setCopied('')}}>System Prompt</button>
     </div>
     {error&&<p className="notice error" role="alert">{error}</p>}
-    {tab==='prompt'?<div className="ollama-lab-pane ollama-lab-prompt-pane">
+    {tab==='prompt'?!token?<p className="notice">System Prompt settings belong to individual LevelUp accounts. Sign in to view or edit your account’s prompt.</p>:<div className="ollama-lab-pane ollama-lab-prompt-pane">
       <div className="ollama-lab-pane-heading"><h2>LevelUp System Prompt</h2><span>{promptSource==='custom'?'CUSTOM':'DEFAULT'}</span></div>
       <p className="ollama-lab-note">Edit the instructions sent as the system message for your signed-in LevelUp chats. Saved per account and retained after restart. This does not change guest chat, other accounts, or the Repeater request body.</p>
       <label htmlFor="levelup-system-prompt">System prompt</label>
@@ -177,7 +180,7 @@ export function OllamaLab({token,onExpired}:Props) {
           <pre className="ollama-lab-json" aria-live="polite">{busy?'Waiting for Ollama…':formatted(response)}</pre>
         </div>
       </div>
-    </>:<>
+    </>:!token?<p className="notice">Chat Trace contains private order details, prompts and conversation history. Sign in to view traces captured for your account.</p>:<>
       <div className="ollama-lab-trace-actions">
         <p className="ollama-lab-note">Captured automatically for signed-in LevelUp chats. The most recent eight conversations' inference turns are retained in server memory for this account only. No environment toggle required.</p>
         <div className="actions"><button className="secondary" onClick={()=>void refresh()}>Refresh</button><button className="secondary" disabled={!traces.length} onClick={()=>void clearTraces()}>Clear traces</button></div>
