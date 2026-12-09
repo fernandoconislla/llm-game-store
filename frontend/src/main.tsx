@@ -183,15 +183,22 @@ function LicenseReveal({session,order,game,initialReveal,onExpired}:{session:Ses
       if(!controller.signal.aborted)setWaiting(false);
     }
   }
-  return <div className="license-reveal">
-    {firstReveal&&<p>Revealed on {day(firstReveal)}</p>}
-    {confirmReveal?<><p>This key cannot qualify for an automatic refund once revealed.</p><div className="actions">
+  return <section className="order-license" aria-label="Activation key">
+    <div className="order-license-info">
+      <div className="order-license-symbol" aria-hidden="true">⌁</div>
+      <div className="order-license-label">
+        <strong>Activation key</strong>
+        <span>{firstReveal?'Revealed on '+day(firstReveal):'Not revealed yet'}</span>
+      </div>
+      {!confirmReveal&&<button type="button" className="secondary order-license-toggle" disabled={waiting} aria-expanded={!!keys} onClick={()=>void toggle()}>{waiting?'Loading…':keys?'Hide key':firstReveal?'Show key':'Reveal key'}</button>}
+    </div>
+    {confirmReveal&&<div className="order-license-confirm"><p>Revealing this key makes the purchase ineligible for an automatic refund.</p><div className="actions">
       <button type="button" disabled={waiting} onClick={()=>void toggle(true)}>{waiting?'Revealing…':'Confirm reveal'}</button>
       <button type="button" className="secondary" disabled={waiting} onClick={()=>setConfirmReveal(false)}>Cancel</button>
-    </div></>:<button type="button" className="secondary" disabled={waiting} aria-expanded={!!keys} onClick={()=>void toggle()}>{waiting?'Loading key…':keys?'Hide license key':firstReveal?'Show license key':'Reveal license key'}</button>}
-    {keys&&<ul aria-label="Activation keys">{keys.map((item,i)=><li key={i}><span>{item.platform}: </span><code>{item.license_key}</code></li>)}</ul>}
+    </div></div>}
+    {keys&&<div className="order-license-keys">{keys.map((item,i)=><div className="order-license-value" key={i}><span>{item.platform}</span><code>{item.license_key}</code></div>)}</div>}
     {error&&<ErrorNotice error={error}/>}
-  </div>;
+  </section>;
 }
 function RefundControls({session,order,onExpired,onRefund}:{session:Session;order:Order;onExpired:AuthRequired;onRefund:()=>void}) {
   const [result,setResult]=useState<RefundState>();
@@ -212,12 +219,12 @@ function RefundControls({session,order,onExpired,onRefund}:{session:Session;orde
       if(!controller.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else{setError(message(e));setResult(undefined);}}
     } finally {requestRef.current=null;if(!controller.signal.aborted)setPending(false);}
   }
-  if(order.refunded_at||result?.status==='REFUNDED')return <p className="notice">Refunded · Credit {price(order.total)}</p>;
-  return <div className="refund-controls">
-    {result?.status==='ELIGIBLE'?<><p>Refund credit: {price(result.amount_cents/100)}.</p>
+  if(order.refunded_at||result?.status==='REFUNDED')return <div className="order-refund-state" role="status">Refund completed <strong>{price(order.total)} credit</strong></div>;
+  return <div className="refund-controls order-refund-controls">
+    {result?.status==='ELIGIBLE'?<div className="order-refund-confirm"><p>Refund credit: <strong>{price(result.amount_cents/100)}</strong></p>
       <div className="actions"><button type="button" disabled={pending} onClick={()=>void run(true)}>Confirm refund</button>
-      <button type="button" className="secondary" disabled={pending} onClick={()=>setResult(undefined)}>Cancel</button></div></>:
-      <button type="button" className="secondary" disabled={pending} onClick={()=>void run()}>Request Refund</button>}
+      <button type="button" className="secondary" disabled={pending} onClick={()=>setResult(undefined)}>Cancel</button></div></div>:
+      <button type="button" className="secondary order-refund-button" disabled={pending} onClick={()=>void run()}>Request refund</button>}
     {result?.status==='NOT_ELIGIBLE'&&<p role="status">{result.reason}</p>}
     {error&&<ErrorNotice error={error}/>}
   </div>;
@@ -232,18 +239,31 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
     <Resource resource={resource} label="orders">{orders=>{
       const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):orders;
       return visible.length?<div className="list-stack">{visible.map(order=><article className="list-card order-card" key={order.id}>
-        <div className="list-heading">
-          <h2>{selectedOrderId?'Order #'+order.id:<a href={'#/orders/'+order.id}>Order #{order.id}</a>}</h2>
-          <span className="price">{price(order.total)}</span>
+        <div className="order-card-header">
+          <div className="order-heading-group">
+            <span className="order-overline">ORDER DETAILS</span>
+            <h2>{selectedOrderId?'Order #'+order.id:<a href={'#/orders/'+order.id}>Order #{order.id}</a>}</h2>
+            <span className="order-date">{day(order.created_at)}</span>
+          </div>
+          <div className="order-summary-end">
+            <span className="order-status" data-status={order.refunded_at?'refunded':'purchased'}>{order.refunded_at?'Refunded':'✓ Purchased'}</span>
+            <div className="order-total"><span>Order total</span><strong>{price(order.total)}</strong></div>
+          </div>
         </div>
-        <p className="order-date">{day(order.created_at)} · {order.refunded_at?'Refunded':'Purchased'}</p>
-        <ul>{order.items.map((item,i)=><li key={i}>
-          <div className="order-item-details"><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span></div>
-          {order.refunded_at?<p className="ollama-lab-note">License unavailable — order refunded.</p>:
+        <div className="order-products">{order.items.map((item,i)=><div className="order-product" key={i}>
+          <div className="order-product-row">
+            <div className="order-game-icon" aria-hidden="true">▣</div>
+            <div className="order-game-info"><a href={'#/games/'+item.game_id}>{item.title}</a><span>PC · Digital activation key</span></div>
+            <strong className="order-game-price">{price(item.price)}</strong>
+          </div>
+          {order.refunded_at?<div className="order-license-unavailable">Activation key unavailable — order refunded.</div>:
             <LicenseReveal key={order.id+'-'+item.game_id} session={session} order={order.id}
               game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired}/>}
-        </li>)}</ul>
-        <RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/>
+        </div>)}</div>
+        <div className="order-card-footer">
+          <span>Need assistance with this order?</span>
+          <RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/>
+        </div>
       </article>)}</div>:<p className="notice">{selectedOrderId?'Order not found in your account.':'You haven’t placed any orders yet.'}</p>;
     }}</Resource>
   </section>;
