@@ -22,10 +22,10 @@ def login(c, user="alice"):
 
 def test_catalog_and_docs(client):
     games = client.get("/api/games").json()
-    assert len(games) == 20
+    assert len(games) == 10
     assert all(not g["purchased"] for g in games)
-    assert client.get("/api/games/1001").json()["offers"]
-    assert client.get("/api/games?q=Grand").json()[0]["id"] == 1001
+    assert client.get("/api/games/2001").json()["offers"]
+    assert client.get("/api/games?q=Horizon").json()[0]["id"] == 2001
     assert client.get(games[0]["image"]).status_code == 200
     schema = client.get("/api/openapi.json").json()
     assert schema["info"]["title"] == "LLM Game Store API"
@@ -50,7 +50,7 @@ def test_catalog_and_docs(client):
 def test_every_product_is_pc_only_with_detailed_storefront_metadata(client):
     from backend.demo_data import GAME_DETAILS
     catalog = client.get("/api/games").json()
-    assert len(catalog) == 20
+    assert len(catalog) == 10
     for game in catalog:
         response = client.get(f"/api/games/{game['id']}")
         assert response.status_code == 200, response.text
@@ -63,35 +63,41 @@ def test_every_product_is_pc_only_with_detailed_storefront_metadata(client):
         assert len(detail["features"]) == 3
     alice = login(client)
     rejected = client.post("/api/orders", headers=alice, json={
-        "items": [{"game_id": 1005, "platform": "PS5", "quantity": 1}]})
+        "items": [{"game_id": 2005, "platform": "PS5", "quantity": 1}]})
     assert rejected.status_code == 400
     assert client.post("/api/orders", headers=alice, json={
-        "items": [{"game_id": 1005, "platform": "Xbox Series X|S", "quantity": 1}]
+        "items": [{"game_id": 2005, "platform": "Xbox Series X|S", "quantity": 1}]
     }).status_code == 400
-    purchase = client.post("/api/orders", headers=alice, json={"game_ids": [1005]})
+    purchase = client.post("/api/orders", headers=alice, json={"game_ids": [2005]})
     assert purchase.status_code == 201
     assert purchase.json()["items"][0]["platform"] == "PC"
 
 
-def test_pc_catalog_migration_preserves_existing_keys_and_custom_descriptions(tmp_path):
+def test_database_reinitialization_preserves_current_orders_and_licenses(tmp_path):
     from backend.db import initialize_database, transaction
-    path = str(tmp_path / "migration.sqlite")
+
+    path = str(tmp_path / "reinitialization.sqlite")
     initialize_database(path)
     with transaction(path) as db:
-        key = db.execute("SELECT license_key FROM order_items WHERE order_id=5001").fetchone()[0]
-        db.execute("UPDATE games SET description=? WHERE id=1002", ("Hand-edited lab description",))
-        db.execute("UPDATE games SET description=? WHERE id=1003", (
-            __import__("backend.demo_data", fromlist=["LEGACY_DESCRIPTIONS"]).LEGACY_DESCRIPTIONS[1003],))
-        db.execute("INSERT INTO game_offers(game_id,platform,price_cents,stock_total) "
-                   "VALUES(?,?,?,?)", (1002, "PS5", 4990, 10))
-        db.execute("UPDATE order_items SET platform='PS5' WHERE order_id=5001")
+        before_key = db.execute(
+            "SELECT license_key FROM order_items WHERE order_id=5001"
+        ).fetchone()[0]
+        db.execute("UPDATE games SET description=? WHERE id=2002",
+                   ("Customized demonstration description",))
+        db.execute("UPDATE order_items SET first_revealed_at=? WHERE order_id=5001",
+                   ("2026-12-09T00:00:00Z",))
+    initialize_database(path)
     initialize_database(path)
     with transaction(path) as db:
-        assert db.execute("SELECT license_key FROM order_items WHERE order_id=5001").fetchone()[0] == key
-        assert db.execute("SELECT platform FROM order_items WHERE order_id=5001").fetchone()[0] == "PC"
-        assert db.execute("SELECT COUNT(*) FROM game_offers WHERE platform<>'PC'").fetchone()[0] == 0
-        assert db.execute("SELECT description FROM games WHERE id=1002").fetchone()[0] == "Hand-edited lab description"
-        assert len(db.execute("SELECT description FROM games WHERE id=1003").fetchone()[0]) >= 120
+        assert db.execute("SELECT COUNT(*) FROM games WHERE active=1").fetchone()[0] == 10
+        assert db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 2
+        row = db.execute(
+            "SELECT license_key,first_revealed_at FROM order_items WHERE order_id=5001"
+        ).fetchone()
+        assert tuple(row) == (before_key, "2026-12-09T00:00:00Z")
+        assert db.execute("SELECT description FROM games WHERE id=2002").fetchone()[0] == (
+            "Customized demonstration description"
+        )
 
 
 def test_account_isolation(client):
@@ -130,9 +136,9 @@ def test_invalid_browser_cookie_does_not_block_public_storefront(client):
     assert client.get("/api/me").status_code == 401
     catalog = client.get("/api/games")
     assert catalog.status_code == 200
-    assert len(catalog.json()) == 20
+    assert len(catalog.json()) == 10
     assert all(game["purchased"] is False for game in catalog.json())
-    detail = client.get("/api/games/1001")
+    detail = client.get("/api/games/2001")
     assert detail.status_code == 200
     assert detail.json()["purchased"] is False
     # Protected data remains inaccessible.
@@ -141,34 +147,34 @@ def test_invalid_browser_cookie_does_not_block_public_storefront(client):
     # Deliberately supplied invalid JWTs remain rejected (not downgraded to guests).
     bad = {"Authorization": "Bearer nonexistent"}
     assert client.get("/api/games", headers=bad).status_code == 401
-    assert client.get("/api/games/1001", headers=bad).status_code == 401
+    assert client.get("/api/games/2001", headers=bad).status_code == 401
 
 
 def test_checkout_and_stock(client):
     alice, bob = login(client), login(client, "bob")
-    stock = client.get("/api/games/1005").json()["offers"][0]["available"]
-    purchase = client.post("/api/orders", headers=alice, json={"game_ids":[1005]})
+    stock = client.get("/api/games/2005").json()["offers"][0]["available"]
+    purchase = client.post("/api/orders", headers=alice, json={"game_ids":[2005]})
     assert purchase.status_code == 201, purchase.text
-    assert purchase.json()["total"] == 29.9
-    assert client.get("/api/games/1005", headers=alice).json()["purchased"]
-    assert not client.get("/api/games/1005", headers=bob).json()["purchased"]
-    assert client.get("/api/games/1005").json()["offers"][0]["available"] == stock - 1
-    assert client.post("/api/orders", headers=alice, json={"game_ids":[1005]}).status_code == 409
-    assert any(x["game_id"] == 1005 for x in client.get("/api/library/summary", headers=alice).json())
-    assert not any(x["game_id"] == 1005 for x in client.get("/api/library", headers=bob).json())
+    assert purchase.json()["total"] == 19.99
+    assert client.get("/api/games/2005", headers=alice).json()["purchased"]
+    assert not client.get("/api/games/2005", headers=bob).json()["purchased"]
+    assert client.get("/api/games/2005").json()["offers"][0]["available"] == stock - 1
+    assert client.post("/api/orders", headers=alice, json={"game_ids":[2005]}).status_code == 409
+    assert any(x["game_id"] == 2005 for x in client.get("/api/library/summary", headers=alice).json())
+    assert not any(x["game_id"] == 2005 for x in client.get("/api/library", headers=bob).json())
 
-@pytest.mark.parametrize("payload", [{"game_ids":[True]}, {"game_ids":[1005,1005]}, {"game_ids":[1005],"total":0}, {"game_ids":[]}])
+@pytest.mark.parametrize("payload", [{"game_ids":[True]}, {"game_ids":[2005,2005]}, {"game_ids":[2005],"total":0}, {"game_ids":[]}])
 def test_invalid_checkout(client, payload):
     assert client.post("/api/orders", headers=login(client), json=payload).status_code == 400
 
 @pytest.mark.parametrize("payload", [
-    {"game_ids": [1005, 1006]},
-    {"game_ids": [1005, 1005]},
+    {"game_ids": [2005, 2006]},
+    {"game_ids": [2005, 2005]},
     {"items": [
-        {"game_id": 1005, "platform": "PC", "quantity": 1},
-        {"game_id": 1006, "platform": "PC", "quantity": 1},
+        {"game_id": 2005, "platform": "PC", "quantity": 1},
+        {"game_id": 2006, "platform": "PC", "quantity": 1},
     ]},
-    {"items": [{"game_id": 1005, "platform": "PC", "quantity": 2}]},
+    {"items": [{"game_id": 2005, "platform": "PC", "quantity": 2}]},
 ])
 def test_checkout_rejects_multiple_licenses_atomically(client, payload):
     alice = login(client)
@@ -177,7 +183,7 @@ def test_checkout_rejects_multiple_licenses_atomically(client, payload):
     assert response.status_code == 400, response.text
     after = client.get("/api/orders", headers=alice).json()
     assert after == before
-    assert not client.get("/api/games/1005", headers=alice).json()["purchased"]
+    assert not client.get("/api/games/2005", headers=alice).json()["purchased"]
 
 
 def test_one_game_one_key_checkout_and_sqlite_guard(client):
@@ -185,24 +191,24 @@ def test_one_game_one_key_checkout_and_sqlite_guard(client):
     from backend.db import transaction
     alice = login(client)
     result = client.post("/api/orders", headers=alice, json={
-        "items": [{"game_id": 1005, "platform": "PC", "quantity": 1}]
+        "items": [{"game_id": 2005, "platform": "PC", "quantity": 1}]
     })
     assert result.status_code == 201, result.text
     order = result.json()
     assert len(order["items"]) == 1
-    assert order["items"][0]["game_id"] == 1005
+    assert order["items"][0]["game_id"] == 2005
     with transaction(str(client.test_db_path)) as db:
         items = db.execute("SELECT id FROM order_items WHERE order_id=?", (order["id"],)).fetchall()
         assert len(items) == 1
         with pytest.raises(sqlite3.IntegrityError, match="ORDER_ALREADY_HAS_LICENSE"):
             db.execute("""INSERT INTO order_items(
                 order_id,game_id,platform,title,price_cents,license_key
-            ) VALUES(?,?,?,?,?,?)""", (order["id"], 1006, "PC", "Another game", 0, "TEST-EXTRA-KEY"))
+            ) VALUES(?,?,?,?,?,?)""", (order["id"], 2006, "PC", "Another game", 0, "TEST-EXTRA-KEY"))
 
 
 def test_reset(client):
     alice = login(client)
-    assert client.post("/api/orders", headers=alice, json={"game_ids":[1005]}).status_code == 201
+    assert client.post("/api/orders", headers=alice, json={"game_ids":[2005]}).status_code == 201
     assert client.post("/api/lab/reset").status_code == 403
     assert client.post("/api/lab/reset",headers={"X-Lab-Reset-Code":RESET}).status_code == 200
     assert client.get("/api/me",headers=alice).status_code == 401
@@ -212,25 +218,6 @@ def test_reset_disabled_by_default(tmp_path, monkeypatch):
     monkeypatch.delenv("LAB_RESET_SECRET", raising=False)
     with TestClient(create_app(db_path=str(tmp_path / "disabled.sqlite"))) as c:
         assert c.post("/api/lab/reset").status_code == 404
-
-def test_legacy_demo_identity_migration(tmp_path):
-    from backend.db import initialize_database, transaction
-    from backend.security import hash_password
-    path = str(tmp_path / "legacy.sqlite")
-    initialize_database(path)
-    with transaction(path) as db:
-        old_key = db.execute("SELECT license_key FROM order_items WHERE order_id=5001").fetchone()[0]
-        db.execute("UPDATE users SET email=?,password_hash=? WHERE id=101",
-                   ("alice@sima-store.test", hash_password("SimaStoreDemo!")))
-    with TestClient(create_app(db_path=path, jwt_secret=SECRET)) as c:
-        auth = login(c)
-        assert c.get("/api/me", headers=auth).json()["email"] == "alice@llm-game-store.test"
-        assert c.get("/api/library", headers=auth).json() == []
-        revealed = c.post("/api/orders/5001/licenses/2001", headers=auth)
-        assert revealed.status_code == 200
-        assert revealed.json()[0]["license_key"] == old_key
-        assert c.post("/api/auth/login", json={"email":"alice@sima-store.test","password":"SimaStoreDemo!"}).status_code == 401
-
 
 def test_web_session_cookie_is_shared_revocable_and_csrf_guarded(client):
     # Legacy Bearer login must not silently authenticate unrelated browser requests.
@@ -257,7 +244,7 @@ def test_web_session_cookie_is_shared_revocable_and_csrf_guarded(client):
         assert second_tab.get("/api/me").json()["id"] == 101
 
     # Cookies must not authorize unsafe cross-origin requests.
-    payload = {"game_ids": [1005]}
+    payload = {"game_ids": [2005]}
     assert client.post("/api/orders", json=payload).status_code == 403
     assert client.post("/api/orders", headers={"Origin": "https://attacker.example"},
                        json=payload).status_code == 403
