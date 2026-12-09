@@ -94,7 +94,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     assert.equal(await page.locator('.scenario-nav-glyph').first().textContent(),'LLM01');
     assert.equal(await brand.count(),1,'rail brand must not unmount on collapse');
-    assert.equal(await title.count(),10,'module titles must not unmount on collapse');
+    assert.equal(await page.locator('.scenario-module-title').count(),10,'module titles must not unmount on collapse');
     assert.equal(await brand.isVisible(),false,'collapsed labels must be visually hidden');
     assert.equal(await page.evaluate(({brand,title})=>
       document.contains(brand)&&document.contains(title),{brand:brandNode,title:titleNode}),true,
