@@ -130,7 +130,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
 
     @router.post("/conversations", response_model=ChatResponse,
                  response_model_exclude_none=True, status_code=201,
-                 summary="Start a conversation with an LLM-generated greeting",
+                 summary="Start a conversation with an immediate personalized greeting",
                  responses={code: {"model": Error} for code in (401, 409, 429, 502, 503, 504)})
     async def start_conversation(data: StartConversationRequest = StartConversationRequest(),
                                  identity=Depends(auth_dependency)):

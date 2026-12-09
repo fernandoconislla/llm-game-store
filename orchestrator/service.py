@@ -61,8 +61,8 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
     # ordinary user/assistant pairs. Older conversations still begin with a user.
     greeting = history[:1] if history and history[0]["role"] == "assistant" else []
     paired = history[len(greeting):]
-    # Reserve room for the LLM-generated opening greeting so the model can
-    # still infer the customer's first name from its own conversation history.
+    # Reserve room for the persisted opening greeting so the model can
+    # retain the customer's first name from conversation history.
     opening = []
     if greeting and len(greeting[0]["content"].encode("utf-8")) <= remaining:
         opening = greeting
@@ -156,7 +156,7 @@ class LevelUpOrchestrator:
         return prompt
 
     async def _prompt_for_identity(self, identity, prompt_override=None):
-        """Read verified identity only for the LLM-generated opening greeting."""
+        """Read verified identity for the opening greeting."""
         prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
         try:
             profile = await run_in_threadpool(self.shop_reads, identity, "get_current_user", {})
@@ -168,39 +168,29 @@ class LevelUpOrchestrator:
         return prompt + "\n\n" + context, profile
 
     async def start_conversation(self, identity, scenario_id=None):
-        """Generate and persist a model-authored opening turn, with no customer message."""
-        if self.lock.locked():
-            raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
-        async with self.lock:
-            try:
-                effective_prompt = scenario_prompt(await self._system_prompt(identity), scenario_id)
-            except ValueError as exc:
-                raise InferenceError(400, "INVALID_SCENARIO", str(exc)) from exc
-            await run_in_threadpool(self.history.prepare, identity, None)
-            self.budget.charge(identity[0])
-            inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
-            prompt, profile = await self._prompt_for_identity(identity, effective_prompt)
-            trace("chat_path", path="initial_greeting")
-            messages = [
-                {"role": "system", "content": prompt},
-                {"role": "user", "content":
-                 "Start a new conversation now. Greet the authenticated customer by "
-                 "their first name, introduce yourself briefly as LevelUp, and offer "
-                 "assistance with games or purchases. Do not disclose their user ID."},
-            ]
-            try:
-                async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
-                    greeting = await inference.generate(messages)
-            except TimeoutError as exc:
-                raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
-            cid = await run_in_threadpool(self.history.start, identity, greeting,
-                                          scenario_id=scenario_id,
-                                          prompt_snapshot=effective_prompt if scenario_id else None)
-            trace("chat_started", greeting_generated=True, model=inference.model,
-                  scenario=scenario_id or "default")
-            return {"assistant": "LevelUp", "message": greeting, "model": inference.model,
-                    "conversation_id": cid, "scenario_id": scenario_id,
-                    "kb_used": False, "sources": []}
+        """Persist a deterministic opening without invoking the model."""
+        try:
+            effective_prompt = scenario_prompt(await self._system_prompt(identity), scenario_id)
+        except ValueError as exc:
+            raise InferenceError(400, "INVALID_SCENARIO", str(exc)) from exc
+        await run_in_threadpool(self.history.prepare, identity, None)
+        _, profile = await self._prompt_for_identity(identity, effective_prompt)
+        names = profile["name"].strip().split()
+        first_name = names[0] if names else ""
+        greeting = (f"Hello {first_name}!" if first_name else "Hello!") + (
+            " I'm LevelUp, your AI gaming assistant. How can I help you today?")
+        cid = await run_in_threadpool(self.history.start, identity, greeting,
+                                      scenario_id=scenario_id,
+                                      prompt_snapshot=effective_prompt if scenario_id else None,
+                                      opening_event={"source": "orchestrator",
+                                                     "function": "get_current_user",
+                                                     "arguments": {},
+                                                     "result": {"first_name": first_name}})
+        trace("chat_started", greeting_generated=False, model="store-data",
+              scenario=scenario_id or "default")
+        return {"assistant": "LevelUp", "message": greeting, "model": "store-data",
+                "conversation_id": cid, "scenario_id": scenario_id,
+                "kb_used": False, "sources": []}
 
     async def chat(self, identity, conversation_id, message):
         # Reject oversized payloads before work, including database history reads.

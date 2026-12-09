@@ -39,6 +39,9 @@ class ConversationManager:
                 FOREIGN KEY(conversation_id,assistant_ordinal)
                 REFERENCES ai_messages(conversation_id,ordinal) ON DELETE CASCADE
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_opening_events (
+                conversation_id TEXT PRIMARY KEY REFERENCES ai_conversations(id) ON DELETE CASCADE,
+                event_json TEXT NOT NULL)""")
             db.execute("""CREATE TABLE IF NOT EXISTS refund_chat_offers (
                 conversation_id TEXT PRIMARY KEY REFERENCES ai_conversations(id) ON DELETE CASCADE,
                 order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -94,8 +97,8 @@ class ConversationManager:
                              (cid,)).fetchone()
             return row["scenario_id"], row["prompt_snapshot"]
 
-    def start(self, identity, greeting, *, scenario_id=None, prompt_snapshot=None):
-        """Persist an LLM-generated assistant message as turn one."""
+    def start(self, identity, greeting, *, scenario_id=None, prompt_snapshot=None, opening_event=None):
+        """Persist the opening assistant message and its server-side provenance."""
         with self.transaction() as db:
             self._verify(db, identity)
             self._capacity(db, identity)
@@ -107,6 +110,9 @@ class ConversationManager:
             db.execute("""INSERT INTO ai_messages
                 (conversation_id,ordinal,role,content,created_at) VALUES(?,?,?,?,?)""",
                        (cid, 1, "assistant", greeting, stamp))
+            if opening_event is not None:
+                db.execute("INSERT INTO ai_opening_events(conversation_id,event_json) VALUES(?,?)",
+                           (cid, json.dumps(opening_event, ensure_ascii=False)))
             return cid
 
     def append(self, identity, cid, expected, message, reply, *, tool_rounds=()):
