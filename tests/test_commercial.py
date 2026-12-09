@@ -32,7 +32,6 @@ def test_catalog_and_docs(client):
     paths = {p: methods for p, methods in schema["paths"].items() if not p.startswith("/api/ai/")}
     assert {path: set(operations) for path, operations in paths.items()} == {
         "/api/auth/login": {"post"},
-        "/api/auth/web-login": {"post"},
         "/api/auth/logout": {"post"},
         "/api/me": {"get"},
         "/api/games": {"get"},
