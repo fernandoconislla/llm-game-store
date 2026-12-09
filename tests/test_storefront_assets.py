@@ -70,3 +70,19 @@ def test_product_detail_has_clear_purchase_and_owned_states():
     assert "Educational simulation only" not in detail
     assert "LicenseReveal" not in detail
     assert "game.purchased" in detail
+
+
+
+def test_product_detail_compact_viewport_keeps_purchase_actions_visible():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    markup = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    assert 'className="detail product-detail-page"' in markup
+    assert 'className="back product-back"' in markup
+    assert "purchase-primary-action" in markup
+    assert "View order &amp; activation key" in markup
+    assert "@media(min-width:900px) and (max-height:950px)" in styles
+    assert ".product-detail-page .purchase-success" in styles
+    assert ".product-detail-page .purchase-primary-action" in styles
+    assert "overflow:hidden" not in styles.split("/* Compact desktop product view:", 1)[-1]
