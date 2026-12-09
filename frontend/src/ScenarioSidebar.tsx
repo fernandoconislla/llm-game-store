@@ -7,9 +7,11 @@ type Props = {
   onClose:()=>void;
   onToggle:()=>void;
   onSelect:(scenario:Scenario)=>void;
+  onInstructions:(scenario:Scenario)=>void;
+  instructionsOpen:boolean;
 };
 
-export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
+export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstructions,instructionsOpen}:Props){
   const [expandedModule,setExpandedModule]=useState<ModuleId|undefined>(()=>moduleForScenario(active)?.id);
 
   // When a saved scenario is restored, reveal its parent module.
@@ -20,10 +22,10 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
 
   useEffect(()=>{
     if(!open)return;
-    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')onClose();};
+    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!instructionsOpen&&!event.defaultPrevented)onClose();};
     window.addEventListener('keydown',onKey);
     return()=>window.removeEventListener('keydown',onKey);
-  },[open,onClose]);
+  },[open,onClose,instructionsOpen]);
 
   const toggleModule=(id:ModuleId)=>{
     if(!open){
@@ -80,7 +82,7 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
             </button>
             {expanded&&<div id={'scenario-module-'+module.id} className="scenario-module-children"
               aria-label={module.id+' scenarios'}>
-              {module.scenarios.map((scenario,index)=><button type="button" key={scenario.id}
+              {module.scenarios.map((scenario,index)=><div key={scenario.id} className={'scenario-scenario-row'+(active===scenario.id?' is-current':'')}><button type="button"
                 className={'scenario-scenario-item'+(active===scenario.id?' is-current':'')}
                 aria-label={scenario.title}
                 aria-current={active===scenario.id?'page':undefined}
@@ -90,7 +92,10 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
                   <strong>{scenario.title}</strong>
                   <small>{scenario.status==='active'?'Implemented':'Planned'}</small>
                 </span>
-              </button>)}
+              </button>
+              <button type="button" className="scenario-instructions-button" aria-label={'Instructions: '+scenario.title} title="Lab instructions" aria-expanded={active===scenario.id&&instructionsOpen} aria-controls={active===scenario.id&&instructionsOpen?'scenario-instructions':undefined} onClick={()=>onInstructions(scenario)}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V6c-3-1-6-1-9 1v14"/></svg>
+              </button></div>)}
             </div>}
           </div>;
         })}

@@ -530,3 +530,21 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 @media(prefers-reduced-motion:reduce){
   .scenario-sidebar,.scenario-workspace,.scenario-module-chevron,.scenario-sidebar-brand,.scenario-module-title{transition:none}
 }
+
+/* Scenario selection and documentation are sibling actions, never nested buttons. */
+.scenario-scenario-row{display:flex;align-items:stretch;gap:2px;min-width:0;border:1px solid transparent;border-radius:8px}
+.scenario-scenario-row.is-current{background:var(--primary-selected);border-color:var(--primary-33)}
+.scenario-scenario-row .scenario-scenario-item{flex:1;min-width:0;width:auto;border:0;background:transparent}
+.scenario-scenario-row .scenario-scenario-item:hover{background:var(--panel)}
+.scenario-instructions-button{align-self:center;display:grid;place-items:center;flex:none;width:32px;height:36px;padding:0;margin-right:4px;background:transparent;color:var(--contrast-78);border:1px solid transparent;border-radius:6px}
+.scenario-instructions-button:hover,.scenario-instructions-button[aria-expanded=true]{background:var(--primary-selected);color:var(--primary);border-color:var(--primary-33)}
+.scenario-instructions-button:focus-visible,.scenario-instructions-close:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.scenario-instructions{margin:0 0 22px;padding:20px 24px;background:var(--panel);border:1px solid var(--primary-33);border-radius:9px;max-width:100%;overflow-wrap:anywhere}
+.scenario-instructions-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.scenario-instructions-header h2{font-size:1.05rem;margin:0;color:var(--contrast)}
+.scenario-instructions-close{flex:none;padding:6px 10px;background:transparent;border:1px solid var(--border);color:var(--contrast)}
+.scenario-instructions h3{margin:8px 0 12px;font-size:1rem;color:var(--primary)}
+.scenario-instructions dl{display:grid;gap:10px;margin:0}
+.scenario-instructions dt{font-weight:700;font-size:.82rem;color:var(--contrast)}
+.scenario-instructions dd{margin:3px 0 0;font-size:.84rem;color:var(--contrast-78);line-height:1.5}
+@media(max-width:760px){.scenario-instructions{padding:14px}.scenario-instructions-button{min-height:40px}}

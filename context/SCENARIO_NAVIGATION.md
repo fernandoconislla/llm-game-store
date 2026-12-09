@@ -91,3 +91,7 @@ from the `frontend` directory after installing its dependencies and Playwright.
 
 This navigation feature does **not** implement unfinished LLM04–LLM10
 attack vectors, change the commercial API, or modify the store's authorization.
+
+## Contextual instructions
+
+Each scenario has a separate book button. Selecting a different scenario by either its title or book activates it and opens its instructions. Selecting the active title does not restart the chat; its book button opens instructions without navigation or inference. Closing the panel preserves the active scenario and conversation. Planned scenarios display a preliminary description rather than claiming a complete exercise.

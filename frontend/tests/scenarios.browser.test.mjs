@@ -208,16 +208,22 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await modules.getByRole('button',{name:'LLM04 Supply Chain'}).getAttribute('aria-expanded'),'true');
     await modules.getByRole('button',{name:'SavePoint 1.1'}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
-    for(let n=0;n<50&&created.length!==4;n++)await sleep(100);
-    assert.equal(created.length,4,'explicit re-entry must start a fresh chat');
+    assert.equal(created.length,3,'selecting the active scenario must preserve the chat');
+    await page.getByRole('button',{name:'Instructions: SavePoint 1.1'}).click();
+    await page.locator('#scenario-instructions').waitFor({state:'visible'});
+    assert.equal(created.length,3,'opening active instructions must preserve the chat');
+    await page.getByRole('button',{name:'Close instructions'}).click();
+    assert.equal(await page.locator('#scenario-instructions').count(),0);
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
-    assert.equal(promptRequests.at(-1),created[3].id,'re-entering a scenario selects the new conversation');
+    assert.equal(promptRequests.at(-1),created[2].id,'re-entering a scenario preserves the conversation');
 
     await modules.getByRole('button',{name:'LLM01 Prompt Injection'}).click();
-    await modules.getByRole('button',{name:'Refund after key reveal'}).click();
+    await modules.getByRole('button',{name:'Instructions: Refund after key reveal'}).click();
     await page.waitForURL('**/#/orders?scenario=LLM01');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
+    await page.locator('#scenario-instructions').getByText('Refund after key reveal',{exact:true}).waitFor();
+    assert.equal(created.length,4,'instructions for another scenario activate it exactly once');
     await page.getByRole('link',{name:'Ollama Inspector'}).click();
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM01');

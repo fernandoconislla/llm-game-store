@@ -1,6 +1,7 @@
 import { LevelUpChat } from './LevelUpChat';
 import { ScenarioSidebar } from './ScenarioSidebar';
-import { sceneHash, scenarioFromHash, type Scenario, type ScenarioId } from './scenarios';
+import { ScenarioInstructions } from './ScenarioInstructions';
+import { findScenario, sceneHash, scenarioFromHash, type Scenario, type ScenarioId } from './scenarios';
 import { OllamaLab } from './OllamaLab';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -492,6 +493,7 @@ function App(){
     catch{ /* The menu still works when storage is unavailable. */ }
   },[scenarioMenuOpen]);
   const [activeScenario,setActiveScenario]=useState<ScenarioId|undefined>(()=>scenarioFromHash(location.hash)?.id);
+  const [instructionsOpen,setInstructionsOpen]=useState(()=>Boolean(scenarioFromHash(location.hash)));
   const [activeConversation,setActiveConversation]=useState<{id?:string;scenarioId?:ScenarioId}>({});
   const onConversationChange=useCallback((id:string|undefined,scenarioId:ScenarioId|undefined)=>{
     setActiveConversation(previous=>previous.id===id&&previous.scenarioId===scenarioId?previous:{id,scenarioId});
@@ -504,12 +506,25 @@ function App(){
   });
   const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
   const chooseScenario=(scenario:Scenario)=>{
+    if(scenario.id===activeScenario)return;
+    setInstructionsOpen(true);
     selectionCounter.current+=1;
     setActiveScenario(scenario.id);
     setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
     setChatOpen(true);
     location.hash=sceneHash(scenario);
   };
+  const showInstructions=(scenario:Scenario)=>{
+    chooseScenario(scenario);
+    setInstructionsOpen(true);
+    if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
+  };
+  useEffect(()=>{
+    if(!instructionsOpen)return;
+    const close=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();setInstructionsOpen(false);}};
+    window.addEventListener('keydown',close);
+    return()=>window.removeEventListener('keydown',close);
+  },[instructionsOpen]);
   const [revision,setRevision]=useState(0);
   const onStoreUpdate=useCallback(()=>setRevision(v=>v+1),[]);
   useEffect(()=>{
@@ -540,7 +555,7 @@ function App(){
   function signedIn(value:Session){setStorageWarning(!storeAuthToken(value.token));setSession(value);setRestoreFailure('');setRestoringSession(false);location.hash=returnRoute.current;returnRoute.current=landingRoute;}
   function signOut(){
     // JWT logout is client-side; the backend cannot revoke individual issued tokens.
-    clearAuthToken();setStorageWarning(false);setSession(null);setRestoreFailure('');setChatOpen(true);location.hash=landingRoute;
+    clearAuthToken();setStorageWarning(false);setSession(null);setRestoreFailure('');setInstructionsOpen(false);setChatOpen(true);location.hash=landingRoute;
   }
   if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')return <main className="auth-panel" aria-busy="true">
     <h1>Restoring session</h1>
@@ -549,7 +564,7 @@ function App(){
   return <>
     <div ref={scenarioLayoutRef} className={'scenario-app-layout'+(scenarioMenuOpen?' is-expanded':'')}>
       <ScenarioSidebar open={scenarioMenuOpen} active={activeScenario} onClose={closeScenarioMenu}
-        onToggle={()=>setScenarioMenuOpen(v=>!v)} onSelect={chooseScenario}/>
+        onToggle={()=>setScenarioMenuOpen(v=>!v)} onSelect={chooseScenario} onInstructions={showInstructions} instructionsOpen={instructionsOpen}/>
       <div className="scenario-workspace">
     <header ref={workspaceHeaderRef}><div className="header-inner">
       <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
@@ -563,6 +578,7 @@ function App(){
       <span>Could not verify your account session: {restoreFailure}. Public pages remain available; sign in to access orders and profile.</span>
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Retry session</button>
     </div>}
+    {instructionsOpen&&findScenario(activeScenario)&&<ScenarioInstructions scenario={findScenario(activeScenario)!} onClose={()=>setInstructionsOpen(false)}/>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
     {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
@@ -575,7 +591,7 @@ function App(){
       </div>
     </div>
     <aside className="floating-chat" aria-label="LevelUp assistant">
-      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={setActiveScenario} onConversationChange={onConversationChange}/></div>
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={id=>{setActiveScenario(id);if(!id)setInstructionsOpen(false)}} onConversationChange={onConversationChange}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
     </aside>
   </>;
