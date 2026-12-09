@@ -7,7 +7,7 @@ const url='http://127.0.0.1:5178/';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 test('two Chromium tabs share one conversation and replies without polling', {timeout:90000},async()=>{
-  const server=spawn('npm',['run','dev','--','--port','5178','--strictPort'],{
+  const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--port','5178','--strictPort'],{
     cwd:new URL('../',import.meta.url).pathname,stdio:['ignore','pipe','pipe']
   });
   let stderr='';
@@ -99,5 +99,7 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
   }finally{
     await browser?.close();
     server.kill('SIGTERM');
+    server.stdout.destroy();
+    server.stderr.destroy();
   }
 });
