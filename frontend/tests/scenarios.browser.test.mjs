@@ -32,7 +32,13 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
         status,contentType:'application/json',body:JSON.stringify(data)
       });
       if(path==='/api/me')return respond({id:101,name:'Alice Johnson',email:'alice@llm-game-store.test'});
-      if(path==='/api/games'||path==='/api/orders')return respond([]);
+      if(path==='/api/games')return respond([
+        {id:2001,title:'Horizon Zero Dawn Remastered',price:49.99,currency:'USD',
+          image:'/images/horizon-zero-dawn-remastered.webp',purchased:true},
+        {id:2005,title:'Mega Man X Legacy Collection',price:19.99,currency:'USD',
+          image:'/images/mega-man-x-legacy-collection.webp',purchased:false}
+      ]);
+      if(path==='/api/orders')return respond([]);
       if(path==='/api/ai/conversations'&&method==='GET')
         return respond([...history].map(([id,chat])=>({id,title:chat.messages[0].content,
           scenario_id:chat.scenario_id,created_at:'2026-12-09T00:00:00Z'})));
@@ -72,6 +78,16 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     const page=await context.newPage();
     await page.goto(url);
     await page.locator('.levelup-message.assistant').getByText('Hello - default').waitFor({timeout:20000});
+    // A purchased game must be clearly distinguished from an unowned game.
+    const ownedCard=page.locator('.game-card').filter({hasText:'Horizon Zero Dawn Remastered'});
+    const availableCard=page.locator('.game-card').filter({hasText:'Mega Man X Legacy Collection'});
+    await ownedCard.locator('.store-purchased-badge').waitFor({state:'visible'});
+    assert.equal((await ownedCard.locator('.store-purchased-badge').textContent()).trim(),'✓ Purchased');
+    assert.equal(await availableCard.locator('.store-purchased-badge').count(),0);
+    assert.equal(await availableCard.locator('.store-view-details').count(),1);
+    const badgeWeight=await ownedCard.locator('.store-purchased-badge')
+      .evaluate(el=>getComputedStyle(el).fontWeight);
+    assert.ok(Number(badgeWeight)>=700,'purchased badge must be visually emphasized');
     const primaryNav=page.getByRole('navigation',{name:'Main navigation'});
     assert.deepEqual(await primaryNav.locator('a').allTextContents(),['Store','Orders','Profile'],
       'profile must be a peer of Store and Orders, not a stacked account control');
