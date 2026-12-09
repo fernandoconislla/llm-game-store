@@ -161,9 +161,19 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
     ) -> sqlite3.Row | None:
-        if "authorization" not in request.headers and SESSION_COOKIE not in request.cookies:
+        # Explicit invalid Bearer credentials must still be rejected.
+        if credentials is not None or "authorization" in request.headers:
+            return get_user(request, credentials)
+        # A stale browser cookie must not make the public catalog inaccessible.
+        # Protected routes still use get_user and return HTTP 401.
+        if SESSION_COOKIE not in request.cookies:
             return None
-        return get_user(request, credentials)
+        try:
+            return get_user(request, credentials)
+        except HTTPException as exc:
+            if exc.status_code == 401:
+                return None
+            raise
 
     app.mount("/images", StaticFiles(directory=IMAGES_PATH), name="images")
     app.mount("/brand", StaticFiles(directory=BRAND_PATH, html=True), name="brand")
