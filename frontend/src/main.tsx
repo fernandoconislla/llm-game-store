@@ -84,7 +84,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
   }
   return <><a className="back" href="#/">← Back to store</a><Resource resource={resource} label="game">{game=><section className="detail">
     <Cover key={game.id} game={game}/><div className="game-detail-content">
-      <span className="eyebrow">PC DIGITAL GAME · GAME DETAILS</span>
+      <span className="eyebrow">GAME DETAILS</span>
       <h1>{game.title}</h1>
       <p className="game-detail-genre">{game.genre} <span aria-hidden="true">·</span> PC</p>
       <section className="game-detail-section" aria-labelledby="game-about">
@@ -96,15 +96,47 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
         <ul className="game-feature-list">{game.features.map(feature=><li key={feature}>{feature}</li>)}</ul>
       </section>
       <section className="game-detail-section" aria-labelledby="game-offer">
-        <h2 id="game-offer">PC digital activation key</h2>
-        <p className="game-detail-muted">One game per order. After your demo purchase, the activation key is available under Orders. Revealing a key makes the purchase ineligible for a standard refund.</p>
-        <div className="offers">{game.offers.map(o=><div className="offer" key={o.platform}>
-          <div className="game-offer-label"><strong>PC</strong><span>{o.available>0?'In stock':'Out of stock'} · Digital key</span></div>
-          <strong className="price">{price(o.price)}</strong>
-          {!game.purchased&&!order&&o.available>0&&(confirm===o.platform?<div className="actions"><button disabled={!!pending} onClick={()=>void purchase(o.platform)}>{pending?'Placing order…':'Confirm demo purchase'}</button><button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button></div>:<button disabled={!!pending} onClick={()=>session?setConfirm(o.platform):onLogin()}>{session?'Buy (demo)':'Sign in to buy'}</button>)}
-        </div>)}</div>
+        {order||game.purchased ? (
+          <div className="purchase-success" role="status">
+            <div className="purchase-success-heading">
+              <span className="purchase-success-icon" aria-hidden="true">✓</span>
+              <div>
+                <span className="eyebrow">{order?'ORDER CONFIRMED':'YOUR PURCHASE'}</span>
+                <h2 id="game-offer">{order?'Purchase successful':'Already purchased'}</h2>
+                <p>{order?'Your order has been placed successfully.':'You already own this game.'}</p>
+              </div>
+            </div>
+            <div className="purchase-success-meta">
+              <span>PC · Activation key</span>
+              <strong className="price">{price(order?.total??game.price)}</strong>
+            </div>
+            {order&&<p className="purchase-order-number">Order #{order.id}</p>}
+            <p className="purchase-next-step">Your activation key is available in Orders. Reveal it there when you're ready.</p>
+            <a className="purchase-primary-action" href="#/orders">View order &amp; activation key <span aria-hidden="true">→</span></a>
+          </div>
+        ) : (
+          <>
+            <h2 id="game-offer">Buy now</h2>
+            <p className="game-detail-muted">Purchase one PC game per order. Your activation key will be available immediately in Orders.</p>
+            <div className="offers">{game.offers.map(o=><div className="offer offer-conversion" key={o.platform}>
+              <div className="offer-main">
+                <div className="game-offer-label"><strong>PC</strong><span>{o.available>0?'In stock':'Out of stock'} · Digital key</span></div>
+                <p className="offer-delivery">Activation key available in Orders after purchase</p>
+              </div>
+              <div className="offer-cta">
+                <div className="offer-price"><span>Total</span><strong className="price">{price(o.price)}</strong></div>
+                {o.available>0?(confirm===o.platform?
+                  <div className="offer-confirm-actions">
+                    <button className="buy-button" disabled={!!pending} onClick={()=>void purchase(o.platform)}>{pending?'Processing…':'Confirm purchase'}</button>
+                    <button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button>
+                  </div>:
+                  <button className="buy-button" disabled={!!pending} onClick={()=>session?setConfirm(o.platform):onLogin()}>{session?'Buy now':'Sign in to buy'}</button>
+                ):<span className="offer-unavailable">Currently unavailable</span>}
+              </div>
+            </div>)}</div>
+          </>
+        )}
       </section>
-      {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/orders">View your order →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/orders">View your order →</a></p>:<p className="game-detail-muted">Educational simulation only. Keys issued by this store cannot be redeemed on real PC gaming platforms. No actual payment required.</p>}
       {error&&<ErrorNotice error={error}/>}
     </div></section>}</Resource></>;
 }
@@ -367,7 +399,7 @@ function App(){
       :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
       :null
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
-    <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Educational lab · Simulated purchases</span></footer>
+    <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
       <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?.account.id??'guest'} session={session} onExpired={onExpired} onMinimize={()=>setChatOpen(false)}/></div>
       <button className="floating-chat-toggle" aria-expanded={chatOpen} onClick={()=>setChatOpen(v=>!v)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>
