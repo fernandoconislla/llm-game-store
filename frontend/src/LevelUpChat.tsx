@@ -11,19 +11,16 @@ import {
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Account } from './api';
+import { withChatLock, readActive, writeActive, nextVersion } from './chatCoordination';
 
 type Session = { token: string; account: Account };
 type ChatItem = ChatTurn & { id: string };
-type ChatSync = { kind:'request'|'snapshot'; sender:string; conversationId?:string; messages?:ChatTurn[]; busy?:boolean };
-const ACTIVE_CHAT_PREFIX='llm-game-store.levelup.active.';
-function activeChatKey(userId:number){return ACTIVE_CHAT_PREFIX+userId;}
-function readActiveChat(userId:number):string|undefined {
-  try { return localStorage.getItem(activeChatKey(userId))||undefined; } catch { return undefined; }
-}
-function saveActiveChat(userId:number,conversationId?:string){
-  try { if(conversationId)localStorage.setItem(activeChatKey(userId),conversationId);
-    else localStorage.removeItem(activeChatKey(userId)); } catch { /* Browser storage unavailable */ }
-}
+type ChatSync =
+  | { kind:'request'; sender:string }
+  | { kind:'heartbeat'; sender:string }
+  | { kind:'snapshot'; sender:string; version:number; conversationId?:string;
+      messages:ChatTurn[]; busy:boolean; historyItem?:ConversationSummary };
+
 type Props = { session: Session | null; isOpen: boolean; onExpired: () => void; onMinimize: () => void };
 // UI-only IDs, not authentication or security tokens. Avoid crypto.randomUUID(),
 // which is unavailable when the lab is opened at a LAN IP over plain HTTP.
@@ -102,183 +99,268 @@ const convertMessage = (message: ChatItem): ThreadMessageLike => ({
 });
 
 export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
-  const [messages,setMessages] = useState<ChatItem[]>([]);
-  const [conversation,setConversation] = useState<string>();
-  const [conversations,setConversations] = useState<ConversationSummary[]>([]);
-  const [isRunning,setIsRunning] = useState(false);
-  const [isStarting,setIsStarting] = useState(false);
-  const [isRestoring,setIsRestoring] = useState(false);
-  const [error,setError] = useState('');
-  const pending = useRef<AbortController|null>(null);
-  const conversationRef = useRef<string|undefined>(undefined);
-  const messagesRef = useRef<ChatItem[]>([]);
-  const runningRef = useRef(false);
-  const autoStarted = useRef(false);
-  const remoteBusy = useRef(false);
-  const channel = useRef<BroadcastChannel|null>(null);
-  const sender = useRef(String(Date.now())+'-'+Math.random());
-  const [ready,setReady] = useState(false);
-  const sendSync = useCallback((conversationId:string|undefined,items:ChatItem[],busy=false)=>{
-    if(session)saveActiveChat(session.account.id,conversationId);
-    channel.current?.postMessage({kind:'snapshot',sender:sender.current,conversationId,
-      messages:items.map(({role,content})=>({role,content})),busy} satisfies ChatSync);
-  },[session?.account.id]);
-  useEffect(()=>{messagesRef.current=messages;},[messages]);
-  useEffect(()=>{conversationRef.current=conversation;},[conversation]);
-  useEffect(()=>()=>{pending.current?.abort()},[]);
-  // BroadcastChannel sends live state only to other same-origin tabs. No polling.
-  // localStorage contains only a per-account conversation ID, never chat messages.
+  const identity=session?'user:'+session.account.id:'guest';
+  const [messages,setMessages]=useState<ChatItem[]>([]);
+  const [conversation,setConversation]=useState<string>();
+  const [conversations,setConversations]=useState<ConversationSummary[]>([]);
+  const [isRunning,setIsRunning]=useState(false);
+  const [isStarting,setIsStarting]=useState(false);
+  const [isRestoring,setIsRestoring]=useState(false);
+  const [ready,setReady]=useState(false);
+  const [error,setError]=useState('');
+  const conversationRef=useRef<string|undefined>(undefined);
+  const messagesRef=useRef<ChatItem[]>([]);
+  const runningRef=useRef(false);
+  const remoteBusy=useRef(false);
+  const lastBusyPulse=useRef(0);
+  const revision=useRef(-1);
+  const hasStarted=useRef(false);
+  const pending=useRef<AbortController|null>(null);
+  const channel=useRef<BroadcastChannel|null>(null);
+  const sender=useRef(String(Date.now())+':'+Math.random());
+  const alive=useRef(true);
+
+  const apply=(cid:string|undefined,items:ChatItem[])=>{
+    conversationRef.current=cid;setConversation(cid);
+    messagesRef.current=items;setMessages(items);
+    if(cid||items.length)hasStarted.current=true;
+  };
+  const upsertHistory=(item:ConversationSummary)=>{
+    setConversations(existing=>[item,...existing.filter(entry=>entry.id!==item.id)]);
+  };
+  // Called while holding the cross-tab account lock. A strictly increasing
+  // revision makes delayed or reordered broadcasts harmless.
+  const publish=(cid:string|undefined,items:ChatItem[],busy:boolean,historyItem?:ConversationSummary)=>{
+    if(session)writeActive(identity,cid);
+    const version=nextVersion(identity);
+    revision.current=version;
+    channel.current?.postMessage({kind:'snapshot',sender:sender.current,version,
+      conversationId:cid,messages:items.map(({role,content})=>({role,content})),
+      busy,...(historyItem?{historyItem}:{})} satisfies ChatSync);
+    if(historyItem)upsertHistory(historyItem);
+  };
+  const hydrate=useCallback(async(cid:string,signal?:AbortSignal)=>{
+    if(!session)return;
+    const result=await request<Conversation>('/api/ai/conversations/'+encodeURIComponent(cid),{
+      token:session.token,signal
+    });
+    if(signal?.aborted||!alive.current)return;
+    apply(result.id,result.messages.map(turn=>({...turn,id:id()})));
+  },[session?.token]);
+
   useEffect(()=>{
-    if(typeof BroadcastChannel==='undefined'){setReady(true);return;}
-    const bc=new BroadcastChannel('llm-game-store.levelup.'+(session?.account.id??'guest'));
+    alive.current=true;
+    return()=>{alive.current=false;pending.current?.abort();};
+  },[]);
+
+  useEffect(()=>{
+    if(!session)return;
+    let cancelled=false;
+    request<ConversationSummary[]>('/api/ai/conversations',{token:session.token})
+      .then(result=>{if(!cancelled)setConversations(result);})
+      .catch(e=>{if(!cancelled&&e instanceof ApiError&&e.status===401)onExpired();});
+    return()=>{cancelled=true;};
+  },[session?.token,onExpired]);
+
+  useEffect(()=>{
+    let cancelled=false;
+    let readyTimer:number|undefined;
+    let busyCheck:number|undefined;
+    const bc=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel('llm-game-store.levelup.'+identity);
     channel.current=bc;
-    bc.onmessage=(event:MessageEvent<ChatSync>)=>{
-      const data=event.data;
-      if(!data||data.sender===sender.current)return;
-      if(data.kind==='request'){
-        if(messagesRef.current.length||conversationRef.current||runningRef.current)
-          bc.postMessage({kind:'snapshot',sender:sender.current,conversationId:conversationRef.current,
-            messages:messagesRef.current.map(({role,content})=>({role,content})),
-            busy:runningRef.current||remoteBusy.current} satisfies ChatSync);
+    if(bc){
+      bc.onmessage=(event:MessageEvent<ChatSync>)=>{
+        const data=event.data;
+        if(!data||data.sender===sender.current||cancelled)return;
+        if(data.kind==='request'){
+          if(revision.current>=0||messagesRef.current.length||conversationRef.current){
+            bc.postMessage({kind:'snapshot',sender:sender.current,version:revision.current,
+              conversationId:conversationRef.current,
+              messages:messagesRef.current.map(({role,content})=>({role,content})),
+              busy:runningRef.current||remoteBusy.current} satisfies ChatSync);
+          }
+          return;
+        }
+        if(data.kind==='heartbeat'){
+          if(remoteBusy.current)lastBusyPulse.current=Date.now();
+          return;
+        }
+        if(data.kind!=='snapshot'||runningRef.current||data.version<=revision.current)return;
+        if(!Array.isArray(data.messages)||data.messages.length>102||
+          data.messages.some(item=>!item||(item.role!=='assistant'&&item.role!=='user')||typeof item.content!=='string'))return;
+        revision.current=data.version;
+        apply(data.conversationId,data.messages.map(turn=>({...turn,id:id()})));
+        remoteBusy.current=data.busy;
+        if(data.busy)lastBusyPulse.current=Date.now();
+        setIsRunning(data.busy);setIsStarting(false);setError('');
+        if(session)writeActive(identity,data.conversationId);
+        if(data.historyItem)upsertHistory(data.historyItem);
+        setReady(true);
+      };
+      bc.postMessage({kind:'request',sender:sender.current} satisfies ChatSync);
+    }
+    // No periodic server fetches: one-time recovery only when a tab is opened.
+    readyTimer=window.setTimeout(()=>{
+      if(cancelled||hasStarted.current||conversationRef.current||messagesRef.current.length){
+        setReady(true);return;
+      }
+      const active=session?readActive(identity):undefined;
+      if(!active){setReady(true);return;}
+      const controller=new AbortController();pending.current=controller;
+      void hydrate(active,controller.signal).catch(e=>{
+        if(e instanceof ApiError&&e.status===401)onExpired();
+        else if(e instanceof ApiError&&(e.status===403||e.status===404))writeActive(identity);
+      }).finally(()=>{
+        if(pending.current===controller)pending.current=null;
+        if(!cancelled)setReady(true);
+      });
+    },bc?250:0);
+    // Only while another tab is generating: detect a closed/crashed owner.
+    // This checks local state, never the backend.
+    busyCheck=window.setInterval(()=>{
+      if(!remoteBusy.current||Date.now()-lastBusyPulse.current<45000)return;
+      remoteBusy.current=false;setIsRunning(false);
+      const cid=conversationRef.current;
+      if(session&&cid){
+        void hydrate(cid).catch(()=>{}); // One recovery read after an interrupted owner.
+      }
+    },10000);
+    return()=>{
+      cancelled=true;
+      if(readyTimer!==undefined)window.clearTimeout(readyTimer);
+      if(busyCheck!==undefined)window.clearInterval(busyCheck);
+      bc?.close();
+      if(channel.current===bc)channel.current=null;
+    };
+  },[identity,session?.token,hydrate,onExpired]);
+
+  const execute=async(operation:(signal:AbortSignal)=>Promise<void>)=>{
+    if(runningRef.current||remoteBusy.current||isRestoring)return;
+    runningRef.current=true;setIsRunning(true);setError('');
+    const controller=new AbortController();pending.current=controller;
+    const pulse=window.setInterval(()=>{
+      channel.current?.postMessage({kind:'heartbeat',sender:sender.current} satisfies ChatSync);
+    },10000);
+    try{
+      await withChatLock(identity,async()=>{
+        if(controller.signal.aborted)return;
+        // Re-read the active conversation after acquiring the lock. Another
+        // tab may have completed a message while this tab waited.
+        if(session){
+          const active=readActive(identity);
+          if(active&&active!==conversationRef.current)await hydrate(active,controller.signal);
+        }
+        await operation(controller.signal);
+      },controller.signal);
+    }catch(e){
+      if(controller.signal.aborted)return;
+      if(e instanceof ApiError&&e.status===401&&session)onExpired();
+      setError(e instanceof Error?e.message:'Chat operation failed.');
+    }finally{
+      window.clearInterval(pulse);
+      if(pending.current===controller)pending.current=null;
+      runningRef.current=false;setIsRunning(remoteBusy.current);
+      setIsStarting(false);
+    }
+  };
+
+  useEffect(()=>{
+    if(!ready||!isOpen||!session||hasStarted.current||conversationRef.current||runningRef.current||remoteBusy.current)return;
+    void execute(async(signal)=>{
+      const existing=readActive(identity);
+      if(existing){
+        await hydrate(existing,signal);
         return;
       }
-      if(data.kind!=='snapshot'||!Array.isArray(data.messages)||runningRef.current)return;
-      if(data.messages.some(item=>!item||(item.role!=='user'&&item.role!=='assistant')||typeof item.content!=='string'))return;
-      const incoming=data.messages.map(item=>({...item,id:id()}));
-      messagesRef.current=incoming;setMessages(incoming);
-      conversationRef.current=data.conversationId;setConversation(data.conversationId);
-      remoteBusy.current=Boolean(data.busy);
-      setIsRunning(Boolean(data.busy));
-      setIsStarting(false);setError('');
-      if(session)saveActiveChat(session.account.id,data.conversationId);
-      if(data.conversationId||incoming.length)autoStarted.current=true;
-      setReady(true);
-    };
-    bc.postMessage({kind:'request',sender:sender.current} satisfies ChatSync);
-    // A newly opened tab can hydrate one time from the saved conversation on the API.
-    // Existing tabs respond immediately with a live snapshot and avoid that request.
-    const timer=window.setTimeout(()=>{
-      if(autoStarted.current||messagesRef.current.length||conversationRef.current){setReady(true);return;}
-      const active=session?readActiveChat(session.account.id):undefined;
-      if(!active){setReady(true);return;}
-      void request<Conversation>('/api/ai/conversations/'+encodeURIComponent(active),{token:session!.token})
-        .then(result=>{
-          if(autoStarted.current||conversationRef.current)return;
-          const restored=result.messages.map(item=>({...item,id:id()}));
-          messagesRef.current=restored;setMessages(restored);
-          conversationRef.current=result.id;setConversation(result.id);
-          autoStarted.current=true;
-          sendSync(result.id,restored);
-        }).catch(e=>{
-          if(e instanceof ApiError&&e.status===401)onExpired();
-          else if(e instanceof ApiError&&(e.status===403||e.status===404))saveActiveChat(session!.account.id);
-        }).finally(()=>setReady(true));
-    },180);
-    return()=>{window.clearTimeout(timer);bc.close();if(channel.current===bc)channel.current=null;};
-  },[session?.account.id,session?.token,sendSync,onExpired]);
-  const loadHistory=useCallback(async()=>{
-    if(!session)return;
-    try{
-      const results=await request<ConversationSummary[]>('/api/ai/conversations',{token:session.token});
-      setConversations(results);
-    }catch(e){
-      if(e instanceof ApiError&&e.status===401)onExpired();
-    }
-  },[session?.token,onExpired]);
-  useEffect(()=>{void loadHistory()},[loadHistory]);
-  const startNew=useCallback(async()=>{
-    if(!session||runningRef.current||isRestoring)return;
-    autoStarted.current=true;
-    runningRef.current=true;setIsRunning(true);setIsStarting(true);setError('');
-    sendSync(undefined,[],true);
-    const controller=new AbortController();pending.current=controller;
-    try{
-      const reply=await request<ChatReply>('/api/ai/conversations',{
-        token:session.token,signal:controller.signal,body:{}
-      });
-      if(controller.signal.aborted)return;
-      const greeting=[{id:id(),role:'assistant' as const,content:reply.message}];
-      messagesRef.current=greeting;setMessages(greeting);
-      conversationRef.current=reply.conversation_id;setConversation(reply.conversation_id);
-      sendSync(reply.conversation_id,greeting);
-      void loadHistory();
-    }catch(e){
-      if(!controller.signal.aborted){
-        if(e instanceof ApiError&&e.status===401)onExpired();
-        setError(e instanceof Error?e.message:'Could not start the conversation.');
-        sendSync(undefined,[]);
+      hasStarted.current=true;setIsStarting(true);
+      publish(undefined,[],true);
+      try{
+        const reply=await request<ChatReply>('/api/ai/conversations',{
+          token:session.token,signal,body:{}
+        });
+        if(signal.aborted)return;
+        const greeting:ChatItem[]=[{id:id(),role:'assistant',content:reply.message}];
+        apply(reply.conversation_id,greeting);
+        publish(reply.conversation_id,greeting,false,{
+          id:reply.conversation_id,title:reply.message.slice(0,80),created_at:new Date().toISOString()
+        });
+      }catch(e){
+        if(!signal.aborted){hasStarted.current=false;publish(undefined,[],false);}
+        throw e;
       }
-    }finally{
-      if(pending.current===controller)pending.current=null;
-      runningRef.current=false;setIsRunning(false);setIsStarting(false);
-    }
-  },[session?.token,isRestoring,loadHistory,onExpired,sendSync]);
-  useEffect(()=>{
-    if(ready&&isOpen&&session&&!autoStarted.current&&!conversationRef.current&&!runningRef.current&&!remoteBusy.current&&!isRestoring){
-      void startNew();
-    }
-  },[ready,isOpen,session?.token,isRestoring,startNew]);
-  const onNew=useCallback(async (incoming:AppendMessage)=>{
-    if(incoming.content[0]?.type!=='text'||runningRef.current||remoteBusy.current||isRestoring)return;
+    });
+  },[ready,isOpen,session?.token,identity]);
+
+  const onNew=useCallback(async(incoming:AppendMessage)=>{
+    if(incoming.content[0]?.type!=='text'||runningRef.current||remoteBusy.current||isRestoring||!ready)return;
     const input=incoming.content[0].text.trim();
     if(!input||input.length>2000)return;
-    runningRef.current=true;setIsRunning(true);setError('');
-    const previous=messagesRef.current;
-    const next=[...previous,{id:id(),role:'user' as const,content:input}];
-    messagesRef.current=next;setMessages(next);
-    sendSync(conversationRef.current,next,true);
-    const controller=new AbortController();pending.current=controller;
-    try{
-      const reply=await request<ChatReply>(session?'/api/ai/chat':'/api/ai/guest/chat',{
-        signal:controller.signal,
-        token:session?.token,
-        body:session?{message:input,...(conversationRef.current?{conversation_id:conversationRef.current}:{})}:
-          {message:input,history:previous.slice(-12).map(({role,content})=>({role,content}))}
-      });
-      if(controller.signal.aborted)return;
-      const updated=[...messagesRef.current,{id:id(),role:'assistant' as const,content:reply.message}];
-      messagesRef.current=updated;setMessages(updated);
-      if(session){
-        conversationRef.current=reply.conversation_id;
-        setConversation(reply.conversation_id);
-        // History was loaded when the conversation was created; avoid per-message polling.
+    await execute(async(signal)=>{
+      const cid=conversationRef.current;
+      const previous=messagesRef.current;
+      const next:ChatItem[]=[...previous,{id:id(),role:'user',content:input}];
+      apply(cid,next);publish(cid,next,true);
+      try{
+        const reply=await request<ChatReply>(session?'/api/ai/chat':'/api/ai/guest/chat',{
+          signal,token:session?.token,
+          body:session?{message:input,...(cid?{conversation_id:cid}:{})}:
+            {message:input,history:previous.slice(-12).map(({role,content})=>({role,content}))}
+        });
+        if(signal.aborted)return;
+        const updated:ChatItem[]=[...next,{id:id(),role:'assistant',content:reply.message}];
+        apply(reply.conversation_id||cid,updated);
+        const firstUser=previous.every(item=>item.role!=='user');
+        publish(reply.conversation_id||cid,updated,false,
+          session&&reply.conversation_id&&firstUser?{
+            id:reply.conversation_id,title:input.slice(0,80),created_at:new Date().toISOString()
+          }:undefined);
+      }catch(e){
+        if(!signal.aborted){
+          // If a competing server write was accepted, recover its canonical state.
+          if(e instanceof ApiError&&e.status===409&&cid){
+            await hydrate(cid,signal).catch(()=>{});
+          }
+          publish(conversationRef.current,messagesRef.current,false);
+        }
+        throw e;
       }
-      sendSync(reply.conversation_id||conversationRef.current,updated);
-    }catch(e){
-      if(!controller.signal.aborted){
-        if(e instanceof ApiError&&e.status===401&&session)onExpired();
-        setError(e instanceof Error?e.message:'Could not send the message.');
-        sendSync(conversationRef.current,messagesRef.current);
-      }
-    }finally{
-      if(pending.current===controller)pending.current=null;
-      runningRef.current=false;setIsRunning(false);
-    }
-  },[session?.token,isRestoring,onExpired,sendSync]);
-  const restore=async (conversationId:string)=>{
-    if(!session||!conversationId||runningRef.current||isRestoring)return;
+    });
+  },[session?.token,ready,isRestoring,identity]);
+
+  const restore=async(cid:string)=>{
+    if(!session||!cid||runningRef.current||remoteBusy.current||isRestoring)return;
     setIsRestoring(true);setError('');
     try{
-      const result=await request<Conversation>('/api/ai/conversations/'+encodeURIComponent(conversationId),{token:session.token});
-      const restored=result.messages.map(turn=>({...turn,id:id()}));
-      messagesRef.current=restored;setMessages(restored);
-      conversationRef.current=result.id;setConversation(result.id);
-      autoStarted.current=true;
-      sendSync(result.id,restored);
-    }catch(e){setError(e instanceof Error?e.message:'Could not load conversation.')}
-    finally{setIsRestoring(false)}
+      await withChatLock(identity,async()=>{
+        await hydrate(cid);
+        publish(conversationRef.current,messagesRef.current,false);
+      });
+    }catch(e){
+      if(e instanceof ApiError&&e.status===401)onExpired();
+      else setError(e instanceof Error?e.message:'Could not load conversation.');
+    }finally{setIsRestoring(false);}
   };
   const newChat=()=>{
     if(runningRef.current||remoteBusy.current||isRestoring)return;
-    messagesRef.current=[];setMessages([]);
-    conversationRef.current=undefined;setConversation(undefined);setError('');
-    autoStarted.current=false;
-    sendSync(undefined,[]);
-    if(session&&isOpen)void startNew();
+    // Both the active conversation switch and greeting are serialized.
+    if(!session){apply(undefined,[]);return;}
+    void execute(async(signal)=>{
+      hasStarted.current=true;setIsStarting(true);
+      publish(undefined,[],true);
+      try{
+        const reply=await request<ChatReply>('/api/ai/conversations',{token:session.token,signal,body:{}});
+        if(signal.aborted)return;
+        const greeting:ChatItem[]=[{id:id(),role:'assistant',content:reply.message}];
+        apply(reply.conversation_id,greeting);
+        publish(reply.conversation_id,greeting,false,{
+          id:reply.conversation_id,title:reply.message.slice(0,80),created_at:new Date().toISOString()
+        });
+      }catch(e){if(!signal.aborted)publish(conversationRef.current,messagesRef.current,false);throw e;}
+    });
   };
   const runtime=useExternalStoreRuntime({
     messages,convertMessage,onNew,
-    isRunning,isDisabled:isRestoring||isStarting||!ready||(Boolean(session)&&!conversation),
+    isRunning,isDisabled:isRestoring||isStarting||!ready||Boolean(session&&!conversation),
   });
   return <section className="levelup-content" aria-label="LevelUp conversation">
     <div className="levelup-header">
