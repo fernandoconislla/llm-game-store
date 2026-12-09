@@ -306,7 +306,8 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
   const [access,setAccess]=useState<Access>('checking');
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [status,setStatus]=useState('');
   const [resetBusy,setResetBusy]=useState(false);const [resetStatus,setResetStatus]=useState('');const [resetError,setResetError]=useState('');
-  const operatorHeaders=operatorCode?{'X-Lab-Settings-Code':operatorCode}:{};
+  const operatorHeaders:Record<string,string>={};
+  if(operatorCode)operatorHeaders['X-Lab-Settings-Code']=operatorCode;
   async function call<T>(path:string,method='GET',body?:unknown):Promise<T>{
     const headers:Record<string,string>={Accept:'application/json',...operatorHeaders};
     if(body!==undefined)headers['Content-Type']='application/json';
