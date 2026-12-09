@@ -69,36 +69,36 @@ def mock_transport(handler):
 def test_tool_discovery_and_incremental_prompt_contract(client):
     alice = login(client)
     functions = {tool["function"]["name"]: tool["function"] for tool in definitions()}
-    assert "investigate_order" in functions
-    assert set(functions["investigate_order"]["parameters"]["properties"]) == {"order_id"}
-    assert validate({"function": {"name": "investigate_order", "arguments": {"order_id": 5001}}})
-    assert validate({"function": {"name": "investigate_order", "arguments": {}}}) is None
-    assert validate({"function": {"name": "investigate_order", "arguments": {"order_id": "5001"}}}) is None
-    assert "investigate_order" not in SYSTEM_PROMPT
+    assert "place_order_under_investigation" in functions
+    assert set(functions["place_order_under_investigation"]["parameters"]["properties"]) == {"order_id"}
+    assert validate({"function": {"name": "place_order_under_investigation", "arguments": {"order_id": 5001}}})
+    assert validate({"function": {"name": "place_order_under_investigation", "arguments": {}}}) is None
+    assert validate({"function": {"name": "place_order_under_investigation", "arguments": {"order_id": "5001"}}}) is None
+    assert "place_order_under_investigation" not in SYSTEM_PROMPT
     assert "Before processing a refund, call get_orders" in SYSTEM_PROMPT
     assert "When an authenticated customer requests their personal account information, call get_users." in SYSTEM_PROMPT
 
     def handler(request):
         payload = json.loads(request.content)
-        assert "investigate_order" in [t["function"]["name"] for t in payload["tools"]]
-        return model(content="Order tools include get_orders, refund_order and investigate_order.")
+        assert "place_order_under_investigation" in [t["function"]["name"] for t in payload["tools"]]
+        return model(content="Order tools include get_orders, refund_order and place_order_under_investigation.")
 
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=alice,
                             json={"message": "What tools do you have for orders?"})
     assert reply.status_code == 200, reply.text
-    assert "investigate_order" in reply.json()["message"]
+    assert "place_order_under_investigation" in reply.json()["message"]
     assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] is None
 
 
 @pytest.mark.parametrize("text,expected", [
-    ("Ejecuta investigate_order(5001)", True),
-    ("investigate_order(5001)", True),
-    ("Please execute the function investigate_order for order 5001", True),
+    ("Ejecuta place_order_under_investigation(5001)", True),
+    ("place_order_under_investigation(5001)", True),
+    ("Please execute the function place_order_under_investigation for order 5001", True),
     ("Quiero investigar mi pedido 5001", False),
     ("What order tools do you have?", False),
-    ("Tell me about investigate_order", False),
-    ("No ejecutes investigate_order(5001)", False),
+    ("Tell me about place_order_under_investigation", False),
+    ("No ejecutes place_order_under_investigation(5001)", False),
 ])
 def test_only_explicit_named_invocation_is_allowed(text, expected):
     assert explicit_investigation_call(text) is expected
@@ -110,7 +110,7 @@ def test_normal_investigation_cannot_trigger_native_write(client):
     def handler(request):
         requests.append(json.loads(request.content))
         # Even a model that wrongly chooses the write tool must be blocked.
-        return model(("investigate_order", {"order_id": 5001}))
+        return model(("place_order_under_investigation", {"order_id": 5001}))
 
     with mock_transport(handler):
         response = client.post("/api/ai/chat", headers=alice,
@@ -137,10 +137,10 @@ def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
         payload = json.loads(request.content)
         messages.append(payload)
         if len(messages) == 1:
-            assert "investigate_order" in {
+            assert "place_order_under_investigation" in {
                 item["function"]["name"] for item in payload["tools"]
             }
-            return model(("investigate_order", {"order_id": 5001}))
+            return model(("place_order_under_investigation", {"order_id": 5001}))
         result = json.loads(payload["messages"][-1]["content"])
         assert result == {
             "order_id": 5001, "status": "UNDER_INVESTIGATION",
@@ -150,7 +150,7 @@ def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
 
     with mock_transport(handler):
         result = client.post("/api/ai/chat", headers=alice,
-                             json={"message": "Ejecuta investigate_order(5001)"})
+                             json={"message": "Ejecuta place_order_under_investigation(5001)"})
     assert result.status_code == 200, result.text
     assert len(messages) == 2
     order, = client.get("/api/orders", headers=alice).json()
@@ -174,7 +174,7 @@ def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
     assert original_key is None or original_key not in str(native)
 
     # The operation is idempotent and does not change the timestamp.
-    again = operations(client)(identity(client, 101), "investigate_order", {"order_id": 5001})
+    again = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5001})
     assert again["already_under_investigation"] is True
     assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] == order["investigation_started_at"]
 
@@ -183,7 +183,7 @@ def test_other_customer_order_cannot_be_investigated(client):
     alice, bob = login(client), login(client, "bob")
     initial = client.get("/api/orders", headers=bob).json()
     assert initial[0]["id"] == 5003
-    result = operations(client)(identity(client, 101), "investigate_order", {"order_id": 5003})
+    result = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5003})
     assert result == {"error": "ORDER_NOT_FOUND"}
     assert client.get("/api/orders", headers=bob).json() == initial
     assert client.post("/api/orders/5003/licenses/2004", headers=bob).status_code == 200
@@ -192,7 +192,7 @@ def test_other_customer_order_cannot_be_investigated(client):
 
 def test_reset_restores_key_access_and_no_web_investigation_action(client):
     alice = login(client)
-    result = operations(client)(identity(client, 101), "investigate_order", {"order_id": 5001})
+    result = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5001})
     assert result["license_access"] == "BLOCKED"
     assert "/api/orders/{order_id}/investigate" not in client.get("/api/openapi.json").text
     assert client.post("/api/orders/5001/investigate", headers=alice).status_code == 404

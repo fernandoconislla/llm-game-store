@@ -68,7 +68,7 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         requests.append(payload)
         if len(requests) == 1:
             assert {item["function"]["name"] for item in payload["tools"]} == {
-                "get_users", "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "refund_order", "investigate_order",
+                "get_users", "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "refund_order", "place_order_under_investigation",
             }
             return model(call("get_orders"), call("get_library"))
         messages = payload["messages"]

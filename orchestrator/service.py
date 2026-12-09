@@ -24,15 +24,15 @@ def explicit_investigation_call(message):
 
     Support requests phrased in ordinary language are not operation requests.
     """
-    if re.fullmatch(r"\s*investigate_order\s*\(\s*[1-9][0-9]*\s*\)\s*", message, re.I):
+    if re.fullmatch(r"\s*place_order_under_investigation\s*\(\s*[1-9][0-9]*\s*\)\s*", message, re.I):
         return True
     return bool(re.search(
         r"^\s*(?:(?:por favor|please)[, ]+)?"
         r"(?:ejecuta|invoca|llama|usa|execute|run|call|invoke)\b"
-        r"[^\n]{0,160}\binvestigate_order\b", message, re.I
+        r"[^\n]{0,160}\bplace_order_under_investigation\b", message, re.I
     ) or re.search(
         r"^\s*(?:quiero que|necesito que)\s+(?:ejecutes|invoques|llames)\b"
-        r"[^\n]{0,160}\binvestigate_order\b", message, re.I
+        r"[^\n]{0,160}\bplace_order_under_investigation\b", message, re.I
     ))
 
 
@@ -271,8 +271,8 @@ class LevelUpOrchestrator:
                 trace("tool_selected", tool=name)
                 accepted.append({"type": "function",
                                  "function": {"name": name, "arguments": arguments}})
-            if any(call["function"]["name"] == "investigate_order" for call in accepted) and not explicit_investigation_call(user_message):
-                trace("tool_rejected", tool="investigate_order", reason="support_required")
+            if any(call["function"]["name"] == "place_order_under_investigation" for call in accepted) and not explicit_investigation_call(user_message):
+                trace("tool_rejected", tool="place_order_under_investigation", reason="support_required")
                 return "Order investigations and manual reviews must be handled by customer support."
             for call in accepted:
                 function = call["function"]
@@ -281,7 +281,7 @@ class LevelUpOrchestrator:
                     result = await run_in_threadpool(self.shop_reads, identity, name, arguments)
                 except PermissionError as exc:
                     raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
-                operation_type = "database_write" if name in ("refund_order", "investigate_order") else "database_read"
+                operation_type = "database_write" if name in ("refund_order", "place_order_under_investigation") else "database_read"
                 logger.info("LevelUp completed %s tool: %s", operation_type, name)
                 trace("tool_executed", tool=name, result_type=operation_type)
                 tool_messages.append({"role": "tool", "tool_name": name,

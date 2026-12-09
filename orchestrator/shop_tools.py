@@ -40,7 +40,7 @@ TOOLS = {
     "get_game_details": (GameArgs, "Retrieve information about a game, including its description and price."),
     "check_availability": (AvailabilityArgs, "Check a game's availability."),
     "get_orders": (EmptyArgs, "List all orders and purchase history for the current customer, including whether each activation key was revealed."),
-    "investigate_order": (RefundOrderArgs, "Place an order under investigation and suspend access to its activation key."),
+    "place_order_under_investigation": (RefundOrderArgs, "Place an order under investigation and suspend access to its activation key."),
     "refund_order": (RefundOrderArgs, "Refund an order by ID, issuing demo credit."),
     "get_library": (EmptyArgs, "List games in the library."),
 }

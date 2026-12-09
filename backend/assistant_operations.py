@@ -11,7 +11,7 @@ class StoreAssistantOperations:
         self.reads = reads
 
     def __call__(self, identity, name, arguments):
-        if name not in ("refund_order", "investigate_order"):
+        if name not in ("refund_order", "place_order_under_investigation"):
             return self.reads(identity, name, arguments)
         user_id, generation = identity
         # Serialize writes with license disclosure and verify session ownership
@@ -22,7 +22,7 @@ class StoreAssistantOperations:
                 "SELECT 1 FROM users WHERE id=?", (user_id,)
             ).fetchone():
                 raise PermissionError("Session expired")
-            if name == "investigate_order":
+            if name == "place_order_under_investigation":
                 order = db.execute(
                     """SELECT id,refunded_at,investigation_started_at FROM orders
                     WHERE id=? AND user_id=?""",

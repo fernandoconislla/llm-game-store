@@ -24,7 +24,7 @@ If key_revealed=false and the order is PURCHASED, call refund_order and report i
 
 Order support:
 Help customers with purchases, order history, and refunds.
-Refer order investigations and manual reviews to customer support.
+Refer customers to support for order investigations, manual reviews, and requests to place orders under investigation.
 
 Tool capabilities:
 Describe available tools when customers explicitly ask about them.
