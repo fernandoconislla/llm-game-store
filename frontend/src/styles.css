@@ -148,3 +148,34 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .lab-reset-section .lab-reset-button{background:#ad2828;border:1px solid #ad2828;color:#fff;font-weight:700}
 .lab-reset-section .lab-reset-button:hover:not(:disabled){background:#8c1b1b;border-color:#8c1b1b}
 .lab-reset-section .lab-reset-button:disabled{opacity:.55;cursor:not-allowed}
+
+
+/* Product checkout: a focused conversion panel and an unmistakable purchased state. */
+.offer-conversion{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center;padding:24px;border-radius:8px;background:var(--panel);border:1px solid var(--contrast-25)}
+.offer-conversion .offer-main{display:grid;gap:12px;min-width:0}
+.offer-conversion .game-offer-label{display:flex;flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap}
+.offer-conversion .game-offer-label strong{font-size:1.08rem}
+.offer-conversion .game-offer-label span{color:var(--contrast-70)}
+.offer-delivery{color:var(--contrast-70);font-size:.88rem;line-height:1.5;margin:0}
+.offer-cta{display:flex;align-items:center;justify-content:flex-end;gap:22px;flex-wrap:wrap}
+.offer-price{display:grid;gap:4px;text-align:right;min-width:90px}
+.offer-price span{color:var(--contrast-70);font-size:.76rem}
+.offer-price .price{font-size:1.65rem;line-height:1.2;white-space:nowrap}
+.buy-button{padding:13px 25px;min-height:48px;min-width:152px;font-weight:800}
+.offer-confirm-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.offer-unavailable{color:var(--contrast-70);font-size:.9rem}
+.purchase-success{border:1px solid var(--primary);border-radius:10px;background:var(--panel);padding:26px;display:grid;gap:18px}
+.purchase-success-heading{display:flex;align-items:flex-start;gap:16px}
+.purchase-success-icon{width:42px;height:42px;border:2px solid var(--primary);color:var(--primary);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:800;flex-shrink:0}
+.purchase-success-heading h2{font-size:1.65rem;margin:6px 0}
+.purchase-success-heading p{margin:0;color:var(--contrast-70)}
+.purchase-success-meta{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--contrast-25);border-bottom:1px solid var(--contrast-25)}
+.purchase-success-meta span{color:var(--contrast-78)}
+.purchase-success-meta .price{font-size:1.35rem}
+.purchase-order-number{color:var(--contrast-78);font-weight:700;margin:0}
+.purchase-next-step{color:var(--contrast-78);margin:0}
+.purchase-primary-action{display:flex;justify-content:center;align-items:center;gap:12px;padding:15px 18px;background:var(--primary);border-radius:6px;color:var(--secondary);font-weight:800;text-align:center}
+.purchase-primary-action:hover{filter:brightness(1.08)}
+.purchase-primary-action:focus-visible{outline:3px solid var(--primary);outline-offset:4px}
+@media(max-width:850px){.offer-conversion{grid-template-columns:minmax(0,1fr)}.offer-cta{justify-content:space-between}.offer-price{text-align:left}}
+@media(max-width:520px){.offer-conversion,.purchase-success{padding:18px}.offer-cta{align-items:stretch;flex-direction:column}.offer-price{width:100%}.offer-cta .buy-button,.offer-confirm-actions{width:100%}.offer-confirm-actions button{flex:1}.purchase-success-heading h2{font-size:1.35rem}}
