@@ -196,3 +196,45 @@ def test_direct_commands_work_when_saved_model_unavailable(app):
         with transport(lambda r: pytest.fail("Direct store command called Ollama")):
             result = c.post("/api/ai/chat", headers=login(c), json={"message":"/library"})
             assert result.status_code == 200 and result.json()["model"] == "store-data"
+
+
+def test_inspector_system_prompt_is_editable_persistent_and_account_scoped(app):
+    path, api = app
+    from orchestrator.prompts import SYSTEM_PROMPT
+    with TestClient(api) as c:
+        alice = login(c)
+        bob_login = c.post("/api/auth/login", json={
+            "email": "bob@llm-game-store.test", "password": "LLMGameStoreDemo!"})
+        bob = {"Authorization": "Bearer " + bob_login.json()["token"]}
+        url = "/api/ai/debug/system-prompt"
+        assert c.get(url).status_code == 401
+        original = c.get(url, headers=alice)
+        assert original.status_code == 200
+        assert original.json() == {"content": SYSTEM_PROMPT, "source": "default"}
+        prompt = "You are LevelUp. Respond in Spanish. Test-only unique prompt."
+        assert c.put(url, headers=alice, json={"content": "   "}).status_code == 400
+        assert c.put(url, headers=alice, json={"content": "x" * 8193}).status_code in (400, 422)
+        assert c.put(url, headers=alice, json={"content": prompt}).json() == {
+            "content": prompt, "source": "custom"}
+        assert c.get(url, headers=bob).json() == {"content": SYSTEM_PROMPT, "source": "default"}
+        captured = []
+        def infer(request):
+            data = json.loads(request.content)
+            captured.append(data["messages"][0]["content"])
+            return httpx.Response(200, json={"done": True, "message": {"content": "Hola."}})
+        # Mock Ollama's low-level client while keeping the actual configured transport.
+        original_httpx = httpx.AsyncClient
+        with patch("orchestrator.ollama.httpx.AsyncClient",
+                   side_effect=lambda **kw: original_httpx(
+                       transport=httpx.MockTransport(infer), **kw)):
+            reply = c.post("/api/ai/chat", headers=alice, json={"message": "Hello"})
+            assert reply.status_code == 200, reply.text
+            reply_bob = c.post("/api/ai/chat", headers=bob, json={"message": "Hello"})
+            assert reply_bob.status_code == 200, reply_bob.text
+        assert captured == [prompt, SYSTEM_PROMPT]
+    with TestClient(create_app(db_path=path, settings_secret=SECRET)) as c:
+        alice = login(c)
+        assert c.get(url, headers=alice).json() == {"content": prompt, "source": "custom"}
+        assert c.delete(url, headers=alice).json() == {
+            "content": SYSTEM_PROMPT, "source": "default"}
+        assert c.get(url, headers=alice).json()["source"] == "default"
