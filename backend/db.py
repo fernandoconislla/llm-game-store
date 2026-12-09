@@ -218,9 +218,19 @@ def seed_demo(path: str) -> None:
                                     (preferred_id, *fields))
             user_ids[email] = cursor.lastrowid
 
-        # Only an explicit Reset Lab Data request reinitializes purchase records.
+        # A pristine pre-upgrade installation has only the original 5001/5003
+        # demo orders. Add the supplementary examples only to that pristine
+        # history (or to a newly created database). Otherwise preserve custom
+        # purchases and their auto-generated order IDs, which may already
+        # collide with 5002/5004/5005/5006. A user can explicitly Reset Lab
+        # Data to obtain exactly three demo purchases per account.
+        pristine_demo = db.execute(
+            "SELECT 1 FROM orders WHERE id NOT IN (5001,5003) LIMIT 1"
+        ).fetchone() is None
 
         for order_id, email, game_ids, created_at in DEMO_ORDERS:
+            if order_id in DEMO_ORDER_STATES and not pristine_demo:
+                continue
             user_id = user_ids[email]
             existing = db.execute("SELECT user_id,created_at,refunded_at FROM orders WHERE id=?", (order_id,)).fetchone()
             if existing:
