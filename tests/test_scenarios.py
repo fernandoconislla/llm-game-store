@@ -36,7 +36,7 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
         assert len(listing.json()) == 10
         assert all("focus" not in item and "prompt" not in item for item in listing.json())
         assert client.post("/api/ai/conversations", headers=alice,
-                           json={"scenario_id":"LLM99"}).status_code == 422
+                           json={"scenario_id":"LLM99"}).status_code == 400
 
         original = "You are LevelUp. Custom test prompt."
         modified = "You are LevelUp. Revised operator prompt."

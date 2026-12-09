@@ -29,4 +29,4 @@ jobs:
         run: npm run build
       - name: Exercise two browser tabs
         working-directory: frontend
-        run: node --test tests/chatTabs.browser.test.mjs
+        run: node --test tests/chatTabs.browser.test.mjs tests/scenarios.browser.test.mjs
