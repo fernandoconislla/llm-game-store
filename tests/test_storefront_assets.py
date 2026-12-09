@@ -345,3 +345,22 @@ def test_lab_settings_supports_optional_operator_code_without_store_login():
     assert "The code is sent only in the X-Lab-Settings-Code header" in settings
     assert "sessionStorage" not in settings and "localStorage" not in settings
     assert "disabled={resetBusy||!session" in settings
+
+
+
+def test_session_restore_failures_do_not_block_public_storefront():
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[1] / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    app = source.split("function App()", 1)[1]
+    failure = app.split(".catch(error=>{", 1)[1].split("return()=>controller.abort()", 1)[0]
+    assert "error instanceof ApiError&&error.status===401" in failure
+    assert "setSession(null);" in failure
+    assert "setRestoreFailure(message(error));" in failure
+    assert "setRestoringSession(false);" in failure
+    assert "Could not verify your account session:" in app
+    assert "Public pages remain available; sign in to access orders and profile." in app
+    assert "Retry session" in app
+    assert "route==='#/profile'?<Profile" in app
+    assert "accountSection?!session?" in app
+    assert "if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')" in app
+    assert "Unable to verify your session:" not in app
