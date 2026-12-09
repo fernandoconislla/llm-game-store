@@ -302,7 +302,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     @app.post("/api/orders", response_model=Order, status_code=201,
               tags=["Orders"], summary="Place demo order",
-              description="One license per user and game across all platforms. Accept unique game_ids for PS5 or items with game_id, platform and quantity=1. Previously purchased titles return 409 GAME_ALREADY_PURCHASED. Stock checks and checkout are atomic.",
+              description="Each order purchases exactly one game and issues one activation key. Send a single game_id in game_ids (PS5) or one item with game_id, platform and quantity=1. Previously purchased titles return 409 GAME_ALREADY_PURCHASED. Stock checks and checkout are atomic.",
               responses=ERRORS,
               openapi_extra={
                   "requestBody": {"content": {"application/json": {
