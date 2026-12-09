@@ -191,6 +191,10 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                             raise InferenceError(409, "SCENARIO_PROMPT_UNAVAILABLE",
                                                  "The scenario prompt snapshot is unavailable.")
                         content, source = snapshot, "scenario"
+                if conversation_id is None:
+                    # Preserve the legacy response contract for the global editor.
+                    return JSONResponse(content={"content": content, "source": source},
+                                        headers={"Cache-Control": "no-store"})
                 return JSONResponse(content={
                     "content": content, "source": source, "scenario_id": scenario_id,
                     "conversation_id": conversation_id, "editable": source != "scenario",
