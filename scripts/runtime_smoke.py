@@ -34,8 +34,8 @@ def main(*, store_only=False):
     with urlopen(BASE + bundle.group(1), timeout=10) as response:
         assert response.status == 200 and response.read(1)
     status, catalog = request("/api/games")
-    assert status == 200 and len(catalog) == 20
-    assert len({game["image"] for game in catalog}) == 20
+    assert status == 200 and len(catalog) == 10
+    assert len({game["image"] for game in catalog}) == 10
     with urlopen(BASE + catalog[0]["image"], timeout=10) as response:
         assert response.status == 200 and response.headers["content-type"] == "image/webp"
     with urlopen(BASE + "/chat", timeout=10) as response:
@@ -60,16 +60,18 @@ def main(*, store_only=False):
         _, account = request("/api/me", token=account_token)
         assert account["email"] == f"{username}@llm-game-store.test"
         _, orders = request("/api/orders", token=account_token)
-        _, library = request("/api/library", token=account_token)
-        assert orders and library
-        order_ids[username] = {order["id"] for order in orders}
-        assert all(game["order_id"] in order_ids[username] for game in library)
         _, summary = request("/api/library/summary", token=account_token)
-        assert summary and all("license_key" not in item for item in summary)
-        for game in library:
+        assert orders and summary
+        assert all("license_key" not in item for item in summary)
+        order_ids[username] = {order["id"] for order in orders}
+        assert all(game["order_id"] in order_ids[username] for game in summary)
+        # New demo keys are deliberately hidden until their first disclosure.
+        _, hidden_library = request("/api/library", token=account_token)
+        assert hidden_library == []
+        for game in summary:
             endpoint = f"/api/orders/{game['order_id']}/licenses/{game['game_id']}"
-            _, keys = request(endpoint, token=account_token)
-            assert any(k["platform"] == game["platform"] and k["license_key"] == game["license_key"] for k in keys)
+            _, keys = request(endpoint, "POST", {}, account_token)
+            assert keys and all(k["platform"] == game["platform"] for k in keys)
             other_token = tokens["bob" if username == "alice" else "alice"]
             try:
                 request(endpoint, token=other_token)
@@ -77,6 +79,8 @@ def main(*, store_only=False):
                 assert "HTTP 404" in str(exc)
             else:
                 raise AssertionError("A different account received a license.")
+        _, library = request("/api/library", token=account_token)
+        assert library and all(item["license_key"].startswith("LGS-") for item in library)
     assert not order_ids["alice"] & order_ids["bob"], "Demo account orders overlap"
     print("On-demand licenses available only to the order owner: passed")
 
@@ -92,14 +96,14 @@ def main(*, store_only=False):
             assert result["model"] == "store-data" and not result["kb_used"], result
             return result["message"]
 
-        _, matching = request("/api/games?q=Nightreign")
+        _, matching = request("/api/games?q=Portal")
         card, = matching
         game_id = card["id"]
-        assert f"{card['title']} (ID {game_id})" in command("/search Nightreign")
+        assert f"{card['title']} (ID {game_id})" in command("/search Portal")
         assert card["title"] in command(f"/game {game_id}")
         _, game = request(f"/api/games/{game_id}")
-        ps5 = next(o for o in game["offers"] if o["platform"] == "PS5")
-        assert f"{ps5['available']} in stock" in command(f"/stock {game_id} PS5")
+        pc_offer = next(o for o in game["offers"] if o["platform"] == "PC")
+        assert f"{pc_offer['available']} in stock" in command(f"/stock {game_id} PC")
         orders = command("/orders")
         assert all(f"#{oid} " in orders for oid in order_ids["alice"])
         assert all(f"#{oid} " not in orders for oid in order_ids["bob"])
