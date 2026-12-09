@@ -93,10 +93,10 @@ def test_invalid_checkout(client, payload):
     {"game_ids": [1005, 1006]},
     {"game_ids": [1005, 1005]},
     {"items": [
-        {"game_id": 1005, "platform": "PS5", "quantity": 1},
-        {"game_id": 1006, "platform": "PS5", "quantity": 1},
+        {"game_id": 1005, "platform": "PC", "quantity": 1},
+        {"game_id": 1006, "platform": "PC", "quantity": 1},
     ]},
-    {"items": [{"game_id": 1005, "platform": "PS5", "quantity": 2}]},
+    {"items": [{"game_id": 1005, "platform": "PC", "quantity": 2}]},
 ])
 def test_checkout_rejects_multiple_licenses_atomically(client, payload):
     alice = login(client)
@@ -113,7 +113,7 @@ def test_one_game_one_key_checkout_and_sqlite_guard(client):
     from backend.db import transaction
     alice = login(client)
     result = client.post("/api/orders", headers=alice, json={
-        "items": [{"game_id": 1005, "platform": "PS5", "quantity": 1}]
+        "items": [{"game_id": 1005, "platform": "PC", "quantity": 1}]
     })
     assert result.status_code == 201, result.text
     order = result.json()
@@ -125,7 +125,7 @@ def test_one_game_one_key_checkout_and_sqlite_guard(client):
         with pytest.raises(sqlite3.IntegrityError, match="ORDER_ALREADY_HAS_LICENSE"):
             db.execute("""INSERT INTO order_items(
                 order_id,game_id,platform,title,price_cents,license_key
-            ) VALUES(?,?,?,?,?,?)""", (order["id"], 1006, "PS5", "Another game", 0, "TEST-EXTRA-KEY"))
+            ) VALUES(?,?,?,?,?,?)""", (order["id"], 1006, "PC", "Another game", 0, "TEST-EXTRA-KEY"))
 
 
 def test_reset(client):
