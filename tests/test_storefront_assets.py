@@ -323,3 +323,25 @@ def test_ollama_repeater_example_uses_configured_model_not_a_hardcoded_tool_call
     assert 'model:"mistral:latest"' not in source
     assert "Call the get_orders function now" not in source
     assert "Restore successful example" not in source
+
+
+
+def test_lab_settings_supports_optional_operator_code_without_store_login():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    markup = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    settings = markup.split("function LabSettings(", 1)[1].split("const landingRoute=", 1)[0]
+    assert "type Access='checking'|'open'|'protected'|'unlocked'|'disabled'" in settings
+    assert "const [operatorCode,setOperatorCode]=useState('')" in settings
+    assert "'X-Lab-Settings-Code':operatorCode" in settings
+    assert "if(response.status===403){setAccess('protected')" in settings
+    assert "if(response.status===404){setAccess('disabled')" in settings
+    assert "setAccess(current=>current==='protected'?'unlocked'" in settings
+    assert "type=\"password\" autoComplete=\"off\"" in settings
+    assert "Unlock settings" in settings
+    assert "No store account is required to configure the connection" in settings
+    assert "No account or operator code required in this local lab." not in settings
+    assert "credentials:'same-origin'" in settings
+    assert "The code is sent only in the X-Lab-Settings-Code header" in settings
+    assert "sessionStorage" not in settings and "localStorage" not in settings
+    assert "disabled={resetBusy||!session" in settings
