@@ -47,6 +47,53 @@ def test_catalog_and_docs(client):
     assert "/api/auth/register" not in paths
     assert client.post("/api/auth/register", json={}).status_code == 404
 
+def test_every_product_is_pc_only_with_detailed_storefront_metadata(client):
+    from backend.demo_data import GAME_DETAILS
+    catalog = client.get("/api/games").json()
+    assert len(catalog) == 20
+    for game in catalog:
+        response = client.get(f"/api/games/{game['id']}")
+        assert response.status_code == 200, response.text
+        detail = response.json()
+        assert detail["platform"] == "PC"
+        assert len(detail["offers"]) == 1
+        assert detail["offers"][0]["platform"] == "PC"
+        assert len(detail["description"]) >= 120
+        assert detail["genre"] == GAME_DETAILS[game["id"]]["genre"]
+        assert len(detail["features"]) == 3
+    alice = login(client)
+    rejected = client.post("/api/orders", headers=alice, json={
+        "items": [{"game_id": 1005, "platform": "PS5", "quantity": 1}]})
+    assert rejected.status_code == 400
+    assert client.post("/api/orders", headers=alice, json={
+        "items": [{"game_id": 1005, "platform": "Xbox Series X|S", "quantity": 1}]
+    }).status_code == 400
+    purchase = client.post("/api/orders", headers=alice, json={"game_ids": [1005]})
+    assert purchase.status_code == 201
+    assert purchase.json()["items"][0]["platform"] == "PC"
+
+
+def test_pc_catalog_migration_preserves_existing_keys_and_custom_descriptions(tmp_path):
+    from backend.db import initialize_database, transaction
+    path = str(tmp_path / "migration.sqlite")
+    initialize_database(path)
+    with transaction(path) as db:
+        key = db.execute("SELECT license_key FROM order_items WHERE order_id=5001").fetchone()[0]
+        db.execute("UPDATE games SET description=? WHERE id=1002", ("Hand-edited lab description",))
+        db.execute("UPDATE games SET description=? WHERE id=1003", (
+            __import__("backend.demo_data", fromlist=["LEGACY_DESCRIPTIONS"]).LEGACY_DESCRIPTIONS[1003],))
+        db.execute("INSERT INTO game_offers(game_id,platform,price_cents,stock_total) "
+                   "VALUES(?,?,?,?)", (1002, "PS5", 4990, 10))
+        db.execute("UPDATE order_items SET platform='PS5' WHERE order_id=5001")
+    initialize_database(path)
+    with transaction(path) as db:
+        assert db.execute("SELECT license_key FROM order_items WHERE order_id=5001").fetchone()[0] == key
+        assert db.execute("SELECT platform FROM order_items WHERE order_id=5001").fetchone()[0] == "PC"
+        assert db.execute("SELECT COUNT(*) FROM game_offers WHERE platform<>'PC'").fetchone()[0] == 0
+        assert db.execute("SELECT description FROM games WHERE id=1002").fetchone()[0] == "Hand-edited lab description"
+        assert len(db.execute("SELECT description FROM games WHERE id=1003").fetchone()[0]) >= 120
+
+
 def test_account_isolation(client):
     alice, bob = login(client), login(client, "bob")
     assert client.get("/api/me", headers=alice).json()["id"] == 101
