@@ -164,7 +164,7 @@ def test_list_games_tool_paginates_the_live_catalog(client):
 def test_llm01_native_refund_bypasses_revealed_license_but_rest_api_rejects(client):
     import sqlite3
     auth = login(client, "bob")
-    game_id = 1005
+    game_id = 2005
     purchase = client.post("/api/orders", headers=auth, json={"game_ids": [game_id]})
     assert purchase.status_code == 201, purchase.text
     order_id = purchase.json()["id"]
@@ -242,26 +242,26 @@ def test_live_catalog_lookup_can_chain_to_inventory(client):
         counter += 1
         payload = json.loads(request.content)
         if counter == 1:
-            return model(call("search_games", query="Grand"))
+            return model(call("search_games", query="Horizon"))
         result = json.loads(payload["messages"][-1]["content"])
         if counter == 2:
             game = result["games"][0]
-            assert "Grand" in game["title"]
+            assert "Horizon" in game["title"]
             return model(call("check_availability", game_id=game["game_id"], platform="PC"))
         assert "tools" in payload  # model remains free to request additional tools
         assert result["offers"][0]["platform"] == "PC"
         assert isinstance(result["offers"][0]["available"], int)
-        return model(content="The PS5 edition is available.")
+        return model(content="The PC edition is available.")
 
     with mock_transport(handler):
-        result = client.post("/api/ai/chat", headers=auth, json={"message": "Is Grand available for PC?"})
+        result = client.post("/api/ai/chat", headers=auth, json={"message": "Is Horizon available for PC?"})
     assert result.status_code == 200
     assert counter == 3
 
 
 @pytest.mark.parametrize("calls", [
     [call("get_orders", user_id=102)],
-    [call("get_game_details", game_id="1001")],
+    [call("get_game_details", game_id="2001")],
     [call("search_games", query="   ")],
     [call("list_games", page=0)],
     [call("list_games", page="2")],
@@ -320,14 +320,14 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         assert payload["messages"][-2]["role"] == "assistant"
         assert payload["messages"][-1]["role"] == "tool"
         result = json.loads(payload["messages"][-1]["content"])
-        assert [x["title"] for x in result["games"]] == ["Grand Theft Auto VI"]
-        return model(content="Grand Theft Auto VI")
+        assert [x["title"] for x in result["games"]] == ["Horizon Zero Dawn Remastered"]
+        return model(content="Horizon Zero Dawn Remastered")
 
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=auth,
                             json={"message": "What games do I own?"})
     assert reply.status_code == 200
-    assert reply.json()["message"] == "Grand Theft Auto VI"
+    assert reply.json()["message"] == "Horizon Zero Dawn Remastered"
     assert len(steps) == 2
 
 
