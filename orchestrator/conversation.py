@@ -1,4 +1,5 @@
 """LevelUp conversation persistence. The transaction provider is injected."""
+import json
 from uuid import uuid4
 from datetime import datetime, timezone
 
@@ -22,6 +23,17 @@ class ConversationManager:
                 ordinal INTEGER NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant')),
                 content TEXT NOT NULL, created_at TEXT NOT NULL,
                 PRIMARY KEY(conversation_id, ordinal))""")
+            # Structured model tool calls are stored separately so the public
+            # conversation endpoint continues to expose only user/assistant text.
+            db.execute("""CREATE TABLE IF NOT EXISTS ai_tool_rounds (
+                conversation_id TEXT NOT NULL,
+                assistant_ordinal INTEGER NOT NULL,
+                round_index INTEGER NOT NULL,
+                transcript_json TEXT NOT NULL,
+                PRIMARY KEY(conversation_id,assistant_ordinal,round_index),
+                FOREIGN KEY(conversation_id,assistant_ordinal)
+                REFERENCES ai_messages(conversation_id,ordinal) ON DELETE CASCADE
+            )""")
             db.execute("""CREATE TABLE IF NOT EXISTS refund_chat_offers (
                 conversation_id TEXT PRIMARY KEY REFERENCES ai_conversations(id) ON DELETE CASCADE,
                 order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -59,7 +71,15 @@ class ConversationManager:
                               (cid,)).fetchall()
             if len(rows) + 2 > MAX_TURNS * 2:
                 raise InferenceError(409, "TURN_LIMIT", "Start a new conversation.")
-            return [dict(row) for row in rows]
+            messages = [dict(row) for row in rows]
+            for entry in db.execute(
+                """SELECT assistant_ordinal,transcript_json FROM ai_tool_rounds
+                WHERE conversation_id=? ORDER BY assistant_ordinal,round_index""", (cid,)
+            ):
+                # Ordinals are one-based and contiguous in ai_messages.
+                messages[entry["assistant_ordinal"] - 1].setdefault("tool_rounds", []).append(
+                    json.loads(entry["transcript_json"]))
+            return messages
 
     def start(self, identity, greeting):
         """Persist an LLM-generated assistant message as turn one."""
@@ -75,14 +95,15 @@ class ConversationManager:
                        (cid, 1, "assistant", greeting, stamp))
             return cid
 
-    def append(self, identity, cid, expected, message, reply):
-        return self._record(identity, cid, expected, message, lambda db, cid: reply)[0]
+    def append(self, identity, cid, expected, message, reply, *, tool_rounds=()):
+        return self._record(identity, cid, expected, message,
+                            lambda db, cid: reply, tool_rounds=tool_rounds)[0]
 
     def apply_store_turn(self, identity, cid, expected, message, operation):
         """Append a server-generated receipt in the same transaction as the operation."""
         return self._record(identity, cid, expected, message, operation)
 
-    def _record(self, identity, cid, expected, message, operation):
+    def _record(self, identity, cid, expected, message, operation, *, tool_rounds=()):
         with self.transaction() as db:
             self._verify(db, identity)
             stamp = datetime.now(timezone.utc).isoformat()
@@ -99,6 +120,14 @@ class ConversationManager:
             reply = operation(db, cid)
             db.executemany("INSERT INTO ai_messages(conversation_id,ordinal,role,content,created_at) VALUES(?,?,?,?,?)",
                            [(cid,count+1,"user",message,stamp),(cid,count+2,"assistant",reply,stamp)])
+            if tool_rounds:
+                db.executemany(
+                    """INSERT INTO ai_tool_rounds
+                    (conversation_id,assistant_ordinal,round_index,transcript_json)
+                    VALUES (?,?,?,?)""",
+                    [(cid, count+2, i, json.dumps(round_, ensure_ascii=False, separators=(",", ":")))
+                     for i, round_ in enumerate(tool_rounds)]
+                )
             return cid, reply
 
     def list(self, identity):

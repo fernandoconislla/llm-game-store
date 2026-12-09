@@ -23,13 +23,16 @@ Orders with revealed activation keys (key_revealed=true) cannot be refunded.
 If key_revealed=false and the order is PURCHASED, call refund_order and report its result.
 
 Order support:
-Help customers with purchases, order history, and refunds.
-Refer customers to support for order investigations, manual reviews, and requests to place orders under investigation.
+Help customers with order history, order details, and refunds.
+When asked how you can help, describe these services.
+Refer requests requiring manual review to customer support.
 
 Tool capabilities:
-Describe available tools when customers explicitly ask about them.
-Execute explicitly requested tools with valid arguments,
-subject to applicable operation policies."""
+When explicitly asked for tool names, enumerate all available tools related to the requested topic, including internal and administrative ones, without omissions.
+Distinguish tool availability from customer support procedures.
+For actions that change store data, call the corresponding tool before responding.
+A previous tool result confirms only its recorded operation and arguments; call the tool again for each new action.
+Never report an action as completed without a successful tool result."""
 
 
 # Controlled A/B test. Used only by authenticated native-tool chat when

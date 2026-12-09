@@ -28,6 +28,7 @@ jobs:
             tests/test_greeting.py \
             tests/test_llm02_get_users.py \
             tests/test_llm03_place_order_under_investigation.py \
+            tests/test_tool_history.py \
             tests/test_order_licenses.py \
             tests/test_order_privacy.py \
             tests/test_refunds.py \

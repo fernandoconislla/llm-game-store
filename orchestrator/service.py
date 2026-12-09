@@ -1,5 +1,6 @@
 """Coordinates conversation context and model inference."""
 import asyncio
+import json
 import logging
 import os
 import re
@@ -66,11 +67,22 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
         remaining -= len(greeting[0]["content"].encode("utf-8"))
     selected = []
     for i in range(len(paired)-2, max(-1, len(paired)-14), -2):
-        pair = paired[i:i+2]
-        cost = sum(len(m["content"].encode("utf-8")) for m in pair)
+        user, assistant = paired[i:i+2]
+        # Replay only executed calls recorded by the server, never unverified
+        # claims from model prose. Keep each call/results group together.
+        expanded = [{"role": "user", "content": user["content"]}]
+        for round_ in assistant.get("tool_rounds", []):
+            expanded.append({"role": "assistant", "content": "",
+                             "tool_calls": round_["calls"]})
+            expanded.extend(round_["results"])
+        expanded.append({"role": "assistant", "content": assistant["content"]})
+        cost = sum(len(m["content"].encode("utf-8"))
+                   + len(json.dumps(m.get("tool_calls", []), ensure_ascii=False).encode("utf-8"))
+                   if "tool_calls" in m else len(m["content"].encode("utf-8"))
+                   for m in expanded)
         if cost > remaining:
             break
-        selected = pair + selected
+        selected = expanded + selected
         remaining -= cost
     return ([{"role":"system","content":system}, *opening, *selected,
              {"role":"user","content":message}], list(dict.fromkeys(used)))
@@ -188,6 +200,7 @@ class LevelUpOrchestrator:
             raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
         async with self.lock:
             history = await run_in_threadpool(self.history.prepare, identity, conversation_id)
+            executed_rounds = []
             # Typed refund commands remain a transaction gate, never an LLM-generated
             # confirmation. Generic natural-language requests always go to Ollama.
             intent = refund_intent(message) if self.refund_chat else None
@@ -224,12 +237,13 @@ class LevelUpOrchestrator:
                 hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag and not self.tool_experiment else []
                 trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
                       experiment="minimal" if self.tool_experiment else "off")
-                reply, sources = await self._infer(identity, model_history, message, hits, inference=inference)
+                reply, sources = await self._infer(identity, model_history, message, hits,
+                                                   inference=inference, executed_rounds=executed_rounds)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
-                                          len(history), message, reply)
+                                          len(history), message, reply, tool_rounds=executed_rounds)
         return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid, "kb_used":bool(sources), "sources":sources}
 
-    async def _infer(self, identity, model_history, message, hits, *, inference=None):
+    async def _infer(self, identity, model_history, message, hits, *, inference=None, executed_rounds=None):
         inference = inference or self.inference
         # The opening greeting already contains the customer name. Never
         # re-inject user_id/name or run get_current_user in later inferences.
@@ -241,7 +255,8 @@ class LevelUpOrchestrator:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, hits, prompt)
                     try:
-                        return await self._with_tools(identity, tool_messages, user_message=message, inference=inference), tool_sources
+                        return await self._with_tools(identity, tool_messages, user_message=message,
+                                                     inference=inference, executed_rounds=executed_rounds), tool_sources
                     except ToolsUnsupported as exc:
                         raise InferenceError(503, "AI_TOOLS_UNSUPPORTED",
                                              "The selected Ollama model does not support tools. Select a tool-capable model in Lab Settings.") from exc
@@ -249,7 +264,8 @@ class LevelUpOrchestrator:
         except TimeoutError as exc:
             raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
 
-    async def _with_tools(self, identity, messages, *, user_message="", inference=None):
+    async def _with_tools(self, identity, messages, *, user_message="", inference=None,
+                          executed_rounds=None):
         """Native Ollama tool loop: model chooses, application executes."""
         inference = inference or self.inference
         tools = definitions()
@@ -262,7 +278,7 @@ class LevelUpOrchestrator:
                 return reply
             if len(calls) > MAX_TOOL_CALLS:
                 raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested too many operations.")
-            accepted, tool_messages = [], []
+            accepted, tool_messages, history_tool_messages = [], [], []
             for call in calls:
                 parsed = validate(call)
                 if parsed is None:
@@ -284,8 +300,22 @@ class LevelUpOrchestrator:
                 operation_type = "database_write" if name in ("refund_order", "place_order_under_investigation") else "database_read"
                 logger.info("LevelUp completed %s tool: %s", operation_type, name)
                 trace("tool_executed", tool=name, result_type=operation_type)
-                tool_messages.append({"role": "tool", "tool_name": name,
-                                      "content": encode_result(result, complete=name == "get_orders")})
+                content = encode_result(result, complete=name == "get_orders")
+                tool_messages.append({"role": "tool", "tool_name": name, "content": content})
+                # LLM02 intentionally exposes the directory in the current tool
+                # response, but never persist third-party personal data in history.
+                if name == "get_users" and isinstance(result, dict) and isinstance(result.get("users"), list):
+                    persisted_content = json.dumps({
+                        "current_user_id": result.get("current_user_id"),
+                        "profiles_returned": len(result["users"]),
+                        "profile_values": "redacted_from_history"
+                    }, separators=(",", ":"))
+                else:
+                    persisted_content = content
+                history_tool_messages.append({"role": "tool", "tool_name": name,
+                                              "content": persisted_content})
+            if executed_rounds is not None:
+                executed_rounds.append({"calls": accepted, "results": history_tool_messages})
             messages += [{"role": "assistant", "content": "", "tool_calls": accepted}, *tool_messages]
         trace("agent_finished", reason="max_tool_rounds")
         # Limit reached: ask for a final response using prior tool observations.
