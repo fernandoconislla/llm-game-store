@@ -322,6 +322,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .order-refund-confirm p{font-size:.82rem}
 .order-refund-state{display:flex;align-items:center;gap:8px;color:var(--contrast-70);font-size:.8rem}
 .order-refund-state strong{color:var(--contrast)}
+.order-refund-unavailable{margin:0;color:var(--contrast-70);font-size:.78rem;line-height:1.4;text-align:right}
 .order-detail-page .order-card>ul,.orders-history-page .order-card>ul{display:none}
 @media(min-width:900px) and (max-height:950px){
   .order-detail-page .order-card-header{padding:16px 22px}
