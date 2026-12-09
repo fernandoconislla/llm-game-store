@@ -137,7 +137,7 @@ def test_plain_model_claim_does_not_create_tool_history(tmp_path, monkeypatch):
         assert all(m["role"] != "tool" for m in messages[-1]["messages"])
         with connect(path) as db:
             assert db.execute("SELECT COUNT(*) FROM ai_tool_rounds").fetchone()[0] == 0
-        assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] is None
+        assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] is None
 
 
 def test_directory_values_not_persisted_or_replayed(tmp_path, monkeypatch):
