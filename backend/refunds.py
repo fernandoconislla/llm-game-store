@@ -1,7 +1,5 @@
 """Business rules for demo refunds. No payment processor or model dependency."""
-from datetime import datetime, timedelta, timezone
-
-REFUND_WINDOW = timedelta(days=14)
+from datetime import datetime, timezone
 
 
 def refund_status(db, user_id, order_id, now, *, enforce_license_disclosure=True):
@@ -20,8 +18,6 @@ def refund_status(db, user_id, order_id, now, *, enforce_license_disclosure=True
     elif len(db.execute("SELECT id FROM order_items WHERE order_id=? LIMIT 2",
                          (order_id,)).fetchall()) != 1:
         status, reason = "NOT_ELIGIBLE", "Only single-game orders support demo refunds."
-    elif not (timedelta(0) <= now - datetime.fromisoformat(order["created_at"]) <= REFUND_WINDOW):
-        status, reason = "NOT_ELIGIBLE", "This order is outside the 14-day demo refund window."
     return {"order_id": order_id, "status": status, "amount_cents": order["total_cents"], "reason": reason}
 
 
