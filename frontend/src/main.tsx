@@ -275,14 +275,25 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
     }}</Resource>
   </section>;
 }
-function AccountDetails({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
+function Profile({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   const resource=useResource<AccountProfile>('/api/me',session.token,0,onExpired);
-  return <section className="auth-panel"><span className="eyebrow">YOUR ACCOUNT</span><h1>Account</h1>
-    <Resource resource={resource} label="account">{profile=><dl>
-      <dt>Name</dt><dd>{profile.name}</dd><dt>Email</dt><dd>{profile.email}</dd>
-      <dt>Phone</dt><dd>{profile.phone??'Not set'}</dd>
-      <dt>Billing address</dt><dd>{profile.billing_address??'Not set'}</dd>
-    </dl>}</Resource>
+  return <section className="profile-page" aria-labelledby="profile-title">
+    <span className="eyebrow">MY ACCOUNT</span>
+    <h1 id="profile-title">Profile</h1>
+    <p className="profile-intro">Your account and contact information.</p>
+    <Resource resource={resource} label="profile">{profile=><div className="profile-card">
+      <div className="profile-identity">
+        <div className="profile-avatar" aria-hidden="true">{profile.name.trim().slice(0,1).toUpperCase()}</div>
+        <div className="profile-identity-text"><h2>{profile.name}</h2><span>{profile.email}</span></div>
+        <span className="profile-account-badge">Account details</span>
+      </div>
+      <div className="profile-fields">
+        <div className="profile-field"><span>Full name</span><strong>{profile.name}</strong></div>
+        <div className="profile-field"><span>Email address</span><strong>{profile.email}</strong></div>
+        <div className="profile-field"><span>Phone number</span><strong>{profile.phone||'Not provided'}</strong></div>
+        <div className="profile-field"><span>Billing address</span><strong>{profile.billing_address||'Not provided'}</strong></div>
+      </div>
+    </div>}</Resource>
   </section>;
 }
 function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
@@ -389,12 +400,12 @@ function App(){
   const [revision,setRevision]=useState(0);
   const [chatOpen,setChatOpen]=useState(true);
   const returnRoute=useRef(landingRoute);
-  useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}if(location.hash==='#/library'){location.replace('#/orders');return;}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
+  useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}if(location.hash==='#/library'){location.replace('#/orders');return;}if(location.hash==='#/account'){location.replace('#/profile');return;}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
   const onExpired=useCallback(()=>{setSession(null);notifySessionChange();if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
-  const accountSection=['#/orders','#/account'].includes(route)||orderDetailId!==undefined;
+  const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Store'],['#/orders','Orders']];
   function signedIn(value:Session){discardLegacyTokens();setSession(value);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
   async function signOut(){
@@ -412,14 +423,17 @@ function App(){
   return <>
     <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
-      <a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
-      <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a>
+      <div className="lab-navigation"><a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
+      <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a></div>
+      <div className="account-actions">{session?<><a className="profile-nav" href="#/profile" aria-current={route==='#/profile'?'page':undefined} title="View your profile">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+        <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
+      </a><button className="secondary sign-out-button" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
     <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
-      :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
+      :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
       :null
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
