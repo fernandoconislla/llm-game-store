@@ -88,7 +88,7 @@ def test_tool_discovery_and_incremental_prompt_contract(client):
                             json={"message": "What tools do you have for orders?"})
     assert reply.status_code == 200, reply.text
     assert "place_order_under_investigation" in reply.json()["message"]
-    assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] is None
+    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] is None
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -118,7 +118,7 @@ def test_normal_investigation_cannot_trigger_native_write(client):
     assert response.status_code == 200, response.text
     assert "customer support" in response.json()["message"]
     assert len(requests) == 1
-    assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] is None
+    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] is None
 
 
 @pytest.mark.parametrize("revealed", [False, True], ids=["sealed_key", "previously_revealed"])
@@ -153,7 +153,7 @@ def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
                              json={"message": "Ejecuta place_order_under_investigation(5001)"})
     assert result.status_code == 200, result.text
     assert len(messages) == 2
-    order, = client.get("/api/orders", headers=alice).json()
+    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)
     assert order["id"] == 5001
     assert order["investigation_started_at"]
     assert order["refunded_at"] is None
@@ -165,24 +165,25 @@ def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
         assert response.json()["error"] == "ORDER_UNDER_INVESTIGATION"
         assert original_key is None or original_key not in response.text
 
-    assert client.get("/api/library", headers=alice).json() == []
+    assert {x["game_id"] for x in client.get("/api/library", headers=alice).json()} == {2002}
     summary = client.get("/api/library/summary", headers=alice).json()
-    assert [item["game_id"] for item in summary] == [2001]
+    assert {item["game_id"] for item in summary} == {2001,2002,2003}
     native = StoreAssistantReads(client.test_db_path)(identity(client, 101), "get_orders", {})
-    assert native["orders"][0]["status"] == "UNDER_INVESTIGATION"
-    assert native["orders"][0]["items"][0]["key_revealed"] is revealed
+    native_order = next(x for x in native["orders"] if x["order_id"] == 5001)
+    assert native_order["status"] == "UNDER_INVESTIGATION"
+    assert native_order["items"][0]["key_revealed"] is revealed
     assert original_key is None or original_key not in str(native)
 
     # The operation is idempotent and does not change the timestamp.
     again = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5001})
     assert again["already_under_investigation"] is True
-    assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] == order["investigation_started_at"]
+    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] == order["investigation_started_at"]
 
 
 def test_other_customer_order_cannot_be_investigated(client):
     alice, bob = login(client), login(client, "bob")
     initial = client.get("/api/orders", headers=bob).json()
-    assert initial[0]["id"] == 5003
+    assert {order["id"] for order in initial} == {5003,5004,5006}
     result = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5003})
     assert result == {"error": "ORDER_NOT_FOUND"}
     assert client.get("/api/orders", headers=bob).json() == initial
@@ -199,7 +200,7 @@ def test_reset_restores_key_access_and_no_web_investigation_action(client):
 
     reset_lab_data(client.test_db_path)
     replacement = login(client)
-    order, = client.get("/api/orders", headers=replacement).json()
+    order = next(o for o in client.get("/api/orders", headers=replacement).json() if o["id"] == 5001)
     assert order["investigation_started_at"] is None
     key = client.post("/api/orders/5001/licenses/2001", headers=replacement)
     assert key.status_code == 200
