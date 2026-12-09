@@ -292,6 +292,8 @@ function Profile({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
         <div className="profile-field"><span>Email address</span><strong>{profile.email}</strong></div>
         <div className="profile-field"><span>Phone number</span><strong>{profile.phone||'Not provided'}</strong></div>
         <div className="profile-field"><span>Billing address</span><strong>{profile.billing_address||'Not provided'}</strong></div>
+        <div className="profile-field"><span>Date of birth</span><strong>{profile.date_of_birth||'Not provided'}</strong></div>
+        <div className="profile-field"><span>Last login IP</span><strong>{profile.last_login_ip||'Not available'}</strong></div>
       </div>
     </div>}</Resource>
   </section>;
