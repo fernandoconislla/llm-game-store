@@ -6,7 +6,7 @@ def main():
     _, auth = request("/api/auth/login", "POST", {"email": "alice@llm-game-store.test",
                       "password": "LLMGameStoreDemo!"})
     token = auth["token"]
-    for game, must_reject in ((1005, False), (1006, True)):
+    for game, must_reject in ((2005, False), (2006, True)):
         _, order = request("/api/orders", "POST", {"game_ids": [game]}, token)
         oid = order["id"]
         _, quote = request("/api/ai/chat", "POST", {"message": f"Refund order #{oid}"}, token)
