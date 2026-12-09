@@ -20,6 +20,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
 from .db import connect, current_reset_generation, initialize_database, reset_lab_data, transaction
+from .demo_data import GAME_DETAILS
 from .demo_examples import (ALICE_CATALOG_EXAMPLE, ALICE_GAME_DETAIL_EXAMPLE,
                             ALICE_LIBRARY_EXAMPLE, ALICE_LOGIN_EXAMPLE,
                             ALICE_NEW_ORDER_EXAMPLE, ALICE_ORDERS_EXAMPLE,
@@ -296,13 +297,16 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                 ORDER BY CASE WHEN ofr.platform='PS5' THEN 0
                               WHEN ofr.platform='Xbox Series X|S' THEN 1 ELSE 2 END
             """, (id,)).fetchall()
-        return {**card(row, purchased=purchased), "description": row["description"], "platform": row["platform"],
+        metadata = GAME_DETAILS.get(id, {"genre": "PC game", "features": []})
+        return {**card(row, purchased=purchased), "description": row["description"],
+                "genre": metadata["genre"], "features": metadata["features"],
+                "platform": row["platform"],
                 "offers": [dict(platform=x["platform"], price=x["price_cents"]/100,
                                 currency="USD", available=max(0,x["available"])) for x in offers]}
 
     @app.post("/api/orders", response_model=Order, status_code=201,
               tags=["Orders"], summary="Place demo order",
-              description="Each order purchases exactly one game and issues one activation key. Send a single game_id in game_ids (PS5) or one item with game_id, platform and quantity=1. Previously purchased titles return 409 GAME_ALREADY_PURCHASED. Stock checks and checkout are atomic.",
+              description="Each order purchases exactly one game and issues one activation key. Send a single game_id in game_ids (PC) or one item with game_id, platform=PC and quantity=1. Previously purchased titles return 409 GAME_ALREADY_PURCHASED. Stock checks and checkout are atomic.",
               responses=ERRORS,
               openapi_extra={
                   "requestBody": {"content": {"application/json": {
@@ -317,7 +321,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                      credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
         user_id = user["id"]
         if data.game_ids is not None:
-            lines = [(gid, "PS5", 1) for gid in data.game_ids]
+            lines = [(gid, "PC", 1) for gid in data.game_ids]
         else:
             lines = [(line.game_id, line.platform, line.quantity) for line in data.items]
         # BEGIN IMMEDIATE serializes the generation check with Reset Lab and purchases.
