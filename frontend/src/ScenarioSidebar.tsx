@@ -95,12 +95,6 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
           </div>;
         })}
       </nav>
-      <div className="scenario-sidebar-footer">
-        <img src="/assets/brand/isotype.svg" alt="" width="27" height="27"/>
-        <div className="scenario-footer-label" aria-hidden={!open}>
-          <strong>LLM Game Store</strong><span>Training laboratory</span>
-        </div>
-      </div>
     </aside>
   </>;
 }
