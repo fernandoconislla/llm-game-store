@@ -23,11 +23,6 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .list-heading h2,.list-card p{margin:0}
 .list-card ul{padding-left:20px}
 .list-card li+li{margin-top:8px}
-.library-card{display:grid;grid-template-columns:72px 1fr;gap:16px;align-items:center}
-.library-card .cover{border-radius:4px}
-.library-card .cover-fallback span{display:none}
-.library-card summary{cursor:pointer;margin:8px 0}
-.library-card code{overflow-wrap:anywhere}
 .chat-log{display:grid;gap:12px;border:1px solid var(--contrast-25);border-radius:6px;padding:16px;min-height:140px}
 .chat-message{border:1px solid var(--contrast-15);padding:12px;border-radius:6px;background:var(--surface-inset)}
 .chat-message.user{border-color:var(--primary-33)}
