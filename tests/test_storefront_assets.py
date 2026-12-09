@@ -124,7 +124,7 @@ def test_order_cards_have_explicit_product_license_and_refund_sections():
     assert 'className="order-license"' in source
     assert 'className="order-license-keys"' in source
     assert 'className="order-card-footer"' in source
-    assert "Revealing this key makes the purchase ineligible" in source
+    assert "Revealing the key removes automatic refund eligibility." in source
     assert "firstReveal?'Show key':'Reveal key'" in source
     assert "Order not found in your account." in source
     assert ".order-card-header{" in styles
@@ -219,3 +219,21 @@ def test_order_refund_button_is_hidden_after_license_reveal():
     assert "setRevealedOrders(current=>({...current,[order.id]:true}))" in orders_code
     assert "keyRevealed={keyRevealed}" in orders_code
     assert ".order-refund-unavailable{" in styles
+
+
+def test_order_confirmations_reuse_action_position_without_duplicate_warning():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    markup = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    license_markup = markup.split("function LicenseReveal(", 1)[1].split("function RefundControls(", 1)[0]
+    refund_markup = markup.split("function RefundControls(", 1)[1].split("function Orders(", 1)[0]
+    assert 'className="order-license-actions"' in license_markup
+    assert 'className="order-inline-confirm" aria-label="Confirm activation key reveal"' in license_markup
+    assert license_markup.index('className="order-license-actions"') < license_markup.index('Confirm reveal')
+    assert "Revealing this key makes the purchase ineligible" not in license_markup
+    assert 'className="order-inline-confirm" aria-label="Confirm refund"' in refund_markup
+    assert "Confirm refund" in refund_markup
+    assert "Refunds are available until the activation key is revealed." in markup
+    assert ".order-inline-confirm{" in styles
+    assert ".order-license-actions{" in styles
