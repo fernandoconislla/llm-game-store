@@ -112,7 +112,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
             </div>
             {order&&<p className="purchase-order-number">Order #{order.id}</p>}
             <p className="purchase-next-step">Manage your activation key in Orders.</p>
-            <a className="purchase-primary-action" href="#/orders">View order &amp; activation key <span aria-hidden="true">→</span></a>
+            <a className="purchase-primary-action" href={order?'#/orders/'+order.id:'#/orders'}>View order &amp; activation key <span aria-hidden="true">→</span></a>
           </div>
         ) : (
           <>
@@ -234,21 +234,30 @@ function RefundControls({session,order,onExpired,onRefund}:{session:Session;orde
     {error&&<ErrorNotice error={error}/>}
   </div>;
 }
-function Orders({session,revision,onExpired,onRefund}:{session:Session;revision:number;onExpired:AuthRequired;onRefund:()=>void}) {
+function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:Session;revision:number;onExpired:AuthRequired;onRefund:()=>void;selectedOrderId?:number}) {
   const resource=useResource<Order[]>('/api/orders',session.token,revision,onExpired);
-  return <section><span className="eyebrow">PURCHASE HISTORY</span><h1>Orders</h1>
-    <p>Review your purchases, reveal activation keys and request refunds from the same place.</p>
-    <Resource resource={resource} label="orders">{orders=>orders.length?<div className="list-stack">{orders.map(order=><article className="list-card" key={order.id}>
-      <div className="list-heading"><h2>Order #{order.id}</h2><span className="price">{price(order.total)}</span></div>
-      <p>{day(order.created_at)} · {order.refunded_at?'Refunded':'Purchased'}</p>
-      <ul>{order.items.map((item,i)=><li key={i}>
-        <div className="order-item-details"><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span></div>
-        {order.refunded_at?<p className="ollama-lab-note">License unavailable — order refunded.</p>:
-          <LicenseReveal key={order.id+'-'+item.game_id} session={session} order={order.id}
-            game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired}/>}
-      </li>)}</ul>
-      <RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/>
-    </article>)}</div>:<p className="notice">You haven’t placed any orders yet.</p>}</Resource>
+  return <section className={selectedOrderId?'order-detail-page':'orders-history-page'}>
+    {selectedOrderId?<a className="back" href="#/orders">← All orders</a>:null}
+    <span className="eyebrow">{selectedOrderId?'PURCHASE DETAILS':'PURCHASE HISTORY'}</span>
+    <h1>{selectedOrderId?'Order details':'Orders'}</h1>
+    {!selectedOrderId&&<p>Review purchases, activation keys and refunds.</p>}
+    <Resource resource={resource} label="orders">{orders=>{
+      const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):orders;
+      return visible.length?<div className="list-stack">{visible.map(order=><article className="list-card order-card" key={order.id}>
+        <div className="list-heading">
+          <h2>{selectedOrderId?'Order #'+order.id:<a href={'#/orders/'+order.id}>Order #{order.id}</a>}</h2>
+          <span className="price">{price(order.total)}</span>
+        </div>
+        <p className="order-date">{day(order.created_at)} · {order.refunded_at?'Refunded':'Purchased'}</p>
+        <ul>{order.items.map((item,i)=><li key={i}>
+          <div className="order-item-details"><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span></div>
+          {order.refunded_at?<p className="ollama-lab-note">License unavailable — order refunded.</p>:
+            <LicenseReveal key={order.id+'-'+item.game_id} session={session} order={order.id}
+              game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired}/>}
+        </li>)}</ul>
+        <RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/>
+      </article>)}</div>:<p className="notice">{selectedOrderId?'Order not found in your account.':'You haven’t placed any orders yet.'}</p>;
+    }}</Resource>
   </section>;
 }
 function AccountDetails({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
@@ -370,7 +379,8 @@ function App(){
   const onExpired=useCallback(()=>{setSession(null);notifySessionChange();if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
-  const accountSection=['#/orders','#/account'].includes(route);
+  const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
+  const accountSection=['#/orders','#/account'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Store'],['#/orders','Orders']];
   function signedIn(value:Session){discardLegacyTokens();setSession(value);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
   async function signOut(){
@@ -396,7 +406,7 @@ function App(){
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
-      :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
+      :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
       :null
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
