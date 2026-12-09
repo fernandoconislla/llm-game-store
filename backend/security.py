@@ -36,7 +36,8 @@ def make_token(user_id: int, email: str, secret: str, generation: int = 0) -> st
 
 def parse_token(token: str, secret: str, expected_generation: int = 0) -> int | None:
     try:
-        claims = jwt.decode(token, secret, algorithms=["HS256"], options={"require": ["sub", "exp"]})
+        claims = jwt.decode(token, secret, algorithms=["HS256"],
+                            options={"require": ["sub", "exp", "lab_generation"]})
         if claims.get("lab_generation", 0) != expected_generation:
             return None
         value = claims["sub"]
