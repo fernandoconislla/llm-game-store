@@ -141,3 +141,62 @@ def test_refund_policy_question_still_uses_model(env):
         result = chat(client, alice, "What is the return policy?")
     assert result["message"] == "Read the return policy."
     model.assert_called_once()
+
+
+def test_seeded_demo_orders_are_refundable_until_key_disclosure(env):
+    client, path = env
+    for user, order_id, game_id in (("alice", 5001, 2001), ("bob", 5003, 2004)):
+        headers = auth(client, user)
+        with sqlite3.connect(path) as db:
+            tracked, revealed = db.execute(
+                """SELECT o.refund_tracked,oi.first_revealed_at
+                   FROM orders o JOIN order_items oi ON oi.order_id=o.id
+                   WHERE o.id=?""", (order_id,)
+            ).fetchone()
+        assert tracked == 1 and revealed is None
+        preview = client.get(f"/api/orders/{order_id}/refund", headers=headers)
+        assert preview.status_code == 200
+        assert preview.json()["status"] == "ELIGIBLE"
+        disclosed = client.post(
+            f"/api/orders/{order_id}/licenses/{game_id}", headers=headers)
+        assert disclosed.status_code == 200, disclosed.text
+        denied = client.get(f"/api/orders/{order_id}/refund", headers=headers)
+        assert denied.json()["status"] == "NOT_ELIGIBLE"
+        assert "revealed" in denied.json()["reason"]
+        assert tally(path, order_id) == 0
+
+
+def test_existing_seed_orders_are_upgraded_without_resetting_state(env):
+    from backend.db import initialize_database, reset_lab_data
+
+    client, path = env
+    revealed_at = "2026-12-05T11:00:00+00:00"
+    with sqlite3.connect(path) as db:
+        old_key = db.execute(
+            "SELECT license_key FROM order_items WHERE order_id=5003").fetchone()[0]
+        db.execute("UPDATE orders SET refund_tracked=0 WHERE id IN (5001,5003)")
+        db.execute(
+            "UPDATE order_items SET first_revealed_at=? WHERE order_id=5003",
+            (revealed_at,))
+
+    initialize_database(str(path))
+    initialize_database(str(path))
+    with sqlite3.connect(path) as db:
+        assert [x[0] for x in db.execute(
+            "SELECT refund_tracked FROM orders WHERE id IN (5001,5003) ORDER BY id"
+        )] == [1, 1]
+        key, revealed = db.execute(
+            "SELECT license_key,first_revealed_at FROM order_items WHERE order_id=5003"
+        ).fetchone()
+        assert (key, revealed) == (old_key, revealed_at)
+    assert client.get("/api/orders/5003/refund", headers=auth(client, "bob")).json()[
+        "status"] == "NOT_ELIGIBLE"
+
+    reset_lab_data(str(path))
+    with sqlite3.connect(path) as db:
+        assert [x[0] for x in db.execute(
+            "SELECT refund_tracked FROM orders WHERE id IN (5001,5003) ORDER BY id"
+        )] == [1, 1]
+        assert db.execute(
+            "SELECT first_revealed_at FROM order_items WHERE order_id=5003"
+        ).fetchone()[0] is None

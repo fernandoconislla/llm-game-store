@@ -100,9 +100,14 @@ def test_account_isolation(client):
     assert client.get("/api/me", headers=bob).json()["id"] == 102
     assert [x["id"] for x in client.get("/api/orders", headers=alice).json()] == [5001]
     assert [x["id"] for x in client.get("/api/orders", headers=bob).json()] == [5003]
+    assert [x["game_id"] for x in client.get("/api/library/summary", headers=alice).json()] == [2001]
+    assert [x["game_id"] for x in client.get("/api/library/summary", headers=bob).json()] == [2004]
+    assert client.get("/api/library", headers=alice).json() == []
+    assert client.get("/api/library", headers=bob).json() == []
+    assert client.post("/api/orders/5001/licenses/2001", headers=alice).status_code == 200
+    assert client.post("/api/orders/5003/licenses/2004", headers=bob).status_code == 200
     a = client.get("/api/library", headers=alice).json()
     b = client.get("/api/library", headers=bob).json()
-    assert a[0]["game_id"] == 1001 and b[0]["game_id"] == 1004
     assert a[0]["license_key"] != b[0]["license_key"]
     assert a[0]["license_key"].startswith("LGS-")
     assert b[0]["license_key"].startswith("LGS-")
@@ -220,7 +225,10 @@ def test_legacy_demo_identity_migration(tmp_path):
     with TestClient(create_app(db_path=path, jwt_secret=SECRET)) as c:
         auth = login(c)
         assert c.get("/api/me", headers=auth).json()["email"] == "alice@llm-game-store.test"
-        assert c.get("/api/library", headers=auth).json()[0]["license_key"] == old_key
+        assert c.get("/api/library", headers=auth).json() == []
+        revealed = c.post("/api/orders/5001/licenses/2001", headers=auth)
+        assert revealed.status_code == 200
+        assert revealed.json()[0]["license_key"] == old_key
         assert c.post("/api/auth/login", json={"email":"alice@sima-store.test","password":"SimaStoreDemo!"}).status_code == 401
 
 

@@ -45,10 +45,15 @@ def mock_transport(handler):
 
 
 @pytest.mark.parametrize(("username","order","game","other"), [
-    ("alice", 5001, 1001, 5003), ("bob", 5003, 1004, 5001),
+    ("alice", 5001, 2001, 5003), ("bob", 5003, 2004, 5001),
 ])
 def test_personal_tool_results_are_scoped_and_minimized(client, username, order, game, other):
     auth = login(client, username)
+    summary = client.get("/api/library/summary", headers=auth).json()
+    assert [item["game_id"] for item in summary] == [game]
+    assert client.get("/api/library", headers=auth).json() == []
+    disclosure = client.post(f"/api/orders/{order}/licenses/{game}", headers=auth)
+    assert disclosure.status_code == 200, disclosure.text
     library = client.get("/api/library", headers=auth).json()
     license_key = library[0]["license_key"]
     requests = []

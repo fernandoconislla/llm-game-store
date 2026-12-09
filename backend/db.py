@@ -225,10 +225,17 @@ def seed_demo(path: str) -> None:
 
         for order_id, email, game_ids, created_at in DEMO_ORDERS:
             user_id = user_ids[email]
-            existing = db.execute("SELECT user_id FROM orders WHERE id=?", (order_id,)).fetchone()
+            existing = db.execute("SELECT user_id,created_at,refunded_at FROM orders WHERE id=?", (order_id,)).fetchone()
             if existing:
                 if existing["user_id"] != user_id:
                     raise RuntimeError(f"Conflicting demo order {order_id}")
+                # Upgrade only the original one-game demo orders in existing databases.
+                # Preserve purchase dates, revealed keys and any recorded refunds.
+                if existing["created_at"] == created_at and existing["refunded_at"] is None:
+                    db.execute("""UPDATE orders SET refund_tracked=1
+                        WHERE id=? AND user_id=? AND refund_tracked=0
+                        AND (SELECT COUNT(*) FROM order_items WHERE order_id=?)=1""",
+                        (order_id, user_id, order_id))
                 continue
             rows = []
             for game_id in game_ids:
@@ -237,7 +244,7 @@ def seed_demo(path: str) -> None:
                     raise RuntimeError(f"Demo game unavailable: {game_id}")
                 rows.append(game)
             total = sum(game["price_cents"] for game in rows)
-            db.execute("INSERT INTO orders (id,user_id,total_cents,created_at) VALUES (?,?,?,?)",
+            db.execute("INSERT INTO orders (id,user_id,total_cents,created_at,refund_tracked) VALUES (?,?,?,?,1)",
                        (order_id,user_id,total,created_at))
             for game in rows:
                 license_key = make_license_key()
@@ -294,7 +301,7 @@ def reset_lab_data(path: str) -> None:
         titles = {g[0]: g[1] for g in GAMES}
         for order_id, email, game_ids, created_at in DEMO_ORDERS:
             user_id = users[email]
-            db.execute("INSERT INTO orders(id,user_id,total_cents,created_at) VALUES(?,?,?,?)",
+            db.execute("INSERT INTO orders(id,user_id,total_cents,created_at,refund_tracked) VALUES(?,?,?,?,1)",
                        (order_id, user_id, sum(prices[i] for i in game_ids), created_at))
             for game_id in game_ids:
                 key = make_license_key()
