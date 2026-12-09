@@ -63,6 +63,15 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     const page=await context.newPage();
     await page.goto(url);
     await page.locator('.levelup-message.assistant').getByText('Hello - default').waitFor({timeout:20000});
+    const primaryNav=page.getByRole('navigation',{name:'Main navigation'});
+    assert.deepEqual(await primaryNav.locator('a').allTextContents(),['Store','Orders','Profile'],
+      'profile must be a peer of Store and Orders, not a stacked account control');
+    await page.waitForFunction(()=>{
+      const links=[...document.querySelectorAll('nav[aria-label="Main navigation"] a')];
+      if(links.length!==3)return false;
+      const cy=element=>{const rect=element.getBoundingClientRect();return rect.top+rect.height/2;};
+      return links.every(link=>Math.abs(cy(link)-cy(links[0]))<1);
+    });
     const toggle=page.getByRole('button',{name:'Toggle OWASP scenario menu'});
     const sidebar=page.locator('#scenario-sidebar');
     const workspace=page.locator('.scenario-workspace');
