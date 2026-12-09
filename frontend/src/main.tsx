@@ -544,13 +544,10 @@ function App(){
       <div className="scenario-workspace">
     <header ref={workspaceHeaderRef}><div className="header-inner">
       <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
-      <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
+      <nav aria-label="Main navigation">{[...nav,...(session?[['#/profile','Profile']]:[])].map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
       <div className="lab-navigation"><a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a></div>
-      <div className="account-actions">{session?<><a className="profile-nav" href="#/profile" aria-current={route==='#/profile'?'page':undefined} title="View your profile">
-        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
-        <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
-      </a><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      <div className="account-actions">{session?<><span className="account-identity" title={session.account.name}>{session.account.name}</span><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
     <main>{storageWarning&&<div className="notice error session-restore-warning" role="alert">Browser storage is unavailable. Your sign-in works in this tab but cannot be preserved after reloading or reopening it.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
