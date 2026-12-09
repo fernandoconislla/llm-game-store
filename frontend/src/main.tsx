@@ -408,9 +408,7 @@ function App(){
       <div className="account-actions">{session?<><span className="account-name">{session.account.name}</span><a href="#/account">Account</a><button className="secondary" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
       <a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a>
-      {!chatOpen&&<button type="button" className="workspace-chat-reopen" aria-controls="levelup-sidebar" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>Open LevelUp</button>}
     </div></header>
-    <div className={'store-workspace'+(chatOpen?' chat-open':'')}>
     <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
@@ -418,11 +416,11 @@ function App(){
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
       :null
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
-    <aside id="levelup-sidebar" className="workspace-chat" hidden={!chatOpen} aria-label="LevelUp assistant">
-      <div className="workspace-chat-window"><LevelUpChat key={session?.account.id??'guest'} session={session} onExpired={onExpired} onMinimize={()=>setChatOpen(false)}/></div>
-    </aside>
-    </div>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
+    <aside className="floating-chat" aria-label="LevelUp assistant">
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?.account.id??'guest'} session={session} onExpired={onExpired} onMinimize={()=>setChatOpen(false)}/></div>
+      {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
+    </aside>
   </>;
 }
 // assistant-ui external store on this pinned version can drop composer updates under React StrictMode.
