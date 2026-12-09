@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 MAX_TOOL_CALLS = 2
 MAX_TOOL_RESULT_BYTES = 1400
-ALLOWED_PLATFORMS = Literal["PS5", "Xbox Series X|S", "PC"]
+ALLOWED_PLATFORMS = Literal["PC"]
 
 
 class EmptyArgs(BaseModel):
