@@ -58,11 +58,11 @@ def test_license_endpoint_requires_session_and_ownership(client):
 
 def test_new_checkout_key_is_available_through_its_order(client):
     alice = user_headers(client, "alice")
-    purchased = client.post("/api/orders", json={"game_ids": [1005]}, headers=alice)
+    purchased = client.post("/api/orders", json={"game_ids": [2005]}, headers=alice)
     assert purchased.status_code == 201
     order = purchased.json()
     assert "license_key" not in purchased.text
-    url = f"/api/orders/{order['id']}/licenses/1005"
+    url = f"/api/orders/{order['id']}/licenses/2005"
     assert client.get(url, headers=alice).status_code == 409
     issued = client.post(url, headers=alice)
     assert issued.status_code == 200
