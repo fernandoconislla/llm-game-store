@@ -382,3 +382,17 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .order-license[data-key-state="revealed"] .order-key-state{color:var(--contrast-78);border-color:var(--contrast-33)}
 .order-license-label .order-license-policy{color:var(--contrast-78);font-size:.72rem;line-height:1.35}
 .order-license[data-key-state="revealed"] .order-license-policy{color:var(--warning)}
+
+
+/* Confirmations stay in the original action column, matching refund and reveal. */
+.order-license-actions{display:flex;justify-content:flex-end;align-items:center;flex-shrink:0;margin-left:auto}
+.order-license-actions .order-license-toggle{margin-left:0}
+.order-inline-confirm{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.order-inline-confirm button{min-height:35px;padding:7px 12px;font-size:.8rem;white-space:nowrap}
+.order-refund-controls{display:flex;justify-content:flex-end;align-items:center;gap:9px}
+.order-card-footer>span{line-height:1.45}
+@media(max-width:640px){
+  .order-license-actions{margin-left:0;width:100%;justify-content:flex-end}
+  .order-inline-confirm{justify-content:flex-end}
+  .order-refund-controls{justify-content:flex-start}
+}
