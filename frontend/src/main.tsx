@@ -106,9 +106,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       </section>
       {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/orders">View your order →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/orders">View your order →</a></p>:<p className="game-detail-muted">Educational simulation only. Keys issued by this store cannot be redeemed on real PC gaming platforms. No actual payment required.</p>}
       {error&&<ErrorNotice error={error}/>}
-    </div>
-    {error&&<ErrorNotice error={error}/>}
-  </div></section>}</Resource></>;
+    </div></section>}</Resource></>;
 }
 function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
   const [email,setEmail]=useState('');
