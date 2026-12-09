@@ -344,46 +344,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .order-refund-controls{justify-items:start;width:100%}
 }
 
-
-/* LevelUp shares the document layout with storefront controls. The open state
-   never overlays purchase buttons, license actions, or order details. */
-.store-workspace{width:100%;max-width:1780px;margin-inline:auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:0}
-.store-workspace.chat-open{grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding-right:16px}
-.store-workspace>main{max-width:none;width:100%;min-width:0;padding:28px clamp(16px,2.5vw,32px) 50px}
-.store-workspace.chat-open .game-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.store-workspace.chat-open .product-detail-page{grid-template-columns:minmax(145px,240px) minmax(0,1fr);gap:24px}
-.store-workspace.chat-open .product-detail-page .game-feature-list{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
-.store-workspace.chat-open .purchase-panel{grid-template-columns:minmax(0,1fr);gap:12px;min-height:208px}
-.store-workspace.chat-open .purchase-panel-actions{padding:12px 0 0;border-left:0;border-top:1px solid var(--contrast-25)}
-.store-workspace.chat-open .order-card-header{flex-wrap:wrap;gap:12px}
-.store-workspace.chat-open .order-summary-end{flex-wrap:wrap;gap:12px}
-.workspace-chat{min-width:0;min-height:0;position:sticky;top:12px;align-self:start;height:min(780px,calc(100dvh - 24px));border:1px solid var(--contrast-25);border-radius:12px;overflow:hidden;background:var(--secondary)}
-.workspace-chat[hidden]{display:none}
-.workspace-chat-window{height:100%;min-height:0;display:flex;flex-direction:column}
-.workspace-chat-window .levelup-content{height:100%;min-height:0;flex:1}
-.workspace-chat-window .levelup-thread{min-height:0}
-.workspace-chat-reopen{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:9px 12px;border:1px solid var(--primary);border-radius:8px;background:var(--panel);color:var(--primary)}
-.workspace-chat-reopen img{width:21px;height:21px;object-fit:contain}
-.workspace-chat-reopen:hover{background:var(--surface-inset)}
-@media(max-width:1200px) and (min-width:841px){
-  .store-workspace.chat-open{grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding-right:12px}
-  .store-workspace.chat-open .product-detail-page{grid-template-columns:minmax(0,1fr)}
-  .store-workspace.chat-open .product-detail-page .cover{max-width:200px}
-  .store-workspace.chat-open .game-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-}
-@media(max-width:840px){
-  /* Two desktop columns would make checkout controls inaccessible here.
-     Keep both surfaces in normal flow; no floating modal or fullscreen chat. */
-  .store-workspace.chat-open{grid-template-columns:minmax(0,1fr);gap:12px;padding:0 12px 16px}
-  .store-workspace>main{padding:18px 4px 26px}
-  .store-workspace.chat-open>main{grid-row:2}
-  .store-workspace.chat-open>.workspace-chat{grid-row:1;position:relative;top:auto;height:clamp(300px,49dvh,470px);width:100%}
-  .store-workspace.chat-open .product-detail-page{grid-template-columns:minmax(0,1fr)}
-  .store-workspace.chat-open .product-detail-page .cover{max-width:240px}
-  .store-workspace.chat-open .purchase-panel{min-height:0}
-}
-@media(max-width:480px){
-  .workspace-chat-reopen{padding:8px}
-  .workspace-chat-reopen img{width:18px;height:18px}
-  .store-workspace.chat-open>.workspace-chat{height:clamp(290px,46dvh,400px)}
-}
+/* Compact assistant: keep the original floating launcher and window dimensions.
+   The launcher only appears when minimized; no fullscreen control is offered. */
+.floating-chat-window{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 105px)}
+.floating-chat-toggle{box-shadow:0 8px 25px rgba(0,0,0,.28)}
