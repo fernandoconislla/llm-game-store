@@ -414,7 +414,11 @@ function App(){
           setRestoreFailure('');
           setRestoringSession(false);
         }else{
+          // Session verification failed (network or server error), but public
+          // pages must remain usable. Keep account-only pages protected.
+          setSession(null);
           setRestoreFailure(message(error));
+          setRestoringSession(false);
         }
       });
     return()=>controller.abort();
@@ -430,18 +434,15 @@ function App(){
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Store'],['#/orders','Orders']];
-  function signedIn(value:Session){discardLegacyTokens();setSession(value);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
+  function signedIn(value:Session){discardLegacyTokens();setSession(value);setRestoreFailure('');setRestoringSession(false);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
   async function signOut(){
     try { await request<{status:string}>('/api/auth/logout',{body:{}}); }
     catch { window.alert('Could not sign out. Please retry when the server is available.'); return; }
-    setSession(null);notifySessionChange();setChatOpen(true);location.hash=landingRoute;
+    setSession(null);setRestoreFailure('');notifySessionChange();setChatOpen(true);location.hash=landingRoute;
   }
-  if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')return <main className="auth-panel" aria-busy={!restoreFailure}>
+  if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')return <main className="auth-panel" aria-busy="true">
     <h1>Restoring session</h1>
-    {restoreFailure?<><p role="alert">Unable to verify your session: {restoreFailure}</p>
-      <button onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1);}}>Retry</button>
-      <button className="secondary" onClick={()=>{void signOut();setRestoringSession(false);setRestoreFailure('');}}>Sign out</button>
-    </>:<p role="status">Verifying your account…</p>}
+    <p role="status">Verifying your account…</p>
   </main>;
   return <>
     <header><div className="header-inner"><a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
@@ -453,7 +454,11 @@ function App(){
         <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
       </a><button className="secondary sign-out-button" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
-    <main>{route==='#/ollama-lab'?<OllamaLab authenticated={session!==null} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    <main>{restoreFailure&&<div className="notice error session-restore-warning" role="alert">
+      <span>Could not verify your account session: {restoreFailure}. Public pages remain available; sign in to access orders and profile.</span>
+      <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Retry session</button>
+    </div>}
+    {route==='#/ollama-lab'?<OllamaLab authenticated={session!==null} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
