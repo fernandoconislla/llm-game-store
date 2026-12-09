@@ -31,6 +31,8 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
     });
     let creations=0;
     let chatRequests=0;
+    let activeInference=0;
+    let peakInference=0;
     let conversationReads=0;
     const history=new Map();
     const handle=async route=>{
@@ -61,13 +63,18 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
       }
       if(path==='/api/ai/chat'&&method==='POST'){
         chatRequests++;
+        activeInference++;
+        peakInference=Math.max(peakInference,activeInference);
         const input=request.postDataJSON();
-        await sleep(120);
-        const replies=history.get(input.conversation_id);
-        if(!replies)return respond({message:'Not found'},404);
-        replies.push({role:'user',content:input.message},{role:'assistant',content:'Received: '+input.message});
-        return respond({assistant:'LevelUp',message:'Received: '+input.message,
-          conversation_id:input.conversation_id,kb_used:false,sources:[]});
+        try{
+          await sleep(input.message==='Slow operation'?750:180);
+          if(input.message==='Simulate network outage')return route.abort('failed');
+          const replies=history.get(input.conversation_id);
+          if(!replies)return respond({message:'Not found'},404);
+          replies.push({role:'user',content:input.message},{role:'assistant',content:'Received: '+input.message});
+          return respond({assistant:'LevelUp',message:'Received: '+input.message,
+            conversation_id:input.conversation_id,kb_used:false,sources:[]});
+        }finally{activeInference--;}
       }
       if(path.startsWith('/api/'))return respond({message:'Unexpected API route '+path},404);
       return route.continue();
@@ -86,6 +93,22 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
     await a.getByRole('button',{name:'Send message'}).click();
     await b.locator('.levelup-message.assistant').getByText('Received: Check synchronization',{exact:true}).waitFor({timeout:20000});
     assert.equal(chatRequests,1);
+    // A slow request must disable the other tab's composer and history
+    // navigation; it must not start a parallel inference.
+    await a.getByRole('textbox',{name:'Message LevelUp'}).fill('Slow operation');
+    await a.getByRole('button',{name:'Send message'}).click();
+    await b.getByRole('textbox',{name:'Message LevelUp'}).waitFor({state:'visible'});
+    await sleep(250);
+    assert.equal(await b.getByRole('button',{name:'Send message'}).isDisabled(),true);
+    assert.equal(await b.getByLabel('Previous conversations').isDisabled(),true);
+    await a.locator('.levelup-message.assistant').getByText('Received: Slow operation',{exact:true}).waitFor({timeout:20000});
+    assert.equal(peakInference,1,'two tabs must not infer concurrently');
+    // A transport error must remove the optimistic unpersisted user message.
+    await a.getByRole('textbox',{name:'Message LevelUp'}).fill('Simulate network outage');
+    await a.getByRole('button',{name:'Send message'}).click();
+    await a.locator('.levelup-error').waitFor({timeout:20000});
+    assert.equal(await a.locator('.levelup-message.user').getByText('Simulate network outage').count(),0);
+    assert.equal(history.get([...history.keys()][0]).some(x=>x.content==='Simulate network outage'),false);
     await b.reload();
     await b.locator('.levelup-message.assistant').getByText('Received: Check synchronization',{exact:true}).waitFor({timeout:20000});
     assert.equal(creations,1,'reload must reuse active conversation');
