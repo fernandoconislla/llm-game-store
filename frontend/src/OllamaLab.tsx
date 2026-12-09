@@ -100,7 +100,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       });
       if(controller.signal.aborted)return;
       setPromptText(data.content);setSavedPrompt(data.content);
-      setPromptSource(data.source);setPromptScenarioId(data.scenario_id);
+      setPromptSource(data.source);setPromptScenarioId(data.scenario_id??null);
     }catch(e){
       if(controller.signal.aborted)return;
       if(e instanceof ApiError&&e.status===401)onExpired();
