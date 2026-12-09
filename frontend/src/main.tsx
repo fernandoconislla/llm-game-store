@@ -430,7 +430,7 @@ function App(){
         <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
       </a><button className="secondary sign-out-button" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
-    <main>{route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    <main>{route==='#/ollama-lab'?<OllamaLab authenticated={session!==null} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
