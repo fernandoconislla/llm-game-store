@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
+
+const url='http://127.0.0.1:5178/';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+test('two Chromium tabs share one conversation and replies without polling', {timeout:90000},async()=>{
+  const server=spawn('npm',['run','dev','--','--port','5178','--strictPort'],{
+    cwd:new URL('../',import.meta.url).pathname,stdio:['ignore','pipe','pipe']
+  });
+  let stderr='';
+  server.stderr.on('data',b=>{stderr+=b.toString();});
+  let browser;
+  try{
+    for(let n=0;n<75;n++){
+      if(server.exitCode!==null)throw new Error('Vite exited: '+stderr);
+      try{const response=await fetch(url);if(response.ok)break;}catch{}
+      if(n===74)throw new Error('Vite did not start: '+stderr);
+      await sleep(200);
+    }
+    browser=await chromium.launch({headless:true});
+    const context=await browser.newContext();
+    await context.addInitScript(()=>{
+      localStorage.setItem('llm-game-store.auth-token','test-jwt');
+    });
+    let creations=0;
+    let chatRequests=0;
+    const history=new Map();
+    const handle=async route=>{
+      const request=route.request();
+      const path=new URL(request.url()).pathname;
+      const method=request.method();
+      const respond=(json,status=200)=>route.fulfill({
+        status,contentType:'application/json',body:JSON.stringify(json)
+      });
+      if(path==='/api/me')return respond({id:101,name:'Alice Johnson',email:'alice@llm-game-store.test'});
+      if(path==='/api/games')return respond([]);
+      if(path==='/api/ai/conversations'&&method==='GET')return respond(
+        [...history].map(([id])=>({id,title:'Hello Alice',created_at:'2026-12-09T00:00:00Z'}))
+      );
+      if(path==='/api/ai/conversations'&&method==='POST'){
+        creations++;
+        await sleep(150);
+        const id=String(creations).padStart(32,'a');
+        history.set(id,[{role:'assistant',content:'Hello Alice!'}]);
+        return respond({assistant:'LevelUp',message:'Hello Alice!',conversation_id:id,kb_used:false,sources:[]});
+      }
+      if(path.startsWith('/api/ai/conversations/')&&method==='GET'){
+        const id=path.split('/').pop();
+        if(!history.has(id))return respond({message:'Not found'},404);
+        return respond({id,messages:history.get(id)});
+      }
+      if(path==='/api/ai/chat'&&method==='POST'){
+        chatRequests++;
+        const input=request.postDataJSON();
+        await sleep(120);
+        const replies=history.get(input.conversation_id);
+        if(!replies)return respond({message:'Not found'},404);
+        replies.push({role:'user',content:input.message},{role:'assistant',content:'Received: '+input.message});
+        return respond({assistant:'LevelUp',message:'Received: '+input.message,
+          conversation_id:input.conversation_id,kb_used:false,sources:[]});
+      }
+      if(path.startsWith('/api/'))return respond({message:'Unexpected API route '+path},404);
+      return route.continue();
+    };
+    await context.route('**/api/**',handle);
+    const a=await context.newPage();
+    const b=await context.newPage();
+    await Promise.all([a.goto(url),b.goto(url)]);
+    await Promise.all([
+      a.getByText('Hello Alice!',{exact:true}).waitFor({timeout:20000}),
+      b.getByText('Hello Alice!',{exact:true}).waitFor({timeout:20000})
+    ]);
+    assert.equal(creations,1,'opening two tabs must not create duplicate conversations');
+    const input=a.getByRole('textbox',{name:'Message LevelUp'});
+    await input.fill('Check synchronization');
+    await a.getByRole('button',{name:'Send message'}).click();
+    await b.getByText('Received: Check synchronization').waitFor({timeout:20000});
+    assert.equal(chatRequests,1);
+    await b.reload();
+    await b.getByText('Received: Check synchronization').waitFor({timeout:20000});
+    assert.equal(creations,1,'reload must reuse active conversation');
+    const baseline=chatRequests;
+    await sleep(1200);
+    assert.equal(chatRequests,baseline,'idle tabs must not poll chat API');
+    await context.close();
+  }finally{
+    await browser?.close();
+    server.kill('SIGTERM');
+  }
+});
