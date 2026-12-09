@@ -22,7 +22,7 @@ def test_inspector_shows_owned_conversation_prompt_snapshot(tmp_path):
         assert general.status_code == 200
         assert general.json()["content"] == SYSTEM_PROMPT
         assert general.json()["source"] == "default"
-        assert general.json()["editable"] is True
+        assert general.json() == {"content": SYSTEM_PROMPT, "source": "default"}
 
         conversations = {}
         for scenario_id in ("LLM01", "LLM02", "LLM03", "LLM04"):
@@ -68,4 +68,4 @@ def test_inspector_shows_owned_conversation_prompt_snapshot(tmp_path):
         assert other_account.status_code == 404
         invalid = client.get("/api/ai/debug/system-prompt", headers=alice,
                              params={"conversation_id": "bad"})
-        assert invalid.status_code == 422
+        assert invalid.status_code == 400
