@@ -166,7 +166,7 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
       <button disabled={pending}>{pending?'Signing in…':'Sign in'}</button>
     </form>
     {error&&<ErrorNotice error={error}/>}
-    <div className="demo-accounts"><h2>Try a demo account</h2><p>These accounts contain fictional store data.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continue as Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continue as Bob</button></div></div>
+    <div className="demo-accounts"><h2>Test accounts</h2><p>These accounts contain fictional store data.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continue as Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continue as Bob</button></div></div>
   </section>;
 }
 function LicenseReveal({session,order,game,initialReveal,onExpired}:{session:Session;order:number;game:number;initialReveal:string|null;onExpired:AuthRequired}) {
@@ -224,9 +224,9 @@ function RefundControls({session,order,onExpired,onRefund}:{session:Session;orde
       if(!controller.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else{setError(message(e));setResult(undefined);}}
     } finally {requestRef.current=null;if(!controller.signal.aborted)setPending(false);}
   }
-  if(order.refunded_at||result?.status==='REFUNDED')return <p className="notice">Refunded · Demo credit {price(order.total)}</p>;
+  if(order.refunded_at||result?.status==='REFUNDED')return <p className="notice">Refunded · Credit {price(order.total)}</p>;
   return <div className="refund-controls">
-    {result?.status==='ELIGIBLE'?<><p>Demo credit: {price(result.amount_cents/100)}. No real payment.</p>
+    {result?.status==='ELIGIBLE'?<><p>Refund credit: {price(result.amount_cents/100)}.</p>
       <div className="actions"><button type="button" disabled={pending} onClick={()=>void run(true)}>Confirm refund</button>
       <button type="button" className="secondary" disabled={pending} onClick={()=>setResult(undefined)}>Cancel</button></div></>:
       <button type="button" className="secondary" disabled={pending} onClick={()=>void run()}>Request Refund</button>}
