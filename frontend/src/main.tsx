@@ -379,6 +379,14 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
       {resetStatus&&<p className="connection-status" role="status">{resetStatus}</p>}{resetError&&<ErrorNotice error={resetError}/>}
     </div></section>;
 }
+function NotFound() {
+  return <section className="not-found-page" aria-labelledby="not-found-title">
+    <span className="eyebrow">404 · PAGE NOT FOUND</span>
+    <h1 id="not-found-title">Page not found</h1>
+    <p>The page you requested doesn't exist. Check the address or return to the game catalog.</p>
+    <a className="purchase-primary-action not-found-home" href="#/">Back to Store <span aria-hidden="true">→</span></a>
+  </section>;
+}
 const landingRoute='#/';
 function pageRoute(){return location.hash||landingRoute;}
 function App(){
@@ -464,7 +472,7 @@ function App(){
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
       :null
-      :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
+      :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired}/>:<NotFound/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
       <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?.account.id??'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)}/></div>
