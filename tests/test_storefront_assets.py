@@ -252,6 +252,12 @@ def test_profile_replaces_account_with_personal_navigation_and_readable_fields()
     assert 'className="profile-card"' in component
     assert "profile.phone||'Not provided'" in component
     assert "profile.billing_address||'Not provided'" in component
+    assert "profile.date_of_birth||'Not provided'" in component
+    assert "profile.last_login_ip||'Not available'" in component
+    assert '<span>Date of birth</span>' in component
+    assert '<span>Last login IP</span>' in component
+    profile_contract = (root / "frontend/src/api.ts").read_text(encoding="utf-8")
+    assert "date_of_birth:string|null; last_login_ip:string|null" in profile_contract
     assert "location.hash==='#/account'" in app  # legacy deep links redirect
     assert "location.replace('#/profile')" in app
     assert "href=\"#/profile\"" in app
