@@ -278,7 +278,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 /* Owned games remain visually identifiable in the catalogue at a glance. */
 .game-card.is-purchased{border-color:var(--primary-33)}
 .game-card.is-purchased:hover{border-color:var(--primary)}
-.store-purchased-badge{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:29px;padding:5px 9px;border:1px solid var(--primary);border-radius:6px;background:var(--primary-selected);color:var(--primary);font-size:.75rem;font-weight:800;line-height:1.1;white-space:nowrap;letter-spacing:.01em}
+.store-purchased-badge{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:29px;padding:5px 9px;border:1px solid var(--primary);border-radius:6px;background:var(--primary);color:var(--secondary);font-size:.75rem;font-weight:800;line-height:1.1;white-space:nowrap;letter-spacing:.01em;box-shadow:0 0 0 1px var(--primary-33)}
 .store-view-details{font-size:.75rem;color:var(--contrast-70)}
 @media(max-width:520px){.store-purchased-badge{padding:5px 7px;font-size:.7rem}}
 
