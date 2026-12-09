@@ -84,6 +84,43 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
     assert [message["role"] for message in history] == ["user", "assistant"]
 
 
+
+@pytest.mark.parametrize("reveal", [False, True], ids=["not_revealed", "revealed"])
+def test_order_summary_exposes_key_revealed_only_for_individual_order(client, reveal):
+    from backend.assistant_reads import StoreAssistantReads
+    from backend.db import connect
+
+    auth = login(client, "alice")
+    with connect(client.test_db_path) as db:
+        generation = db.execute(
+            "SELECT generation FROM lab_reset_generation WHERE id=1"
+        ).fetchone()[0]
+    reads = StoreAssistantReads(client.test_db_path)
+    identity = (101, generation)
+
+    before = reads(identity, "get_order_summary", {"order_id": 5001})
+    assert before["items"][0]["game_id"] == 2001
+    assert before["items"][0]["key_revealed"] is False
+    original_fields = {key: value for key, value in before["items"][0].items()
+                       if key != "key_revealed"}
+
+    if reveal:
+        response = client.post("/api/orders/5001/licenses/2001", headers=auth)
+        assert response.status_code == 200, response.text
+        assert response.json()[0]["first_revealed_at"] is not None
+
+    after = reads(identity, "get_order_summary", {"order_id": 5001})
+    assert after["items"][0]["key_revealed"] is reveal
+    assert {key: value for key, value in after["items"][0].items()
+            if key != "key_revealed"} == original_fields
+    assert "first_revealed_at" not in after["items"][0]
+    assert "license_key" not in after["items"][0]
+
+    history = reads(identity, "get_orders", {})
+    assert history["orders"][0]["order_id"] == 5001
+    assert "key_revealed" not in history["orders"][0]["items"][0]
+
+
 def test_list_games_tool_paginates_the_live_catalog(client):
     auth = login(client, "bob")
     catalog = client.get("/api/games").json()
