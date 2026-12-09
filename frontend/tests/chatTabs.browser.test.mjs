@@ -21,12 +21,17 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
       await sleep(200);
     }
     browser=await chromium.launch({headless:true});
+    for(const forceIndexedDB of [false,true]){
     const context=await browser.newContext();
+    if(forceIndexedDB)await context.addInitScript(()=>{
+      Object.defineProperty(navigator,'locks',{value:undefined,configurable:true});
+    });
     await context.addInitScript(()=>{
       localStorage.setItem('llm-game-store.auth-token','test-jwt');
     });
     let creations=0;
     let chatRequests=0;
+    let conversationReads=0;
     const history=new Map();
     const handle=async route=>{
       const request=route.request();
@@ -37,9 +42,10 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
       });
       if(path==='/api/me')return respond({id:101,name:'Alice Johnson',email:'alice@llm-game-store.test'});
       if(path==='/api/games')return respond([]);
-      if(path==='/api/ai/conversations'&&method==='GET')return respond(
-        [...history].map(([id])=>({id,title:'Hello Alice',created_at:'2026-12-09T00:00:00Z'}))
-      );
+      if(path==='/api/ai/conversations'&&method==='GET'){
+        conversationReads++;
+        return respond([...history].map(([id])=>({id,title:'Hello Alice',created_at:'2026-12-09T00:00:00Z'})));
+      }
       if(path==='/api/ai/conversations'&&method==='POST'){
         creations++;
         await sleep(150);
@@ -48,6 +54,7 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
         return respond({assistant:'LevelUp',message:'Hello Alice!',conversation_id:id,kb_used:false,sources:[]});
       }
       if(path.startsWith('/api/ai/conversations/')&&method==='GET'){
+        conversationReads++;
         const id=path.split('/').pop();
         if(!history.has(id))return respond({message:'Not found'},404);
         return respond({id,messages:history.get(id)});
@@ -83,9 +90,12 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
     await b.getByText('Received: Check synchronization').waitFor({timeout:20000});
     assert.equal(creations,1,'reload must reuse active conversation');
     const baseline=chatRequests;
+    const readBaseline=conversationReads;
     await sleep(1200);
     assert.equal(chatRequests,baseline,'idle tabs must not poll chat API');
+    assert.equal(conversationReads,readBaseline,'idle tabs must not poll conversation history');
     await context.close();
+    }
   }finally{
     await browser?.close();
     server.kill('SIGTERM');
