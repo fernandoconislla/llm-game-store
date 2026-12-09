@@ -52,3 +52,21 @@ def test_store_and_standalone_chat_serve_same_shell_without_shadowing_api(tmp_pa
             assert response.headers["cache-control"] == "no-cache"
         assert client.get("/api/games").json()[0]["id"] == 1001
         assert client.get("/api/unknown").status_code == 404
+
+
+def test_product_detail_has_clear_purchase_and_owned_states():
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[1] / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    detail = source.split("function Detail(", 1)[1].split("function SignIn(", 1)[0]
+    assert "Purchase successful" in detail
+    assert "Already purchased" in detail
+    assert "View order &amp; activation key" in detail
+    assert 'href="#/orders"' in detail
+    assert "Confirm purchase" in detail
+    assert "Buy now" in detail
+    assert "Buy (demo)" not in detail
+    assert "Confirm demo purchase" not in detail
+    assert "PC digital activation key" not in detail
+    assert "Educational simulation only" not in detail
+    assert "LicenseReveal" not in detail
+    assert "game.purchased" in detail
