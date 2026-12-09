@@ -20,6 +20,8 @@
   --primary-border: color-mix(in srgb, var(--primary) 70%, var(--secondary));
   --primary-summary: color-mix(in srgb, var(--primary) 56%, var(--secondary));
   --primary-hover: color-mix(in srgb, var(--primary) 68%, var(--contrast));
+  --danger-action: #AD2828;
+  --danger-action-hover: #8C1B1B;
   --warning: #FFD58C;
   --error-border: #FE988188;
   accent-color: var(--primary);

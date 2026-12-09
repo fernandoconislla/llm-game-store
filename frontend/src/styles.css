@@ -145,8 +145,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .ollama-lab-pane-controls .ollama-copy-button{font-size:.76rem;padding:6px 12px;min-height:30px;white-space:nowrap}
 .lab-reset-section{margin-top:22px;border:1px solid var(--contrast-33)}
 .lab-reset-section h2{margin-top:0}
-.lab-reset-section .lab-reset-button{background:#ad2828;border:1px solid #ad2828;color:#fff;font-weight:700}
-.lab-reset-section .lab-reset-button:hover:not(:disabled){background:#8c1b1b;border-color:#8c1b1b}
+.lab-reset-section .lab-reset-button{background:var(--danger-action);border:1px solid var(--danger-action);color:var(--contrast);font-weight:700}
+.lab-reset-section .lab-reset-button:hover:not(:disabled){background:var(--danger-action-hover);border-color:var(--danger-action-hover)}
 .lab-reset-section .lab-reset-button:disabled{opacity:.55;cursor:not-allowed}
 
 

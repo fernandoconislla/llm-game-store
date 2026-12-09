@@ -94,7 +94,9 @@ def test_product_detail_compact_viewport_keeps_purchase_actions_visible():
     assert "@media(min-width:900px) and (max-height:950px)" in styles
     assert ".product-detail-page .purchase-success" in styles
     assert ".product-detail-page .purchase-primary-action" in styles
-    assert "overflow:hidden" not in styles.split("/* Compact desktop product view:", 1)[-1]
+    compact = styles.split("/* Compact desktop product view:", 1)[1].split("/*", 1)[0]
+    assert "overflow:hidden" not in compact
+    # Other components (such as cover thumbnails) may intentionally clip images.
 
 
 
