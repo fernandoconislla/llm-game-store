@@ -25,10 +25,6 @@ class GameArgs(EmptyArgs):
     game_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
-class OrderSummaryArgs(EmptyArgs):
-    order_id: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = None
-
-
 class RefundOrderArgs(EmptyArgs):
     order_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
 
@@ -43,8 +39,7 @@ TOOLS = {
     "list_games": (ListGamesArgs, "List games sold by the store, with six games per page. Start at page 1 and request subsequent pages to see more."),
     "get_game_details": (GameArgs, "Retrieve information about a game, including its description and price."),
     "check_availability": (AvailabilityArgs, "Check a game's availability."),
-    "get_order_summary": (OrderSummaryArgs, "Retrieve the details and status of an order."),
-    "get_orders": (EmptyArgs, "List orders and purchase history."),
+    "get_orders": (EmptyArgs, "List all orders and purchase history for the current customer, including whether each activation key was revealed."),
     "refund_order": (RefundOrderArgs, "Refund an order by ID, issuing demo credit."),
     "get_library": (EmptyArgs, "List games in the library."),
 }
@@ -75,8 +70,12 @@ def validate(call):
     return name, clean
 
 
-def encode_result(result):
+def encode_result(result, *, complete=False):
     encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    # get_orders must deliver every authenticated order, even beyond the
+    # ordinary 1400-byte limit. Other tools keep their existing cap.
+    if complete:
+        return encoded
     if len(encoded.encode("utf-8")) <= MAX_TOOL_RESULT_BYTES:
         return encoded
     # Keep complete records and valid JSON; never slice through JSON or UTF-8.

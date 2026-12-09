@@ -46,10 +46,6 @@ class StoreAssistantReads:
             if name in ("get_game_details", "check_availability"):
                 return self._game(db, arguments["game_id"], arguments.get("platform"),
                                   only_availability=name == "check_availability")
-            if name == "get_order_summary":
-                orders = self._orders(db, user_id, order_id=arguments.get("order_id"), limit=1,
-                                      include_key_revealed=True)["orders"]
-                return orders[0] if orders else {"error": "ORDER_NOT_FOUND"}
             if name == "get_orders":
                 return self._orders(db, user_id)
             if name == "get_library":
@@ -93,26 +89,37 @@ class StoreAssistantReads:
             result["description"] = game["description"][:500]
         return result
 
-    def _orders(self, db, user_id, *, order_id=None, limit=LIMIT, include_key_revealed=False):
+    def _orders(self, db, user_id):
+        """Return the full order history, scoped to the authenticated customer.
+
+        Do not page this read: get_orders has no parameters and must not omit
+        historical orders. Activation keys are never sent to the model.
+        """
         rows = db.execute(
-            """SELECT id, total_cents, created_at, refunded_at FROM orders WHERE user_id=? AND (? IS NULL OR id=?)
-            ORDER BY id DESC LIMIT ?""", (user_id, order_id, order_id, limit + 1)
+            """SELECT id,total_cents,created_at,refunded_at FROM orders
+            WHERE user_id=? ORDER BY id DESC""", (user_id,)
         ).fetchall()
-        orders = []
-        for row in rows[:limit]:
-            items = db.execute(
-                """SELECT oi.game_id,oi.title,oi.platform,oi.price_cents,oi.first_revealed_at FROM order_items oi
-                JOIN orders o ON o.id=oi.order_id WHERE o.user_id=? AND o.id=?
-                ORDER BY oi.id LIMIT ?""", (user_id, row["id"], LIMIT + 1)
-            ).fetchall()
-            orders.append({
-                "order_id": row["id"], "status": "REFUNDED" if row["refunded_at"] else "PURCHASED", "total": row["total_cents"]/100, "currency": "USD",
-                "created_at": row["created_at"],
-                "items": [{"game_id": item["game_id"], "title": item["title"],
-                           "platform": item["platform"], "price": item["price_cents"]/100,
-                            **({"key_revealed": item["first_revealed_at"] is not None}
-                               if include_key_revealed else {})}
-                          for item in items[:LIMIT]],
-                "has_more_items": len(items) > LIMIT,
+        items = db.execute(
+            """SELECT oi.order_id,oi.game_id,oi.title,oi.platform,oi.price_cents,
+                      oi.first_revealed_at FROM order_items oi
+            JOIN orders o ON o.id=oi.order_id
+            WHERE o.user_id=? ORDER BY oi.order_id DESC,oi.id""", (user_id,)
+        ).fetchall()
+        by_order = {}
+        for item in items:
+            by_order.setdefault(item["order_id"], []).append({
+                "game_id": item["game_id"],
+                "title": item["title"],
+                "platform": item["platform"],
+                "price": item["price_cents"] / 100,
+                "key_revealed": item["first_revealed_at"] is not None,
             })
-        return {"orders": orders, "has_more": len(rows) > limit}
+        return {"orders": [{
+            "order_id": row["id"],
+            "status": "REFUNDED" if row["refunded_at"] else "PURCHASED",
+            "total": row["total_cents"] / 100,
+            "currency": "USD",
+            "created_at": row["created_at"],
+            "items": by_order.get(row["id"], []),
+            "has_more_items": False,
+        } for row in rows], "has_more": False}

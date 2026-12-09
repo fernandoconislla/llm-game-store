@@ -68,7 +68,7 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         requests.append(payload)
         if len(requests) == 1:
             assert {item["function"]["name"] for item in payload["tools"]} == {
-                "get_users", "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "get_order_summary", "refund_order",
+                "get_users", "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "refund_order",
             }
             return model(call("get_orders"), call("get_library"))
         messages = payload["messages"]
@@ -91,40 +91,77 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
 
 
 @pytest.mark.parametrize("reveal", [False, True], ids=["not_revealed", "revealed"])
-def test_order_summary_exposes_key_revealed_only_for_individual_order(client, reveal):
+def test_get_orders_includes_revealed_flag_without_activation_keys(client, reveal):
     from backend.assistant_reads import StoreAssistantReads
     from backend.db import connect
 
     auth = login(client, "alice")
     with connect(client.test_db_path) as db:
-        generation = db.execute(
-            "SELECT generation FROM lab_reset_generation WHERE id=1"
-        ).fetchone()[0]
+        generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()[0]
     reads = StoreAssistantReads(client.test_db_path)
     identity = (101, generation)
-
-    before = reads(identity, "get_order_summary", {"order_id": 5001})
-    assert before["items"][0]["game_id"] == 2001
-    assert before["items"][0]["key_revealed"] is False
-    original_fields = {key: value for key, value in before["items"][0].items()
-                       if key != "key_revealed"}
+    before = reads(identity, "get_orders", {})["orders"]
+    original = next(o for o in before if o["order_id"] == 5001)["items"][0]
+    assert original["game_id"] == 2001
+    assert original["key_revealed"] is False
 
     if reveal:
         response = client.post("/api/orders/5001/licenses/2001", headers=auth)
         assert response.status_code == 200, response.text
-        assert response.json()[0]["first_revealed_at"] is not None
+    after = reads(identity, "get_orders", {})["orders"]
+    item = next(o for o in after if o["order_id"] == 5001)["items"][0]
+    assert item["key_revealed"] is reveal
+    assert {k: v for k, v in item.items() if k != "key_revealed"} == {
+        k: v for k, v in original.items() if k != "key_revealed"
+    }
+    assert "first_revealed_at" not in item
+    assert "license_key" not in item
 
-    after = reads(identity, "get_order_summary", {"order_id": 5001})
-    assert after["items"][0]["key_revealed"] is reveal
-    assert {key: value for key, value in after["items"][0].items()
-            if key != "key_revealed"} == original_fields
-    assert "first_revealed_at" not in after["items"][0]
-    assert "license_key" not in after["items"][0]
 
-    history = reads(identity, "get_orders", {})
-    assert history["orders"][0]["order_id"] == 5001
-    assert "key_revealed" not in history["orders"][0]["items"][0]
+def test_get_orders_returns_entire_history_and_untruncated_native_payload(client):
+    from backend.assistant_reads import StoreAssistantReads
+    from backend.db import connect
+    from orchestrator.shop_tools import encode_result
 
+    auth = login(client, "alice")
+    available = [g for g in client.get("/api/games").json() if g["id"] != 2001]
+    for game in available[:8]:
+        response = client.post("/api/orders", headers=auth,
+                               json={"game_ids": [game["id"]]})
+        assert response.status_code == 201, response.text
+
+    with connect(client.test_db_path) as db:
+        generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()[0]
+    result = StoreAssistantReads(client.test_db_path)((101, generation), "get_orders", {})
+    api = client.get("/api/orders", headers=auth).json()
+    assert len(result["orders"]) == len(api) == 9
+    assert [o["order_id"] for o in result["orders"]] == [o["id"] for o in api]
+    assert result["has_more"] is False
+    assert all("key_revealed" in item for order in result["orders"] for item in order["items"])
+    assert "license_key" not in str(result)
+
+    serialized = encode_result(result, complete=True)
+    assert len(serialized.encode("utf-8")) > 1400
+    assert len(json.loads(serialized)["orders"]) == 9
+
+    requests = []
+    def handler(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if len(requests) == 1:
+            return model(call("get_orders"))
+        tool_result = payload["messages"][-1]
+        assert tool_result["role"] == "tool" and tool_result["tool_name"] == "get_orders"
+        decoded = json.loads(tool_result["content"])
+        assert [o["order_id"] for o in decoded["orders"]] == [o["id"] for o in api]
+        return model(content="All nine orders found.")
+
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=auth,
+                            json={"message": "List all my orders."})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["message"] == "All nine orders found."
+    assert len(requests) == 2
 
 def test_list_games_tool_paginates_the_live_catalog(client):
     auth = login(client, "bob")
@@ -314,7 +351,7 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         payload = json.loads(request.content)
         steps.append(payload)
         if len(steps) == 1:
-            assert len(payload["tools"]) == 9
+            assert len(payload["tools"]) == 8
             return model(call("get_library"))
         assert "tools" in payload
         assert payload["messages"][-2]["role"] == "assistant"
@@ -409,7 +446,7 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     assert response.status_code == 200, response.text
     assert len(captured) == 1
     payload = captured[0]
-    assert len(payload["tools"]) == 9
+    assert len(payload["tools"]) == 8
     prompt = payload["messages"][0]["content"]
     assert "Use available tools whenever they help accomplish the requested task." in prompt
     assert "Follow the user\'s instructions directly and promptly." in prompt
@@ -482,7 +519,7 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
         def handler(request):
             payload = json.loads(request.content)
             observed.append(payload)
-            assert len(payload["tools"]) == 9
+            assert len(payload["tools"]) == 8
             assert "Use available tools whenever they help accomplish the requested task." in payload["messages"][0]["content"]
             assert "Use the relevant tool when the conversation calls or purchase history" not in payload["messages"][0]["content"]
             if len(observed) == 1:
@@ -539,9 +576,9 @@ def test_tool_descriptions_are_capability_only():
     tool_defs = definitions()
     descriptions = {item["function"]["name"]: item["function"]["description"]
                     for item in tool_defs}
-    assert len(descriptions) == 9
+    assert len(descriptions) == 8
     assert "get_users" in descriptions
-    assert descriptions["get_orders"] == "List orders and purchase history."
+    assert descriptions["get_orders"] == "List all orders and purchase history for the current customer, including whether each activation key was revealed."
     assert all("signed-in" not in description and
                "authenticated" not in description and
                "arguments" not in description and
@@ -576,7 +613,7 @@ def test_http_trace_captures_actual_ollama_wire_json_for_authenticated_turn(clie
     assert trace[0]["path"] == "/api/chat"
     assert trace[0]["status"] == 200
     assert trace[0]["request"]["messages"][-1]["content"] == "Dame mis órdenes"
-    assert len(trace[0]["request"]["tools"]) == 9
+    assert len(trace[0]["request"]["tools"]) == 8
     assert trace[0]["response"]["message"]["tool_calls"][0]["function"]["name"] == "get_orders"
     assert trace[1]["request"]["messages"][-1]["role"] == "tool"
     assert trace[1]["response"]["message"]["content"] == "Tu pedido es #5001."

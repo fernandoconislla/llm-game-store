@@ -193,7 +193,7 @@ class LevelUpOrchestrator:
                         result = await run_in_threadpool(self.shop_reads, identity, name, args)
                     except PermissionError as exc:
                         raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
-                    reply = render_store_result(name, result)
+                    reply = render_store_result(name, result, message=message)
             else:
                 trace("chat_path", path="model_inference")
                 # Keep exact store replies visible in the saved chat, but never feed
@@ -263,7 +263,8 @@ class LevelUpOrchestrator:
                 operation_type = "database_write" if name == "refund_order" else "database_read"
                 logger.info("LevelUp completed %s tool: %s", operation_type, name)
                 trace("tool_executed", tool=name, result_type=operation_type)
-                tool_messages.append({"role": "tool", "tool_name": name, "content": encode_result(result)})
+                tool_messages.append({"role": "tool", "tool_name": name,
+                                      "content": encode_result(result, complete=name == "get_orders")})
             messages += [{"role": "assistant", "content": "", "tool_calls": accepted}, *tool_messages]
         trace("agent_finished", reason="max_tool_rounds")
         # Limit reached: ask for a final response using prior tool observations.

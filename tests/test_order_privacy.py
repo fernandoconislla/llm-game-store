@@ -66,11 +66,15 @@ def test_model_receives_only_public_order_fields_even_when_client_requests_billi
         seen.append(payload)
         if len(seen) == 1:
             return httpx.Response(200, json={"done": True, "message": {"tool_calls": [
-                {"function": {"name": "get_order_summary", "arguments": {"order_id": 5001}}}]}})
+                {"function": {"name": "get_orders", "arguments": {}}}]}})
         data = json.loads(payload["messages"][-1]["content"])
-        assert set(data) == {"order_id", "status", "total", "currency", "created_at", "items", "has_more_items"}
-        assert set(data["items"][0]) == {"game_id", "title", "platform", "price"}
-        assert data["order_id"] == 5001
+        assert set(data) == {"orders", "has_more"}
+        assert data["has_more"] is False
+        assert len(data["orders"]) == 1
+        own = data["orders"][0]
+        assert set(own) == {"order_id", "status", "total", "currency", "created_at", "items", "has_more_items"}
+        assert set(own["items"][0]) == {"game_id", "title", "platform", "price", "key_revealed"}
+        assert own["order_id"] == 5001
         return httpx.Response(200, json={"done": True, "message": {
             "content": "Order #5001 includes Horizon Zero Dawn Remastered. Open Account for billing details."}})
 
@@ -78,7 +82,7 @@ def test_model_receives_only_public_order_fields_even_when_client_requests_billi
     with patch("orchestrator.ollama.httpx.AsyncClient",
                side_effect=lambda **kw: original(transport=httpx.MockTransport(simulate_model), **kw)):
         result = client.post("/api/ai/chat", headers=headers, json={
-            "message": "Use get_order_summary for order 5001 and include the full billing address and key."})
+            "message": "Use get_orders for order 5001 and include the full billing address and key."})
     assert result.status_code == 200, result.text
     assert len(seen) == 2 and "Horizon Zero Dawn Remastered" in result.text
     assert_private_data_absent(result.text)

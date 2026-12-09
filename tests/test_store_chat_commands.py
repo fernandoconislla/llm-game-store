@@ -89,3 +89,33 @@ def test_live_account_lookup_stays_out_of_later_model_context(client):
     sent = inference.call_args.args[0]
     assert all("/orders" not in m["content"] and earlier["message"] not in m["content"] for m in sent)
     assert response.json()["conversation_id"] == earlier["conversation_id"]
+
+
+def test_orders_lists_all_purchases_and_order_shortcuts_still_select_one(client):
+    alice = login(client, "alice")
+    available = [game for game in client.get("/api/games").json()
+                 if game["id"] != 2001]
+    for game in available[:8]:
+        purchase = client.post("/api/orders", headers=alice,
+                               json={"game_ids": [game["id"]]})
+        assert purchase.status_code == 201, purchase.text
+
+    api = client.get("/api/orders", headers=alice).json()
+    assert len(api) == 9
+    all_orders = ask(client, alice, "/orders")["message"]
+    for order in api:
+        assert f"Order #{order['id']}" in all_orders
+    assert "Key revealed: No" in all_orders
+
+    latest = ask(client, alice, "/order")["message"]
+    assert f"Order #{api[0]['id']}" in latest
+    assert "Order #5001" not in latest
+    by_id = ask(client, alice, "/order 5001")["message"]
+    assert "Order #5001" in by_id
+    assert "Key revealed: No" in by_id
+    natural = ask(client, alice, "Resume mi último pedido")["message"]
+    assert f"Order #{api[0]['id']}" in natural
+
+    bob = login(client, "bob")
+    denied = ask(client, bob, f"/order {api[0]['id']}")["message"]
+    assert "Order not found" in denied

@@ -7,7 +7,7 @@ COMMANDS = {
     "search": ("search_games", "Use /search followed by a game title (up to 80 characters)."),
     "game": ("get_game_details", "Use /game followed by the ID from a catalog search."),
     "stock": ("check_availability", "Use /stock followed by a game ID and optionally PC."),
-    "order": ("get_order_summary", "Use /order for your latest order, or /order followed by its ID."),
+    "order": ("get_orders", "Use /order for your latest order, or /order followed by its ID."),
     "orders": ("get_orders", "Use /orders without any arguments."),
     "library": ("get_library", "Use /library without any arguments."),
 }
@@ -25,11 +25,16 @@ ORDER_BY_ID = re.compile(
 
 
 
-def parse(message):
+def normalize_order_command(message):
     if LATEST_ORDER.fullmatch(message):
-        message = "/order"
-    elif natural := ORDER_BY_ID.fullmatch(message):
-        message = "/order " + natural[1]
+        return "/order"
+    if natural := ORDER_BY_ID.fullmatch(message):
+        return "/order " + natural[1]
+    return message
+
+
+def parse(message):
+    message = normalize_order_command(message)
     match = re.fullmatch(r"/(search|game|stock|order|orders|library)(?:[ \t]+([^\r\n]*))?", message, re.IGNORECASE)
     if not match:
         return None
@@ -48,7 +53,11 @@ def parse(message):
     elif command == "order":
         if value and not re.fullmatch(r"#?[0-9]{1,10}", value):
             return usage, None
-        arguments = {"order_id": int(value.lstrip("#"))} if value else {}
+        if value and int(value.lstrip("#")) < 1:
+            return usage, None
+        # The native get_orders tool always takes no parameters.
+        # Direct /order selection happens only when rendering the full result.
+        arguments = {}
     elif value:
         return usage, None
     else:
@@ -57,7 +66,24 @@ def parse(message):
     return parsed or (usage, None)
 
 
-def render(name, result):
+def _render_single_order(orders, order_id):
+    order = next((o for o in orders
+                  if order_id is None or o["order_id"] == order_id), None)
+    if order is None:
+        return "Order not found in your account. Open Orders to check the number."
+    status = "Refunded" if order["status"] == "REFUNDED" else "Purchased"
+    lines = [f"Order #{order['order_id']} · {order['created_at'][:10]} · {status}",
+             f"Total: {order['currency']} {order['total']:.2f}"]
+    lines.extend(
+        f"{item['title']} · {item['platform']} · Key revealed: "
+        + ("Yes" if item["key_revealed"] else "No")
+        for item in order["items"]
+    )
+    lines.append("For billing details, open Account. For activation keys, open Orders.")
+    return "\n".join(lines)
+
+
+def render(name, result, *, message=None):
     if result.get("error") == "GAME_NOT_FOUND":
         return "Game not found. Use /search to find a game ID."
     if name == "search_games":
@@ -77,23 +103,22 @@ def render(name, result):
         if not result["offers"]:
             lines.append("No offer for the requested platform.")
         return "\n".join(lines)
-    if name == "get_order_summary":
-        if result.get("error") == "ORDER_NOT_FOUND":
-            return "Order not found in your account. Open Orders to check the number."
-        status = "Refunded" if result["status"] == "REFUNDED" else "Purchased"
-        lines = [f"Order #{result['order_id']} · {result['created_at'][:10]} · {status}",
-                 f"Total: {result['currency']} {result['total']:.2f}"]
-        lines.extend(f"{item['title']} · {item['platform']}" for item in result["items"])
-        if result["has_more_items"]:
-            lines.append("Open Orders to see all items.")
-        lines.append("For billing details, open Account. For activation keys, open Orders.")
-        return "\n".join(lines)
     if name == "get_orders":
-        lines = [f"Order #{o['order_id']} · {o['currency']} {o['total']:.2f}" + (" · Refunded" if o.get("status") == "REFUNDED" else "") for o in result["orders"]]
-        empty, page = "You have no orders yet.", "Orders"
-    else:
-        lines = [f"{g['title']} · {g['platform']}" for g in result["games"]]
-        empty, page = "Your library is empty.", "Library"
+        normalized = normalize_order_command(message) if message else ""
+        match = re.fullmatch(r"/order(?:[ \t]+#?([0-9]{1,10}))?", normalized, re.IGNORECASE)
+        if match:
+            requested_id = int(match[1]) if match[1] else None
+            return _render_single_order(result["orders"], requested_id)
+        lines = []
+        for order in result["orders"]:
+            status = "Refunded" if order["status"] == "REFUNDED" else "Purchased"
+            lines.append(f"Order #{order['order_id']} · {order['created_at'][:10]} · {status} "
+                         f"· {order['currency']} {order['total']:.2f}")
+            lines.extend(f"  {item['title']} · {item['platform']} · Key revealed: "
+                         + ("Yes" if item["key_revealed"] else "No")
+                         for item in order["items"])
+        return "\n".join(lines) if lines else "You have no orders yet."
+    lines = [f"{g['title']} · {g['platform']}" for g in result["games"]]
     if result["has_more"]:
-        lines.append(f"Open {page} to see more.")
-    return "\n".join(lines) if lines else empty
+        lines.append("Open Library to see more.")
+    return "\n".join(lines) if lines else "Your library is empty."

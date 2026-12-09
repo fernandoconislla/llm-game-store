@@ -133,3 +133,12 @@ User assigned backend-only responsibility; frontend visual implementation is a s
 - ONLY-APP: one API container, including React, commercial services, LevelUp and RAG. External Ollama is configurable using existing protected settings or environment variables.
 - FULL: API plus internal Ollama; automatic model provisioning in its own container, persistent model volume, readiness healthcheck, no manual pull or third container. No commercial or scenario changes.
 - Explicit profiles are required. Use `docker compose --profile only-app up -d --build` or `docker compose --profile full up -d --build`. Stop an existing Ollama service before switching to ONLY-APP. Runtime validation is pending.
+
+
+## Tool contract update — 2026-12-09
+
+- Removed the native `get_order_summary` function. LevelUp and the LLM01 refund-policy prompt use parameter-free `get_orders()` to identify the requested order and inspect `key_revealed`.
+- `get_orders()` returns **all** purchases owned by the authenticated customer, most recent first, without truncation at six orders. It never exposes actual activation keys, other customers' orders, or contact and billing profiles.
+- The native `get_orders` result bypasses the usual 1400-byte tool-result truncation so records are never silently dropped. Long histories may nevertheless exceed the configured LLM context window; the direct `/orders` command renders the complete database-backed list without involving Mistral.
+- Direct `/order`, `/order <id>` and natural-language last-order shortcuts retain their behavior using the same `get_orders()` read. No frontend, normal checkout, refund logic, or LLM02 profile tool was changed.
+- Verify with `tests/test_shop_tools.py`, `tests/test_store_chat_commands.py` and existing LLM01 contract tests. Live Mistral tool selection and answer completeness must be validated independently.
