@@ -70,6 +70,18 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===290);
     assert.equal(Math.round(await workspace.evaluate(element=>element.getBoundingClientRect().left)),290,
       'expanded rail must reflow desktop content');
+    // The rail separator and storefront header must share a vertical boundary.
+    await page.waitForFunction(()=>{
+      const header=document.querySelector('.scenario-workspace header');
+      const railTop=document.querySelector('.scenario-sidebar-top');
+      return Math.abs(header.getBoundingClientRect().bottom-railTop.getBoundingClientRect().bottom)<1;
+    });
+    // The same title node must remain mounted, rather than appearing only
+    // after an expand click (which produces a visually abrupt rebuild).
+    const brand=page.locator('.scenario-sidebar-brand');
+    const title=page.locator('.scenario-module-title').first();
+    const brandNode=await brand.elementHandle();
+    const titleNode=await title.elementHandle();
     assert.deepEqual(await page.locator('.scenario-nav-glyph').allTextContents(),
       Array.from({length:10},(_,i)=>'LLM'+String(i+1).padStart(2,'0')));
     assert.equal(await page.locator('.scenario-nav-glyph svg').count(),0,'scenario symbols must be text, not icons');
@@ -81,6 +93,19 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===64);
     assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     assert.equal(await page.locator('.scenario-nav-glyph').first().textContent(),'LLM01');
+    assert.equal(await brand.count(),1,'rail brand must not unmount on collapse');
+    assert.equal(await title.count(),10,'module titles must not unmount on collapse');
+    assert.equal(await brand.isVisible(),false,'collapsed labels must be visually hidden');
+    assert.equal(await page.evaluate(({brand,title})=>
+      document.contains(brand)&&document.contains(title),{brand:brandNode,title:titleNode}),true,
+      'existing label DOM elements must remain stable');
+    // Collapsed module chips and the toggle button share a precise centerline.
+    await page.waitForFunction(()=>{
+      const button=document.querySelector('.scenario-sidebar-toggle').getBoundingClientRect();
+      const chip=document.querySelector('.scenario-nav-glyph').getBoundingClientRect();
+      const center=rect=>rect.left+rect.width/2;
+      return Math.abs(center(button)-center(chip))<1;
+    });
     assert.equal(await page.locator('.scenario-info').count(),0,'collapsed rail must hide detailed labels');
     assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.scenario-menu')),'collapsed');
     await page.reload();
