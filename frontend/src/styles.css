@@ -236,3 +236,39 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .order-detail-page .order-card{padding:16px 20px;gap:10px}
   .order-detail-page .order-card>ul{padding:10px 0}
 }
+
+
+/* Conversion-first product details. The purchase and owned states share the
+   same grid and minimum height to avoid layout shifts after checkout. */
+.game-purchase-section{margin:16px 0 8px}
+.purchase-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,235px);gap:22px;min-height:208px;align-items:center;padding:20px 24px;background:var(--panel);border:1px solid var(--primary);border-radius:9px}
+.purchase-panel-info{min-width:0;display:grid;gap:10px}
+.purchase-panel-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.purchase-panel-heading h2{margin:0;font-size:1.48rem;line-height:1.2;color:var(--contrast)}
+.purchase-panel-status{display:inline-flex;align-items:center;border:1px solid var(--primary);border-radius:5px;padding:4px 9px;color:var(--primary);font-size:.8rem;font-weight:700;white-space:nowrap}
+.purchase-panel[data-state="purchased"] .purchase-panel-status{color:var(--primary)}
+.purchase-panel-description{font-size:.87rem;color:var(--contrast-78);line-height:1.4;margin:0}
+.purchase-panel-price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.purchase-panel-price span{font-size:.76rem;color:var(--contrast-70)}
+.purchase-panel-price strong{font-size:2rem;line-height:1.1;font-weight:800;color:var(--contrast)}
+.purchase-panel-meta{font-size:.8rem;color:var(--contrast-70);margin:0}
+.purchase-panel-actions{display:flex;align-items:stretch;justify-content:center;flex-direction:column;gap:10px;min-width:0;border-left:1px solid var(--contrast-25);padding-left:22px;align-self:stretch}
+.purchase-cta,.purchase-panel .purchase-primary-action{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;width:100%;padding:12px 15px;text-align:center;background:var(--primary);color:var(--secondary);border-radius:6px;font-size:.92rem;font-weight:800;line-height:1.2}
+.purchase-cta:not(:disabled):hover,.purchase-panel .purchase-primary-action:hover{filter:brightness(1.08)}
+.purchase-confirm-actions{display:grid;gap:8px;width:100%}
+.purchase-confirm-actions .secondary{min-height:38px}
+.purchase-panel .offer-unavailable{text-align:center}
+@media(min-width:900px) and (max-height:950px){
+  .product-detail-page .game-purchase-section{margin:10px 0 6px}
+  .product-detail-page .purchase-panel{min-height:176px;padding:13px 18px;gap:16px}
+  .product-detail-page .purchase-panel-info{gap:6px}
+  .product-detail-page .purchase-panel-heading h2{font-size:1.28rem}
+  .product-detail-page .purchase-panel-description{font-size:.8rem}
+  .product-detail-page .purchase-panel-price strong{font-size:1.65rem}
+  .product-detail-page .purchase-panel-actions{padding-left:16px}
+  .product-detail-page .purchase-cta,.product-detail-page .purchase-primary-action{min-height:44px;padding:10px 12px}
+}
+@media(max-width:760px){
+  .purchase-panel{grid-template-columns:minmax(0,1fr);gap:16px;min-height:280px;padding:18px}
+  .purchase-panel-actions{border-left:0;border-top:1px solid var(--contrast-25);padding:14px 0 0;justify-content:end}
+}
