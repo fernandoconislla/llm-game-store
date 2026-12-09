@@ -92,7 +92,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
             <div className="purchase-panel-heading">
               <h2 id="game-offer">{order?'Purchase successful':game.purchased?'Purchased':'Buy now'}</h2>
               <span className="purchase-panel-status">
-                {order||game.purchased?'✓ Purchased':game.offers[0]?.available>0?'✓ In stock':'Out of stock'}
+                {order||game.purchased?'✓ Purchased':(game.offers[0]?.available??0)>0?'✓ In stock':'Out of stock'}
               </span>
             </div>
             <p className="purchase-panel-description">
@@ -107,7 +107,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
           <div className="purchase-panel-actions">
             {order||game.purchased?
               <a className="purchase-primary-action" href={order?'#/orders/'+order.id:'#/orders'}>View order &amp; activation key <span aria-hidden="true">→</span></a>:
-              game.offers[0]?.available>0?
+              (game.offers[0]?.available??0)>0?
                 confirm==='PC'?<div className="purchase-confirm-actions">
                   <button className="purchase-cta" disabled={!!pending} onClick={()=>void purchase('PC')}>{pending?'Processing…':'Confirm purchase'}</button>
                   <button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button>
