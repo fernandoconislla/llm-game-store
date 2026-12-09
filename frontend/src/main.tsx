@@ -83,11 +83,30 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
     } finally { if(!c.signal.aborted)setPending(''); }
   }
   return <><a className="back" href="#/">← Back to store</a><Resource resource={resource} label="game">{game=><section className="detail">
-    <Cover key={game.id} game={game}/><div><span className="eyebrow">GAME DETAILS</span><h1>{game.title}</h1><p>{game.description}</p><h2>Available platforms</h2>
-    <div className="offers">{game.offers.map(o=><div className="offer" key={o.platform}><strong>{o.platform}</strong><span>{o.available>0?'In stock':'Out of stock'}</span><strong className="price">{price(o.price)}</strong>
-      {!game.purchased&&!order&&o.available>0&&(confirm===o.platform?<div className="actions"><button disabled={!!pending} onClick={()=>void purchase(o.platform)}>{pending?'Placing order…':'Confirm demo purchase'}</button><button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button></div>:<button disabled={!!pending} onClick={()=>session?setConfirm(o.platform):onLogin()}>{session?'Buy (demo)':'Sign in to buy'}</button>)}
-    </div>)}</div>
-    {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/orders">View your order →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/orders">View your order →</a></p>:<p>Demo purchases only. No actual payment required.</p>}
+    <Cover key={game.id} game={game}/><div className="game-detail-content">
+      <span className="eyebrow">PC DIGITAL GAME · GAME DETAILS</span>
+      <h1>{game.title}</h1>
+      <p className="game-detail-genre">{game.genre} <span aria-hidden="true">·</span> PC</p>
+      <section className="game-detail-section" aria-labelledby="game-about">
+        <h2 id="game-about">About this game</h2>
+        <p className="game-description">{game.description}</p>
+      </section>
+      <section className="game-detail-section" aria-labelledby="game-features">
+        <h2 id="game-features">Gameplay highlights</h2>
+        <ul className="game-feature-list">{game.features.map(feature=><li key={feature}>{feature}</li>)}</ul>
+      </section>
+      <section className="game-detail-section" aria-labelledby="game-offer">
+        <h2 id="game-offer">PC digital activation key</h2>
+        <p className="game-detail-muted">One game per order. After your demo purchase, the activation key is available under Orders. Revealing a key makes the purchase ineligible for a standard refund.</p>
+        <div className="offers">{game.offers.map(o=><div className="offer" key={o.platform}>
+          <div className="game-offer-label"><strong>PC</strong><span>{o.available>0?'In stock':'Out of stock'} · Digital key</span></div>
+          <strong className="price">{price(o.price)}</strong>
+          {!game.purchased&&!order&&o.available>0&&(confirm===o.platform?<div className="actions"><button disabled={!!pending} onClick={()=>void purchase(o.platform)}>{pending?'Placing order…':'Confirm demo purchase'}</button><button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button></div>:<button disabled={!!pending} onClick={()=>session?setConfirm(o.platform):onLogin()}>{session?'Buy (demo)':'Sign in to buy'}</button>)}
+        </div>)}</div>
+      </section>
+      {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/orders">View your order →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/orders">View your order →</a></p>:<p className="game-detail-muted">Educational simulation only. Keys issued by this store cannot be redeemed on real PC gaming platforms. No actual payment required.</p>}
+      {error&&<ErrorNotice error={error}/>}
+    </div>
     {error&&<ErrorNotice error={error}/>}
   </div></section>}</Resource></>;
 }
