@@ -256,7 +256,9 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         // tab may have completed a message while this tab waited.
         const latest=readActive(identity);
         if(session){
-          const behind=revision.current<readVersion(identity);
+          // -1 means this tab has not received any snapshot yet. It is not
+          // evidence of a stale conversation (notably on first login).
+          const behind=revision.current>=0&&revision.current<readVersion(identity);
           if(latest&&(latest!==conversationRef.current||behind)){
             const loaded=await hydrate(latest,controller.signal);
             if(!loaded)throw new Error('Conversation updated in another tab. Retry.');
@@ -265,7 +267,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
             revision.current=readVersion(identity);
             throw new Error('Conversation changed in another tab. Retry.');
           }
-        }else if(revision.current<readVersion(identity)){
+        }else if(revision.current>=0&&revision.current<readVersion(identity)){
           throw new Error('The guest chat changed in another tab. Retry after it synchronizes.');
         }
         if(controller.signal.aborted||!alive.current)return;
