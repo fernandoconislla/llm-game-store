@@ -348,7 +348,7 @@ function App(){
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
-      :<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
+      :null
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Educational lab · Simulated purchases</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
