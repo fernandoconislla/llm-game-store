@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Path as ApiPath, Query, Request, Response, status
+from fastapi import Depends, FastAPI, Header, Path as ApiPath, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -170,8 +170,8 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             return None
         try:
             return get_user(request, credentials)
-        except HTTPException as exc:
-            if exc.status_code == 401:
+        except StoreError as exc:
+            if exc.code == 401:
                 return None
             raise
 
