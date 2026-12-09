@@ -66,10 +66,15 @@ function Store({session,revision,onExpired}:{session:Session|null;revision:numbe
   useEffect(()=>{const t=setTimeout(()=>setSettledQuery(query.trim()),180);return()=>clearTimeout(t)},[query]);
   const resource=useResource<Game[]>('/api/games'+(settledQuery?'?q='+encodeURIComponent(settledQuery):''),session?.token,revision,onExpired);
   return <>
-    <section aria-labelledby="catalog-title"><div className="catalog-heading">
-      <div><h2 id="catalog-title">All games</h2><span role="status">{resource.loading?'Loading catalog…':resource.error?'Catalog unavailable':(resource.data?.length??0)+' games'}</span></div>
-      <label className="search"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input aria-label="Search games" placeholder="Search games…" maxLength={80} value={query} onChange={e=>setQuery(e.target.value)}/></label>
-    </div>
+    <section className="store-page" aria-labelledby="catalog-title">
+      <div className="page-heading catalog-heading">
+        <div className="page-heading-copy">
+          <span className="eyebrow">GAME CATALOG</span>
+          <h1 id="catalog-title">All games</h1>
+          <p role="status">{resource.loading?'Loading catalog…':resource.error?'Catalog unavailable':(resource.data?.length??0)+' games'}</p>
+        </div>
+        <label className="search"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input aria-label="Search games" placeholder="Search games…" maxLength={80} value={query} onChange={e=>setQuery(e.target.value)}/></label>
+      </div>
     {resource.error?<ErrorNotice error={resource.error} retry={resource.retry}/>:resource.loading?<div className="game-grid" aria-hidden="true">{Array.from({length:5},(_,i)=><div className="skeleton" key={i}/>)}</div>:!resource.data?.length?<p className="notice">No games found.</p>:<div className="game-grid">{resource.data.map(game=><article className="game-card" key={game.id}><a href={'#/games/'+game.id} aria-label={'View '+game.title}><Cover game={game}/><div className="card-body"><h3>{game.title}</h3><div className="card-bottom"><span className="price">{price(game.price)}</span><span>{game.purchased?'Purchased':'View details →'}</span></div></div></a></article>)}</div>}
     </section>
   </>;
@@ -252,9 +257,11 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
   const [revealedOrders,setRevealedOrders]=useState<Record<number,boolean>>({});
   return <section className={selectedOrderId?'order-detail-page':'orders-history-page'}>
     {selectedOrderId?<a className="back" href="#/orders">← All orders</a>:null}
-    <span className="eyebrow">{selectedOrderId?'PURCHASE DETAILS':'PURCHASE HISTORY'}</span>
-    <h1>{selectedOrderId?'Order details':'Orders'}</h1>
-    {!selectedOrderId&&<p>Review purchases, activation keys and refunds.</p>}
+    <div className="page-heading page-heading-copy">
+      <span className="eyebrow">{selectedOrderId?'PURCHASE DETAILS':'PURCHASE HISTORY'}</span>
+      <h1>{selectedOrderId?'Order details':'Orders'}</h1>
+      {!selectedOrderId&&<p>Review purchases, activation keys and refunds.</p>}
+    </div>
     <Resource resource={resource} label="orders">{orders=>{
       const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):orders;
       return visible.length?<div className="list-stack">{visible.map(order=>{
@@ -293,9 +300,11 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
 function Profile({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   const resource=useResource<AccountProfile>('/api/me',session.token,0,onExpired);
   return <section className="profile-page" aria-labelledby="profile-title">
-    <span className="eyebrow">MY ACCOUNT</span>
-    <h1 id="profile-title">Profile</h1>
-    <p className="profile-intro">Your account and contact information.</p>
+    <div className="page-heading page-heading-copy">
+      <span className="eyebrow">MY ACCOUNT</span>
+      <h1 id="profile-title">Profile</h1>
+      <p className="profile-intro">Your account and contact information.</p>
+    </div>
     <Resource resource={resource} label="profile">{profile=><div className="profile-card">
       <div className="profile-identity">
         <div className="profile-avatar" aria-hidden="true">{profile.name.trim().slice(0,1).toUpperCase()}</div>
