@@ -465,110 +465,57 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .not-found-home{width:fit-content;min-height:46px;margin-top:10px;padding:12px 24px}
 
 
-/* Persistent collapsible left rail, like a desktop research workspace. */
-.scenario-app-layout{--scenario-rail-width:64px}
+/* Persistent OWASP navigation: one fixed visual structure, two widths.
+   Keep module labels mounted; opacity/clip reveals them rather than rebuilding.
+   The top row matches the live storefront header height via ResizeObserver. */
+.scenario-app-layout{--scenario-rail-width:64px;--scenario-inset:11px;--scenario-header-height:94px;--scenario-motion:.24s cubic-bezier(.2,.75,.25,1)}
 .scenario-app-layout.is-expanded{--scenario-rail-width:290px}
-.scenario-workspace{margin-left:var(--scenario-rail-width);min-width:0;transition:margin-left .2s ease}
-.scenario-sidebar{position:fixed;top:0;left:0;bottom:0;z-index:35;width:var(--scenario-rail-width);background:var(--secondary);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;transition:width .2s ease}
-.scenario-sidebar-top{display:flex;align-items:center;gap:12px;min-height:70px;padding:14px 10px}
-.scenario-sidebar-toggle{display:grid;place-items:center;width:42px;height:42px;min-width:42px;background:transparent;border:1px solid transparent;border-radius:9px;color:var(--contrast-70);padding:0}
-.scenario-sidebar-toggle:hover{background:var(--panel);border-color:var(--contrast-25);color:var(--primary)}
-.scenario-sidebar-toggle:focus-visible,.scenario-nav-item:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
-.scenario-sidebar-brand{min-width:0;display:flex;flex-direction:column;gap:3px;white-space:nowrap}
+.scenario-workspace{margin-left:var(--scenario-rail-width);min-width:0;transition:margin-left var(--scenario-motion)}
+.scenario-sidebar{position:fixed;inset:0 auto 0 0;z-index:35;width:var(--scenario-rail-width);background:var(--secondary);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;contain:layout paint;transition:width var(--scenario-motion)}
+.scenario-sidebar-top{display:flex;align-items:center;gap:12px;height:var(--scenario-header-height);min-height:var(--scenario-header-height);padding:0 var(--scenario-inset);flex-shrink:0}
+.scenario-sidebar-toggle{display:grid;place-items:center;width:42px;height:42px;min-width:42px;padding:0;background:var(--primary);border:1px solid var(--primary);border-radius:9px;color:var(--secondary);box-shadow:0 0 0 1px var(--primary-33);flex-shrink:0}
+.scenario-sidebar-toggle:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+.scenario-sidebar-toggle:focus-visible,.scenario-module-trigger:focus-visible,.scenario-scenario-item:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.scenario-sidebar-brand{display:flex;flex-direction:column;gap:3px;white-space:nowrap;flex-shrink:0}
 .scenario-sidebar-brand span{font-size:.62rem;letter-spacing:.14em;font-weight:700;color:var(--primary)}
 .scenario-sidebar-brand strong{font-size:1.03rem;color:var(--contrast)}
-.scenario-sidebar-separator{height:1px;background:var(--border);margin:0 12px 13px;flex-shrink:0}
-.scenario-nav{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:0;overflow-x:hidden;overflow-y:auto;padding:0 9px 12px;scrollbar-width:thin}
-.scenario-nav-item{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:46px;padding:5px 8px;background:transparent;border:1px solid transparent;border-radius:9px;color:var(--contrast-78);font-weight:400;overflow:hidden;flex-shrink:0}
-.scenario-nav-item:hover{background:var(--panel);border-color:var(--contrast-15);color:var(--contrast)}
-.scenario-nav-item.is-current{background:var(--panel);border-color:var(--primary-33);color:var(--primary)}
-.scenario-nav-glyph{flex:none;width:28px;height:32px;display:grid;place-items:center}
-.scenario-info{min-width:0;display:flex;flex-direction:column;gap:4px;white-space:normal;line-height:1.25}
-.scenario-info strong{font-size:.8rem;color:var(--contrast);font-weight:700}
-.scenario-code{color:var(--primary);font-size:.73rem;margin-right:4px;white-space:nowrap}
-.scenario-child{font-size:.72rem;color:var(--contrast-70);font-weight:500}
-.scenario-info small{font-size:.64rem;color:var(--contrast-60)}
-.scenario-sidebar-footer{margin-top:auto;flex-shrink:0;min-height:67px;padding:16px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--border)}
-.scenario-sidebar-footer img{width:27px;height:27px;flex-shrink:0}
-.scenario-sidebar-footer div{display:flex;flex-direction:column;gap:4px;white-space:nowrap}
-.scenario-sidebar-footer strong{font-size:.75rem;color:var(--contrast)}
-.scenario-sidebar-footer span{font-size:.66rem;color:var(--contrast-60)}
-.scenario-mobile-backdrop{display:none}
-.scenario-signin-note{padding:12px 15px;border:1px solid var(--border);border-radius:7px;margin:0 0 22px;color:var(--contrast-78);font-size:.83rem}
-@media(max-width:700px){
-  .scenario-app-layout,.scenario-app-layout.is-expanded{--scenario-rail-width:56px}
-  .scenario-sidebar{width:56px;z-index:50}
-  .scenario-sidebar.is-open{width:min(290px,87vw);z-index:62;box-shadow:10px 0 40px rgba(0,0,0,.4)}
-  .scenario-nav{padding-left:5px;padding-right:5px}
-  .scenario-sidebar-top{padding-left:6px}
-  .scenario-sidebar-footer{padding:12px}
-  .scenario-mobile-backdrop{display:block;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.54);border:0;border-radius:0;padding:0;width:100%;cursor:default}
-}
-@media(prefers-reduced-motion:reduce){.scenario-sidebar,.scenario-workspace{transition:none}}
-
-/* Scenario rail: Azure labels are recognisable even while collapsed. */
-.scenario-sidebar-toggle{
-  background:var(--primary);
-  border-color:var(--primary);
-  color:var(--secondary);
-  box-shadow:0 0 0 1px var(--primary-33);
-}
-.scenario-sidebar-toggle:hover{
-  background:var(--primary-hover);
-  color:var(--secondary);
-  border-color:var(--primary-hover);
-}
-.scenario-nav-glyph{
-  display:flex;
-  flex:none;
-  align-items:center;
-  justify-content:center;
-  width:44px;
-  height:34px;
-  border:1px solid var(--primary-border);
-  border-radius:7px;
-  background:var(--primary-selected);
-  color:var(--primary);
-  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
-  font-size:.7rem;
-  font-weight:800;
-  letter-spacing:-.045em;
-  font-variant-numeric:tabular-nums;
-}
-.scenario-nav-item.is-current .scenario-nav-glyph{
-  background:var(--primary);
-  border-color:var(--primary);
-  color:var(--secondary);
-}
-.scenario-sidebar:not(.is-open) .scenario-nav{padding-inline:5px}
-.scenario-sidebar:not(.is-open) .scenario-nav-item{padding:5px 2px;justify-content:center}
-.scenario-sidebar:not(.is-open) .scenario-nav-glyph{width:44px}
-.scenario-sidebar.is-open .scenario-nav-item{min-height:55px}
-@media(max-width:700px){
-  .scenario-sidebar:not(.is-open) .scenario-nav{padding-inline:3px}
-  .scenario-sidebar:not(.is-open) .scenario-nav-item{padding:4px 1px}
-  .scenario-sidebar:not(.is-open) .scenario-nav-glyph{width:42px;font-size:.66rem}
-}
-
-/* Module → scenario accordion. Module selection does not navigate or restart chat. */
-.scenario-module{display:flex;flex-direction:column;gap:3px;flex-shrink:0;min-width:0}
-.scenario-module-trigger{width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 8px;background:transparent;border:1px solid transparent;border-radius:9px;color:var(--contrast-78);text-align:left;font-weight:500}
+.scenario-sidebar-separator{height:1px;background:var(--border);margin:0 12px 12px;flex-shrink:0}
+.scenario-nav{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:0;overflow-x:hidden;overflow-y:auto;padding:0 var(--scenario-inset) 12px;scrollbar-width:thin}
+.scenario-module{display:flex;flex-direction:column;gap:3px;flex-shrink:0;min-width:0;width:267px}
+.scenario-module-trigger{width:267px;display:flex;align-items:center;gap:12px;min-height:48px;padding:5px 0;background:transparent;border:1px solid transparent;border-radius:9px;color:var(--contrast-78);text-align:left;font-weight:500;flex-shrink:0}
 .scenario-module-trigger:hover{background:var(--panel);border-color:var(--contrast-15);color:var(--contrast)}
 .scenario-module-trigger.is-current{background:var(--panel);border-color:var(--primary-33)}
-.scenario-module-trigger:focus-visible,.scenario-scenario-item:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.scenario-nav-glyph{flex:none;display:flex;align-items:center;justify-content:center;width:42px;height:34px;border:1px solid var(--primary-border);border-radius:7px;background:var(--primary-selected);color:var(--primary);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.68rem;font-weight:800;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.scenario-module-trigger.is-current .scenario-nav-glyph{border-color:var(--primary);background:var(--primary-selected);color:var(--primary)}
 .scenario-module-title{flex:1;min-width:0;line-height:1.3;font-size:.82rem;font-weight:700;color:var(--contrast);overflow-wrap:anywhere}
-.scenario-module-chevron{flex:none;color:var(--contrast-60);transition:transform .18s ease}
+.scenario-module-chevron{flex:none;margin-right:9px;color:var(--contrast-60);transition:transform .18s ease}
 .scenario-module-chevron.is-expanded{transform:rotate(180deg);color:var(--primary)}
-.scenario-module-trigger.is-current .scenario-nav-glyph{border-color:var(--primary);color:var(--primary);background:var(--primary-selected)}
+/* The same DOM nodes remain present when collapsed. Visuals fade and slide in
+   after the rail starts widening, so labels never pop into existence. */
+.scenario-sidebar-brand,.scenario-module-title,.scenario-module-chevron,.scenario-footer-label{opacity:0;visibility:hidden;transform:translateX(-8px);pointer-events:none;transition:opacity .14s ease,transform .2s ease,visibility 0s linear .2s}
+.scenario-sidebar.is-open .scenario-sidebar-brand,.scenario-sidebar.is-open .scenario-module-title,.scenario-sidebar.is-open .scenario-module-chevron,.scenario-sidebar.is-open .scenario-footer-label{opacity:1;visibility:visible;transform:translateX(0);pointer-events:auto;transition-delay:.08s,.08s,0s}
 .scenario-module-children{display:flex;flex-direction:column;gap:3px;margin:0 0 8px 29px;padding:1px 0 1px 9px;border-left:1px solid var(--primary-33)}
-.scenario-scenario-item{display:flex;gap:10px;align-items:flex-start;min-height:48px;padding:10px 8px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--contrast);text-align:left;font-weight:500;width:100%}
+.scenario-scenario-item{display:flex;align-items:flex-start;gap:10px;min-height:48px;padding:10px 8px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--contrast);text-align:left;font-weight:500;width:100%}
 .scenario-scenario-item:hover{background:var(--panel);border-color:var(--contrast-15)}
 .scenario-scenario-item.is-current{background:var(--primary-selected);border-color:var(--primary-33)}
 .scenario-scenario-number{flex:none;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.72rem;font-weight:800;color:var(--primary);line-height:1.6}
 .scenario-scenario-label{display:flex;flex-direction:column;min-width:0;gap:4px}
 .scenario-scenario-label strong{font-size:.78rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 .scenario-scenario-label small{font-size:.64rem;color:var(--contrast-60)}
-.scenario-sidebar:not(.is-open) .scenario-module-trigger{padding:5px 2px;justify-content:center}
-.scenario-sidebar:not(.is-open) .scenario-module{width:100%}
-@media(max-width:700px){.scenario-sidebar:not(.is-open) .scenario-module-trigger{padding:5px 1px}}
-@media(prefers-reduced-motion:reduce){.scenario-module-chevron{transition:none}}
+.scenario-sidebar-footer{margin-top:auto;flex-shrink:0;min-height:67px;padding:16px 0 16px 18px;display:flex;align-items:center;gap:20px;border-top:1px solid var(--border);white-space:nowrap}
+.scenario-sidebar-footer img{width:27px;height:27px;flex-shrink:0}
+.scenario-footer-label{display:flex;flex-direction:column;gap:4px}
+.scenario-footer-label strong{font-size:.75rem;color:var(--contrast)}
+.scenario-footer-label span{font-size:.66rem;color:var(--contrast-60)}
+.scenario-mobile-backdrop{display:none}
+.scenario-signin-note{padding:12px 15px;border:1px solid var(--border);border-radius:7px;margin:0 0 22px;color:var(--contrast-78);font-size:.83rem}
+@media(max-width:700px){
+  .scenario-app-layout,.scenario-app-layout.is-expanded{--scenario-rail-width:56px;--scenario-inset:7px}
+  .scenario-sidebar{width:56px;z-index:50}
+  .scenario-sidebar.is-open{width:min(290px,87vw);z-index:62;box-shadow:10px 0 40px rgba(0,0,0,.4)}
+  .scenario-sidebar-footer{padding-left:14px}
+  .scenario-mobile-backdrop{display:block;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.54);border:0;border-radius:0;padding:0;width:100%;cursor:default}
+}
+@media(prefers-reduced-motion:reduce){
+  .scenario-sidebar,.scenario-workspace,.scenario-module-chevron,.scenario-sidebar-brand,.scenario-module-title,.scenario-module-chevron,.scenario-footer-label{transition:none}
+}
