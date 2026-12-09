@@ -61,7 +61,7 @@ def test_product_detail_has_clear_purchase_and_owned_states():
     assert "Purchase successful" in detail
     assert "Already purchased" in detail
     assert "View order &amp; activation key" in detail
-    assert 'href="#/orders"' in detail
+    assert "href={order?'#/orders/'+order.id:'#/orders'}" in detail
     assert "Confirm purchase" in detail
     assert "Buy now" in detail
     assert "Buy (demo)" not in detail
@@ -86,3 +86,18 @@ def test_product_detail_compact_viewport_keeps_purchase_actions_visible():
     assert ".product-detail-page .purchase-success" in styles
     assert ".product-detail-page .purchase-primary-action" in styles
     assert "overflow:hidden" not in styles.split("/* Compact desktop product view:", 1)[-1]
+
+
+
+def test_order_detail_deep_link_and_one_screen_layout():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    assert "selectedOrderId" in source
+    assert "orders.filter(order=>order.id===selectedOrderId)" in source
+    assert "order-detail-page" in source
+    assert "Order not found in your account." in source
+    assert "href={'#/orders/'+order.id}" in source
+    assert "main:has(.order-detail-page)" in styles
+    assert ".order-detail-page .order-card" in styles
