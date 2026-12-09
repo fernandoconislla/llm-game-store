@@ -66,6 +66,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     const toggle=page.getByRole('button',{name:'Toggle OWASP scenario menu'});
     const sidebar=page.locator('#scenario-sidebar');
     const workspace=page.locator('.scenario-workspace');
+    assert.equal(await sidebar.locator('.scenario-sidebar-footer, .scenario-footer-label').count(),0,
+      'the sidebar footer must not exist in either expanded or collapsed mode');
     assert.equal(await toggle.getAttribute('aria-expanded'),'true','sidebar must start expanded');
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===290);
     assert.equal(Math.round(await workspace.evaluate(element=>element.getBoundingClientRect().left)),290,
