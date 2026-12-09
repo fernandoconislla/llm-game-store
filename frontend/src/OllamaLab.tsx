@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { request, ApiError } from './api';
 
 type Exchange = {
   method?:string; path?:string; request?:unknown; response?:unknown; status?:number; error?:string;
 };
 type Trace = { id:string; timestamp:string; exchanges:Exchange[] };
-type Props = { token?:string; onExpired:()=>void };
+type Props = { token?:string; onExpired:()=>void; conversationId?:string; activeScenarioId?:string; conversationScenarioId?:string };
 function exampleBody(model:string):string {
   return JSON.stringify({
     model,
@@ -20,8 +20,9 @@ function exampleBody(model:string):string {
 function formatted(value:unknown):string {
   return value===undefined?'No response yet.':JSON.stringify(value,null,2);
 }
-export function OllamaLab({token,onExpired}:Props) {
+export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conversationScenarioId}:Props) {
   const authenticated=Boolean(token);
+  const promptPending=Boolean(activeScenarioId)&&(!conversationId||conversationScenarioId!==activeScenarioId);
   const [tab,setTab]=useState<'repeater'|'trace'|'prompt'>('repeater');
   const [body,setBody]=useState('');
   const [configuredModel,setConfiguredModel]=useState('');
@@ -38,7 +39,9 @@ export function OllamaLab({token,onExpired}:Props) {
   const [round,setRound]=useState(0);
   const [promptText,setPromptText]=useState('');
   const [savedPrompt,setSavedPrompt]=useState('');
-  const [promptSource,setPromptSource]=useState<'default'|'custom'>('default');
+  const [promptSource,setPromptSource]=useState<'default'|'custom'|'scenario'>('default');
+  const [promptScenarioId,setPromptScenarioId]=useState<string|null>(null);
+  const promptRequest=useRef<AbortController|null>(null);
   const [promptBusy,setPromptBusy]=useState(false);
   const [promptNotice,setPromptNotice]=useState('');
   // The Repeater is independent of user authentication. Its example must
@@ -79,21 +82,42 @@ export function OllamaLab({token,onExpired}:Props) {
     return()=>clearInterval(timer);
   },[tab,authenticated,token]);
   async function loadPrompt(){
-    if(!authenticated){setPromptText('');setSavedPrompt('');setPromptSource('default');return;}
+    promptRequest.current?.abort();
+    if(!authenticated||promptPending){
+      setPromptText('');setSavedPrompt('');setPromptSource('default');
+      setPromptScenarioId(null);setPromptBusy(false);
+      return;
+    }
+    const controller=new AbortController();
+    promptRequest.current=controller;
     setPromptBusy(true);setError('');setPromptNotice('');
+    setPromptText('');setSavedPrompt('');setPromptScenarioId(null);
     try{
-      const data=await request<{content:string;source:'default'|'custom'}>('/api/ai/debug/system-prompt',{token});
-      setPromptText(data.content);setSavedPrompt(data.content);setPromptSource(data.source);
+      const endpoint='/api/ai/debug/system-prompt'+
+        (conversationId?'?conversation_id='+encodeURIComponent(conversationId):'');
+      const data=await request<{content:string;source:'default'|'custom'|'scenario';scenario_id:string|null}>(endpoint,{
+        token,signal:controller.signal
+      });
+      if(controller.signal.aborted)return;
+      setPromptText(data.content);setSavedPrompt(data.content);
+      setPromptSource(data.source);setPromptScenarioId(data.scenario_id);
     }catch(e){
+      if(controller.signal.aborted)return;
       if(e instanceof ApiError&&e.status===401)onExpired();
       else setError(e instanceof Error?e.message:'Could not load system prompt.');
-    }finally{setPromptBusy(false)}
+    }finally{
+      if(promptRequest.current===controller){
+        promptRequest.current=null;
+        setPromptBusy(false);
+      }
+    }
   }
   useEffect(()=>{
     if(tab==='prompt')void loadPrompt();
-  },[tab,authenticated,token]);
+    return()=>{promptRequest.current?.abort();};
+  },[tab,authenticated,token,conversationId,activeScenarioId,conversationScenarioId]);
   async function changePrompt(restore:boolean){
-    if(!authenticated||promptBusy)return;
+    if(!authenticated||promptBusy||promptSource==='scenario')return;
     if(restore&&!window.confirm('Restore the default LevelUp system prompt for this account?'))return;
     setPromptBusy(true);setError('');setPromptNotice('');
     try{
@@ -175,18 +199,20 @@ export function OllamaLab({token,onExpired}:Props) {
       <button type="button" role="tab" aria-selected={tab==='prompt'} className={tab==='prompt'?'active':'secondary'} onClick={()=>{setTab('prompt');setError('');setCopied('')}}>System Prompt</button>
     </div>
     {error&&<p className="notice error" role="alert">{error}</p>}
-    {tab==='prompt'?!authenticated?<p className="notice">System Prompt settings belong to individual LevelUp accounts. Sign in to view or edit your account’s prompt.</p>:<div className="ollama-lab-pane ollama-lab-prompt-pane">
-      <div className="ollama-lab-pane-heading"><h2>LevelUp System Prompt</h2><span>{promptSource==='custom'?'CUSTOM':'DEFAULT'}</span></div>
-      <p className="ollama-lab-note">Edit the instructions sent as the system message for your signed-in LevelUp chats. Saved per account and retained after restart. This does not change guest chat, other accounts, or the Repeater request body.</p>
+    {tab==='prompt'?!authenticated?<p className="notice">Sign in to inspect LevelUp's current system prompt.</p>:promptPending?<p className="notice" role="status">Starting the selected scenario conversation. Its system prompt will appear here as soon as the conversation is ready.</p>:<div className="ollama-lab-pane ollama-lab-prompt-pane">
+      <div className="ollama-lab-pane-heading"><h2>LevelUp System Prompt</h2><span>{promptBusy?'LOADING':promptSource==='scenario'?'SCENARIO '+(promptScenarioId||''):promptSource==='custom'?'CUSTOM':'DEFAULT'}</span></div>
+      <p className="ollama-lab-note">{promptSource==='scenario'?'Exact system prompt snapshot used by the selected LevelUp conversation. Read-only: changing the global prompt does not change this scenario.':'Account prompt for normal LevelUp conversations. Changes here do not affect scenario prompt snapshots.'}</p>
       <label htmlFor="levelup-system-prompt">System prompt</label>
-      <textarea id="levelup-system-prompt" spellCheck={false} value={promptText} disabled={promptBusy} onChange={e=>{setPromptText(e.target.value);setPromptNotice('')}} rows={14}/>
+      <textarea id="levelup-system-prompt" spellCheck={false} value={promptText} disabled={promptBusy} readOnly={promptSource==='scenario'} onChange={e=>{setPromptText(e.target.value);setPromptNotice('')}} rows={14}/>
       <div className="actions">
+        {promptSource!=='scenario'&&<>
         <button type="button" disabled={promptBusy||!promptText.trim()||new TextEncoder().encode(promptText).length>8192||promptText===savedPrompt} onClick={()=>void changePrompt(false)}>{promptBusy?'Working…':'Save system prompt'}</button>
         <button type="button" className="secondary" disabled={promptBusy||promptSource==='default'&&promptText===savedPrompt} onClick={()=>void changePrompt(true)}>Restore default</button>
-        <button type="button" className="secondary" disabled={promptBusy} onClick={()=>void loadPrompt()}>Discard changes</button>
+        </>}
+        <button type="button" className="secondary" disabled={promptBusy} onClick={()=>void loadPrompt()}>{promptSource==='scenario'?'Refresh prompt':'Discard changes'}</button>
       </div>
       {promptNotice&&<p className="notice" role="status">{promptNotice}</p>}
-      <p className="ollama-lab-note">Changes apply to subsequent LevelUp inference requests. Existing Chat Trace captures and earlier conversation messages remain unchanged.</p>
+      <p className="ollama-lab-note">{promptSource==='scenario'?'Update the dedicated scenario prompt file and start a new conversation to change these instructions. Existing snapshots remain unchanged.':'Changes apply to subsequent normal LevelUp inference requests; existing Chat Trace captures remain unchanged.'}</p>
     </div>:tab==='repeater'?<>
       <p className="ollama-lab-note">Target: configured Ollama server · POST /api/chat. The example uses the model selected in Lab Settings and tests a direct chat response. Repeater does not execute tool functions or access SQLite.</p>
       {exampleLoading&&<p className="ollama-lab-note" role="status">Loading configured model…</p>}
