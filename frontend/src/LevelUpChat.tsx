@@ -187,7 +187,11 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
           if(remoteBusy.current)lastBusyPulse.current=Date.now();
           return;
         }
-        if(data.kind!=='snapshot'||runningRef.current||data.version<=revision.current)return;
+        if(data.kind!=='snapshot')return;
+        // Even while this tab waits for the exclusive lock, a peer may
+        // create or rename a conversation. Preserve that history metadata.
+        if(data.historyItem)upsertHistory(data.historyItem);
+        if(runningRef.current||data.version<=revision.current)return;
         if(!Array.isArray(data.messages)||data.messages.length>102||
           data.messages.some(item=>!item||(item.role!=='assistant'&&item.role!=='user')||typeof item.content!=='string'))return;
         revision.current=data.version;
@@ -196,7 +200,6 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         if(data.busy)lastBusyPulse.current=Date.now();
         setIsRunning(data.busy);setIsStarting(false);setError('');
         if(session)writeActive(identity,data.conversationId);
-        if(data.historyItem)upsertHistory(data.historyItem);
         if(session && !data.busy)onStoreUpdate();
         setReady(true);
       };
