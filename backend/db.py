@@ -131,6 +131,16 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
                 SELECT RAISE(ABORT, 'GAME_ALREADY_PURCHASED');
             END
         """)
+        # Each order can contain only one activation key. Enforce this at the
+        # database boundary as well as at the checkout request schema.
+        # Existing historical multi-item orders are preserved but cannot grow.
+        conn.execute("""CREATE TRIGGER IF NOT EXISTS trg_single_license_per_order
+            BEFORE INSERT ON order_items
+            WHEN EXISTS (SELECT 1 FROM order_items WHERE order_id=NEW.order_id)
+            BEGIN
+                SELECT RAISE(ABORT, 'ORDER_ALREADY_HAS_LICENSE');
+            END
+        """)
         conn.commit()
     finally:
         conn.close()
