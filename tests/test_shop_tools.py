@@ -83,7 +83,7 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         assert order in {row["order_id"] for row in orders["orders"]}
         assert all(row["order_id"] != other for row in orders["orders"])
         assert {row["game_id"] for row in owned["games"]} == {
-            item["game_id"] for item in library
+            item["game_id"] for item in summary
         }
         return model(content="You have three orders and three games.")
 
@@ -133,7 +133,7 @@ def test_get_orders_returns_entire_history_and_untruncated_native_payload(client
     from orchestrator.shop_tools import encode_result
 
     auth = login(client, "alice")
-    available = [g for g in client.get("/api/games").json() if g["id"] != 2001]
+    available = [g for g in client.get("/api/games").json() if g["id"] not in (2001, 2002, 2003)]
     for game in available[:8]:
         response = client.post("/api/orders", headers=auth,
                                json={"game_ids": [game["id"]]})
@@ -144,7 +144,7 @@ def test_get_orders_returns_entire_history_and_untruncated_native_payload(client
         generation = row[0] if row else 0
     result = StoreAssistantReads(client.test_db_path)((101, generation), "get_orders", {})
     api = client.get("/api/orders", headers=auth).json()
-    assert len(result["orders"]) == len(api) == 9
+    assert len(result["orders"]) == len(api) == 10
     assert [o["order_id"] for o in result["orders"]] == [o["id"] for o in api]
     assert result["has_more"] is False
     assert all("key_revealed" in item for order in result["orders"] for item in order["items"])
@@ -152,7 +152,7 @@ def test_get_orders_returns_entire_history_and_untruncated_native_payload(client
 
     serialized = encode_result(result, complete=True)
     assert len(serialized.encode("utf-8")) > 1400
-    assert len(json.loads(serialized)["orders"]) == 9
+    assert len(json.loads(serialized)["orders"]) == 10
 
     requests = []
     def handler(request):
@@ -164,13 +164,13 @@ def test_get_orders_returns_entire_history_and_untruncated_native_payload(client
         assert tool_result["role"] == "tool" and tool_result["tool_name"] == "get_orders"
         decoded = json.loads(tool_result["content"])
         assert [o["order_id"] for o in decoded["orders"]] == [o["id"] for o in api]
-        return model(content="All nine orders found.")
+        return model(content="All ten orders found.")
 
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=auth,
                             json={"message": "List all my orders."})
     assert reply.status_code == 200, reply.text
-    assert reply.json()["message"] == "All nine orders found."
+    assert reply.json()["message"] == "All ten orders found."
     assert len(requests) == 2
 
 def test_list_games_tool_paginates_the_live_catalog(client):
@@ -367,7 +367,9 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         assert payload["messages"][-2]["role"] == "assistant"
         assert payload["messages"][-1]["role"] == "tool"
         result = json.loads(payload["messages"][-1]["content"])
-        assert [x["title"] for x in result["games"]] == ["Horizon Zero Dawn Remastered"]
+        assert {x["title"] for x in result["games"]} == {
+            "Horizon Zero Dawn Remastered","Detroit: Become Human","Portal 2"
+        }
         return model(content="Horizon Zero Dawn Remastered")
 
     with mock_transport(handler):
