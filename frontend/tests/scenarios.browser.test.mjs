@@ -81,6 +81,24 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       const cy=element=>{const rect=element.getBoundingClientRect();return rect.top+rect.height/2;};
       return links.every(link=>Math.abs(cy(link)-cy(links[0]))<1);
     });
+    // All three top-level destinations share the same content origin and
+    // heading geometry, independently of their different card/grid widths.
+    const pageOrigins=[];
+    for(const [route,section] of [['#/','.store-page'],['#/orders','.orders-history-page'],['#/profile','.profile-page']]){
+      await page.goto(url+route);
+      const heading=page.locator(section+' .page-heading h1');
+      await heading.waitFor({state:'visible'});
+      pageOrigins.push(await heading.evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        const container=document.querySelector('main').getBoundingClientRect();
+        return {left:Math.round(box.left),top:Math.round(box.top),mainLeft:Math.round(container.left)};
+      }));
+    }
+    assert.equal(new Set(pageOrigins.map(p=>p.left)).size,1,'Store, Orders and Profile titles must share a left alignment');
+    assert.equal(new Set(pageOrigins.map(p=>p.top)).size,1,'Store, Orders and Profile titles must share a top alignment');
+    assert.ok(pageOrigins.every(p=>p.left===p.mainLeft+32),'page titles must begin at the content inset');
+    await page.goto(url);
+    await page.locator('.levelup-message.assistant').getByText('Hello - default').waitFor({timeout:20000});
     const toggle=page.getByRole('button',{name:'Toggle OWASP scenario menu'});
     const sidebar=page.locator('#scenario-sidebar');
     const workspace=page.locator('.scenario-workspace');
