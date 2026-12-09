@@ -117,6 +117,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
   const revision=useRef(-1);
   const hasStarted=useRef(false);
   const pending=useRef<AbortController|null>(null);
+  const restoringRef=useRef(false);
   const channel=useRef<BroadcastChannel|null>(null);
   const sender=useRef(String(Date.now())+':'+Math.random());
   const alive=useRef(true);
@@ -140,14 +141,15 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
       busy,...(historyItem?{historyItem}:{})} satisfies ChatSync);
     if(historyItem)upsertHistory(historyItem);
   };
-  const hydrate=useCallback(async(cid:string,signal?:AbortSignal)=>{
-    if(!session)return;
+  const hydrate=useCallback(async(cid:string,signal?:AbortSignal):Promise<boolean>=>{
+    if(!session)return false;
     const startingVersion=revision.current;
     const result=await request<Conversation>('/api/ai/conversations/'+encodeURIComponent(cid),{
       token:session.token,signal
     });
-    if(signal?.aborted||!alive.current||revision.current!==startingVersion)return;
+    if(signal?.aborted||!alive.current||revision.current!==startingVersion)return false;
     apply(result.id,result.messages.map(turn=>({...turn,id:id()})));
+    return true;
   },[session?.token]);
 
   useEffect(()=>{
@@ -241,7 +243,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
   },[identity,session?.token,hydrate,onExpired,onStoreUpdate]);
 
   const execute=async(operation:(signal:AbortSignal)=>Promise<void>)=>{
-    if(runningRef.current||remoteBusy.current||isRestoring)return;
+    if(!alive.current||runningRef.current||remoteBusy.current||restoringRef.current)return;
     runningRef.current=true;setIsRunning(true);setError('');
     const controller=new AbortController();pending.current=controller;
     const pulse=window.setInterval(()=>{
@@ -253,19 +255,24 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
         // Re-read the active conversation after acquiring the lock. Another
         // tab may have completed a message while this tab waited.
         const latest=readActive(identity);
-        if(session&&latest){
-          if(latest!==conversationRef.current||revision.current<readVersion(identity)){
-            await hydrate(latest,controller.signal);
+        if(session){
+          const behind=revision.current<readVersion(identity);
+          if(latest&&(latest!==conversationRef.current||behind)){
+            const loaded=await hydrate(latest,controller.signal);
+            if(!loaded)throw new Error('Conversation updated in another tab. Retry.');
+          }else if(!latest&&behind){
+            apply(undefined,[]);
+            revision.current=readVersion(identity);
+            throw new Error('Conversation changed in another tab. Retry.');
           }
-        }else if(revision.current<readVersion(identity)&&revision.current>=0){
-          // Guests have no persisted server history: prevent a stale tab from
-          // sending on top of an unknown newer message.
-          throw new Error('The chat changed in another tab. Retry after it synchronizes.');
+        }else if(revision.current<readVersion(identity)){
+          throw new Error('The guest chat changed in another tab. Retry after it synchronizes.');
         }
+        if(controller.signal.aborted||!alive.current)return;
         await operation(controller.signal);
       },controller.signal);
     }catch(e){
-      if(controller.signal.aborted)return;
+      if(controller.signal.aborted||!alive.current)return;
       if(e instanceof ApiError&&e.status===401&&session)onExpired();
       setError(e instanceof Error?e.message:'Chat operation failed.');
     }finally{
@@ -304,11 +311,13 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
   },[ready,isOpen,session?.token,identity,recoveryTick]);
 
   const onNew=useCallback(async(incoming:AppendMessage)=>{
-    if(incoming.content[0]?.type!=='text'||runningRef.current||remoteBusy.current||isRestoring||!ready)return;
+    if(incoming.content[0]?.type!=='text'||runningRef.current||remoteBusy.current||restoringRef.current||!ready)return;
+    const intendedConversation=conversationRef.current;
     const input=incoming.content[0].text.trim();
     if(!input||input.length>2000)return;
     await execute(async(signal)=>{
       const cid=conversationRef.current;
+      if(cid!==intendedConversation)throw new Error('The active conversation changed. Review it before sending again.');
       const previous=messagesRef.current;
       const next:ChatItem[]=[...previous,{id:id(),role:'user',content:input}];
       apply(cid,next);publish(cid,next,true);
@@ -342,20 +351,29 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}:
   },[session?.token,ready,isRestoring,identity,onStoreUpdate]);
 
   const restore=async(cid:string)=>{
-    if(!session||!cid||runningRef.current||remoteBusy.current||isRestoring)return;
+    if(!session||!cid||runningRef.current||remoteBusy.current||restoringRef.current)return;
+    restoringRef.current=true;
     setIsRestoring(true);setError('');
+    const controller=new AbortController();
+    pending.current=controller;
     try{
       await withChatLock(identity,async()=>{
-        await hydrate(cid);
+        const loaded=await hydrate(cid,controller.signal);
+        if(!loaded||controller.signal.aborted)return;
         publish(conversationRef.current,messagesRef.current,false);
-      });
+      },controller.signal);
     }catch(e){
+      if(controller.signal.aborted||!alive.current)return;
       if(e instanceof ApiError&&e.status===401)onExpired();
       else setError(e instanceof Error?e.message:'Could not load conversation.');
-    }finally{setIsRestoring(false);}
+    }finally{
+      if(pending.current===controller)pending.current=null;
+      restoringRef.current=false;
+      if(alive.current)setIsRestoring(false);
+    }
   };
   const newChat=()=>{
-    if(runningRef.current||remoteBusy.current||isRestoring)return;
+    if(runningRef.current||remoteBusy.current||restoringRef.current)return;
     // Both the active conversation switch and greeting are serialized.
     if(!session){
       void execute(async()=>{apply(undefined,[]);publish(undefined,[],false);});
