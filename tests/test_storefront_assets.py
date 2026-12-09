@@ -153,3 +153,26 @@ def test_levelup_defaults_open_in_compact_floating_widget():
     assert ".floating-chat-window[hidden]{display:none}" in styles
     assert "workspace-chat-reopen" not in app
     assert "store-workspace" not in app
+
+
+
+def test_purchase_panel_remains_two_column_on_desktop_in_both_states():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    detail = source.split("function Detail(", 1)[1].split("function SignIn(", 1)[0]
+
+    assert 'data-state={order||game.purchased?' in detail
+    assert 'className="purchase-panel-actions"' in detail
+    assert 'className="purchase-cta"' in detail
+    assert 'className="purchase-primary-action"' in detail
+    assert "/* Purchase panel invariant:" in styles
+    desktop = styles.split("/* Purchase panel invariant:", 1)[1].split("/* Compact assistant:", 1)[0]
+    assert "@media(min-width:761px)" in desktop
+    assert '.product-detail-page .purchase-panel[data-state="available"]' in desktop
+    assert '.product-detail-page .purchase-panel[data-state="purchased"]' in desktop
+    assert "grid-template-columns:minmax(0,1fr) minmax(190px,235px)" in desktop
+    assert "min-height:208px" in desktop
+    assert "grid-column:2" in desktop
+    assert "border-top:0" in desktop
