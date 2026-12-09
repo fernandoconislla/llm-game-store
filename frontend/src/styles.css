@@ -492,8 +492,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .scenario-module-chevron.is-expanded{transform:rotate(180deg);color:var(--primary)}
 /* The same DOM nodes remain present when collapsed. Visuals fade and slide in
    after the rail starts widening, so labels never pop into existence. */
-.scenario-sidebar-brand,.scenario-module-title,.scenario-module-chevron,.scenario-footer-label{opacity:0;visibility:hidden;transform:translateX(-8px);pointer-events:none;transition:opacity .14s ease,transform .2s ease,visibility 0s linear .2s}
-.scenario-sidebar.is-open .scenario-sidebar-brand,.scenario-sidebar.is-open .scenario-module-title,.scenario-sidebar.is-open .scenario-module-chevron,.scenario-sidebar.is-open .scenario-footer-label{opacity:1;visibility:visible;transform:translateX(0);pointer-events:auto;transition-delay:.08s,.08s,0s}
+.scenario-sidebar-brand,.scenario-module-title,.scenario-module-chevron{opacity:0;visibility:hidden;transform:translateX(-8px);pointer-events:none;transition:opacity .14s ease,transform .2s ease,visibility 0s linear .2s}
+.scenario-sidebar.is-open .scenario-sidebar-brand,.scenario-sidebar.is-open .scenario-module-title,.scenario-sidebar.is-open .scenario-module-chevron{opacity:1;visibility:visible;transform:translateX(0);pointer-events:auto;transition-delay:.08s,.08s,0s}
 .scenario-module-children{display:flex;flex-direction:column;gap:3px;margin:0 0 8px 29px;padding:1px 0 1px 9px;border-left:1px solid var(--primary-33)}
 .scenario-scenario-item{display:flex;align-items:flex-start;gap:10px;min-height:48px;padding:10px 8px;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--contrast);text-align:left;font-weight:500;width:100%}
 .scenario-scenario-item:hover{background:var(--panel);border-color:var(--contrast-15)}
@@ -502,20 +502,14 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .scenario-scenario-label{display:flex;flex-direction:column;min-width:0;gap:4px}
 .scenario-scenario-label strong{font-size:.78rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 .scenario-scenario-label small{font-size:.64rem;color:var(--contrast-60)}
-.scenario-sidebar-footer{margin-top:auto;flex-shrink:0;min-height:67px;padding:16px 0 16px 18px;display:flex;align-items:center;gap:20px;border-top:1px solid var(--border);white-space:nowrap}
-.scenario-sidebar-footer img{width:27px;height:27px;flex-shrink:0}
-.scenario-footer-label{display:flex;flex-direction:column;gap:4px}
-.scenario-footer-label strong{font-size:.75rem;color:var(--contrast)}
-.scenario-footer-label span{font-size:.66rem;color:var(--contrast-60)}
 .scenario-mobile-backdrop{display:none}
 .scenario-signin-note{padding:12px 15px;border:1px solid var(--border);border-radius:7px;margin:0 0 22px;color:var(--contrast-78);font-size:.83rem}
 @media(max-width:700px){
   .scenario-app-layout,.scenario-app-layout.is-expanded{--scenario-rail-width:56px;--scenario-inset:7px}
   .scenario-sidebar{width:56px;z-index:50}
   .scenario-sidebar.is-open{width:min(290px,87vw);z-index:62;box-shadow:10px 0 40px rgba(0,0,0,.4)}
-  .scenario-sidebar-footer{padding-left:14px}
   .scenario-mobile-backdrop{display:block;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.54);border:0;border-radius:0;padding:0;width:100%;cursor:default}
 }
 @media(prefers-reduced-motion:reduce){
-  .scenario-sidebar,.scenario-workspace,.scenario-module-chevron,.scenario-sidebar-brand,.scenario-module-title,.scenario-module-chevron,.scenario-footer-label{transition:none}
+  .scenario-sidebar,.scenario-workspace,.scenario-module-chevron,.scenario-sidebar-brand,.scenario-module-title{transition:none}
 }
