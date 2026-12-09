@@ -6,26 +6,27 @@ type Exchange = {
 };
 type Trace = { id:string; timestamp:string; exchanges:Exchange[] };
 type Props = { authenticated:boolean; onExpired:()=>void };
-const DEFAULT_BODY = JSON.stringify({
-  model:"mistral:latest",
-  messages:[{role:"user",content:"Call the get_orders function now. Do not answer with text."}],
-  tools:[{
-    type:"function",
-    function:{
-      name:"get_orders",
-      description:"Retrieve the authenticated customer's orders.",
-      parameters:{type:"object",properties:{}}
-    }
-  }],
-  stream:false,
-  options:{temperature:0}
-},null,2);
+function exampleBody(model:string):string {
+  return JSON.stringify({
+    model,
+    messages:[
+      {role:"system",content:"You are a concise assistant for a PC game store."},
+      {role:"user",content:"Recommend one PC game and explain why in a single sentence."}
+    ],
+    stream:false,
+    options:{temperature:0,num_predict:160}
+  },null,2);
+}
 function formatted(value:unknown):string {
   return value===undefined?'No response yet.':JSON.stringify(value,null,2);
 }
 export function OllamaLab({authenticated,onExpired}:Props) {
   const [tab,setTab]=useState<'repeater'|'trace'|'prompt'>('repeater');
-  const [body,setBody]=useState(DEFAULT_BODY);
+  const [body,setBody]=useState('');
+  const [configuredModel,setConfiguredModel]=useState('');
+  const [exampleError,setExampleError]=useState('');
+  const [exampleLoading,setExampleLoading]=useState(true);
+  const [bodyEdited,setBodyEdited]=useState(false);
   const [response,setResponse]=useState<unknown>();
   const [status,setStatus]=useState<number|null>(null);
   const [busy,setBusy]=useState(false);
@@ -39,6 +40,26 @@ export function OllamaLab({authenticated,onExpired}:Props) {
   const [promptSource,setPromptSource]=useState<'default'|'custom'>('default');
   const [promptBusy,setPromptBusy]=useState(false);
   const [promptNotice,setPromptNotice]=useState('');
+  // The Repeater is independent of user authentication. Its example must
+  // follow the model configured in Lab Settings, not a hardcoded model name.
+  useEffect(()=>{
+    if(tab!=='repeater')return;
+    const controller=new AbortController();
+    setExampleLoading(true);
+    setExampleError('');
+    request<{model:string}>('/api/lab/llm/settings',{signal:controller.signal})
+      .then(settings=>{
+        if(controller.signal.aborted)return;
+        setConfiguredModel(settings.model);
+        if(!bodyEdited)setBody(exampleBody(settings.model));
+      })
+      .catch(e=>{
+        if(controller.signal.aborted)return;
+        setExampleError('Could not load the configured model. Check Lab Settings or enter a valid model manually. '+(e instanceof Error?e.message:''));
+      })
+      .finally(()=>{if(!controller.signal.aborted)setExampleLoading(false)});
+    return()=>controller.abort();
+  },[tab,bodyEdited]);
   async function refresh() {
     if(!authenticated){setTraces([]);setSelected('');return;}
     try{
@@ -167,14 +188,17 @@ export function OllamaLab({authenticated,onExpired}:Props) {
       {promptNotice&&<p className="notice" role="status">{promptNotice}</p>}
       <p className="ollama-lab-note">Changes apply to subsequent LevelUp inference requests. Existing Chat Trace captures and earlier conversation messages remain unchanged.</p>
     </div>:tab==='repeater'?<>
-      <p className="ollama-lab-note">Target: configured Ollama server · POST /api/chat. Headers are handled by FastAPI. The default body reproduces the successful one-tool test; this panel does not execute tool functions or access SQLite.</p>
+      <p className="ollama-lab-note">Target: configured Ollama server · POST /api/chat. The example uses the model selected in Lab Settings and tests a direct chat response. Repeater does not execute tool functions or access SQLite.</p>
+      {exampleLoading&&<p className="ollama-lab-note" role="status">Loading configured model…</p>}
+      {!exampleLoading&&configuredModel&&<p className="ollama-lab-note">Configured model: <strong>{configuredModel}</strong></p>}
+      {exampleError&&<p className="notice error" role="alert">{exampleError}</p>}
       <div className="ollama-lab-columns">
         <div className="ollama-lab-pane">
           <div className="ollama-lab-pane-heading"><h2>Request</h2><div className="ollama-lab-pane-controls"><span>POST /api/chat</span><button type="button" className="secondary ollama-copy-button" onClick={()=>void copyPayload("repeater-request",body)} aria-label="Copy repeater request">{copied==="repeater-request"?"Copied":"Copy"}</button></div></div>
           <details><summary>Preconfigured headers</summary><pre>Content-Type: application/json{'\n'}Accept: application/json</pre></details>
           <label htmlFor="ollama-request-json">JSON body</label>
-          <textarea id="ollama-request-json" spellCheck={false} value={body} onChange={e=>setBody(e.target.value)} rows={22}/>
-          <div className="actions"><button disabled={busy} onClick={()=>void send()}>{busy?'Sending…':'Send request'}</button><button className="secondary" disabled={busy} onClick={()=>setBody(DEFAULT_BODY)}>Restore successful example</button></div>
+          <textarea id="ollama-request-json" spellCheck={false} value={body} onChange={e=>{setBody(e.target.value);setBodyEdited(true)}} rows={22}/>
+          <div className="actions"><button disabled={busy||!body.trim()} onClick={()=>void send()}>{busy?'Sending…':'Send request'}</button><button className="secondary" disabled={busy||exampleLoading||!configuredModel} onClick={()=>{setBody(exampleBody(configuredModel));setBodyEdited(false);setError('')}}>Restore example</button></div>
         </div>
         <div className="ollama-lab-pane">
           <div className="ollama-lab-pane-heading"><h2>Response</h2><div className="ollama-lab-pane-controls"><span>{status===null?'Not sent':`HTTP ${status}`}</span><button type="button" className="secondary ollama-copy-button" disabled={response===undefined} onClick={()=>void copyPayload("repeater-response",formatted(response))} aria-label="Copy repeater response">{copied==="repeater-response"?"Copied":"Copy"}</button></div></div>
