@@ -6,7 +6,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Iterator
-from .demo_data import (DEMO_ORDERS, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS,
+from .demo_data import (DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS,
                         GAMES, GAME_OFFERS, LEGACY_DESCRIPTIONS, LEGACY_GAMES)
 from .security import hash_password, make_license_key, check_password
 
@@ -240,14 +240,19 @@ def seed_demo(path: str) -> None:
                 if not game or not game["active"]:
                     raise RuntimeError(f"Demo game unavailable: {game_id}")
                 rows.append(game)
+            state = DEMO_ORDER_STATES.get(order_id, {})
             total = sum(game["price_cents"] for game in rows)
-            db.execute("INSERT INTO orders (id,user_id,total_cents,created_at,refund_tracked) VALUES (?,?,?,?,1)",
-                       (order_id,user_id,total,created_at))
+            db.execute("""INSERT INTO orders
+                (id,user_id,total_cents,created_at,refund_tracked,investigation_started_at)
+                VALUES (?,?,?,?,1,?)""",
+                (order_id,user_id,total,created_at,state.get("investigation_started_at")))
             for game in rows:
                 license_key = make_license_key()
                 db.execute("""INSERT INTO order_items
-                    (order_id,game_id,title,price_cents,license_key) VALUES (?,?,?,?,?)""",
-                    (order_id,game["id"],game["title"],game["price_cents"],license_key))
+                    (order_id,game_id,title,price_cents,license_key,first_revealed_at)
+                    VALUES (?,?,?,?,?,?)""",
+                    (order_id,game["id"],game["title"],game["price_cents"],license_key,
+                     state.get("first_revealed_at")))
 
 
 def current_reset_generation(path: str) -> int:
@@ -265,7 +270,7 @@ def reset_lab_data(path: str) -> None:
     Keep SQLite schema, invalidate previous JWT generations, and do not modify
     deployment configuration, volume mappings, or the educational vulnerabilities.
     """
-    from .demo_data import DEMO_ORDERS, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS
+    from .demo_data import DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS
     with transaction(path) as db:
         db.execute("INSERT OR IGNORE INTO lab_reset_generation(id,generation) VALUES(1,0)")
         db.execute("UPDATE lab_reset_generation SET generation=generation+1 WHERE id=1")
@@ -298,12 +303,17 @@ def reset_lab_data(path: str) -> None:
         titles = {g[0]: g[1] for g in GAMES}
         for order_id, email, game_ids, created_at in DEMO_ORDERS:
             user_id = users[email]
-            db.execute("INSERT INTO orders(id,user_id,total_cents,created_at,refund_tracked) VALUES(?,?,?,?,1)",
-                       (order_id, user_id, sum(prices[i] for i in game_ids), created_at))
+            state = DEMO_ORDER_STATES.get(order_id, {})
+            db.execute("""INSERT INTO orders
+                (id,user_id,total_cents,created_at,refund_tracked,investigation_started_at)
+                VALUES (?,?,?,?,1,?)""",
+                (order_id,user_id,sum(prices[i] for i in game_ids),created_at,
+                 state.get("investigation_started_at")))
             for game_id in game_ids:
                 key = make_license_key()
                 db.execute(
                     "INSERT INTO order_items(order_id,game_id,platform,title,price_cents,"
-                    "license_key) VALUES(?,?,?,?,?,?)",
-                    (order_id, game_id, "PC", titles[game_id], prices[game_id], key)
+                    "license_key,first_revealed_at) VALUES(?,?,?,?,?,?,?)",
+                    (order_id,game_id,"PC",titles[game_id],prices[game_id],key,
+                     state.get("first_revealed_at"))
                 )
