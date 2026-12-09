@@ -6,7 +6,7 @@ from .shop_tools import validate
 COMMANDS = {
     "search": ("search_games", "Use /search followed by a game title (up to 80 characters)."),
     "game": ("get_game_details", "Use /game followed by the ID from a catalog search."),
-    "stock": ("check_availability", "Use /stock followed by a game ID and optionally PS5, Xbox Series X|S or PC."),
+    "stock": ("check_availability", "Use /stock followed by a game ID and optionally PC."),
     "order": ("get_order_summary", "Use /order for your latest order, or /order followed by its ID."),
     "orders": ("get_orders", "Use /orders without any arguments."),
     "library": ("get_library", "Use /library without any arguments."),
@@ -43,7 +43,7 @@ def parse(message):
             return usage, None
         arguments = {"game_id": int(parts[1])}
         if parts[2]:
-            platforms = {p.casefold(): p for p in ("PS5", "Xbox Series X|S", "PC")}
+            platforms = {p.casefold(): p for p in ("PC",)}
             arguments["platform"] = platforms.get(parts[2].casefold(), parts[2])
     elif command == "order":
         if value and not re.fullmatch(r"#?[0-9]{1,10}", value):
@@ -86,7 +86,7 @@ def render(name, result):
         lines.extend(f"{item['title']} · {item['platform']}" for item in result["items"])
         if result["has_more_items"]:
             lines.append("Open Orders to see all items.")
-        lines.append("For billing details, open Account. For activation keys, open Library.")
+        lines.append("For billing details, open Account. For activation keys, open Orders.")
         return "\n".join(lines)
     if name == "get_orders":
         lines = [f"Order #{o['order_id']} · {o['currency']} {o['total']:.2f}" + (" · Refunded" if o.get("status") == "REFUNDED" else "") for o in result["orders"]]
