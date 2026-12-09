@@ -94,14 +94,14 @@ def test_live_account_lookup_stays_out_of_later_model_context(client):
 def test_orders_lists_all_purchases_and_order_shortcuts_still_select_one(client):
     alice = login(client, "alice")
     available = [game for game in client.get("/api/games").json()
-                 if game["id"] != 2001]
+                 if game["id"] not in (2001, 2002, 2003)]
     for game in available[:8]:
         purchase = client.post("/api/orders", headers=alice,
                                json={"game_ids": [game["id"]]})
         assert purchase.status_code == 201, purchase.text
 
     api = client.get("/api/orders", headers=alice).json()
-    assert len(api) == 9
+    assert len(api) == 10
     all_orders = ask(client, alice, "/orders")["message"]
     for order in api:
         assert f"Order #{order['id']}" in all_orders
