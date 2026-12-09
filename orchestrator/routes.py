@@ -114,7 +114,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
     @router.get("/scenarios")
     def list_scenarios():
         """Public scenario metadata; never expose system prompts here."""
-        return [{key: item[key] for key in ("id", "title", "route", "status")}
+        return [{key: item[key] for key in ("id", "title", "scenario", "route", "status")}
                 for item in SCENARIOS]
 
     @router.post("/conversations", response_model=ChatResponse,

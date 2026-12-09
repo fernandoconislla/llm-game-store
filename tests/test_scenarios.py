@@ -73,7 +73,8 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
             assert different.status_code == 201, different.text
             id2 = different.json()["conversation_id"]
             assert id2 != id1
-            assert model.call_args.args[0][0]["content"] == scenario_prompt(modified, "LLM04")
+            assert model.call_args.args[0][0]["content"].startswith(scenario_prompt(modified, "LLM04"))
+            assert "Current customer:" in model.call_args.args[0][0]["content"]
             assert len(model.call_args.args[0]) == 2
         old = client.get(f"/api/ai/conversations/{id1}",headers=alice).json()
         assert old["scenario_id"] == "LLM03"

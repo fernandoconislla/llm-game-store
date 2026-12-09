@@ -23,7 +23,7 @@ export function ScenarioSidebar({open,active,onClose,onSelect}:Props){
           aria-current={active===item.id?'page':undefined}
           tabIndex={open?0:-1} onClick={()=>onSelect(item)}>
           <span className="scenario-code">{item.id}</span>
-          <span className="scenario-info"><strong>{item.title}</strong><small>{item.status==='active'?'Implemented lab':'Scenario planned'}</small></span>
+          <span className="scenario-info"><strong>{item.title}</strong><span className="scenario-child">{item.scenarioTitle}</span><small>{item.status==='active'?'Implemented lab':'Scenario planned'}</small></span>
         </button>)}
       </nav>
     </aside>
