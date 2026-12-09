@@ -59,6 +59,8 @@ class GameOffer(StrictModel):
 
 class GameDetail(Game):
     description: str
+    genre: str
+    features: list[str]
     platform: str
     offers: list[GameOffer]
 
@@ -109,12 +111,12 @@ class IssuedLicense(StrictModel):
 
 class PurchaseLine(StrictModel):
     game_id: StrictInt = Field(gt=0)
-    platform: Literal["PS5", "Xbox Series X|S", "PC"] = "PS5"
+    platform: Literal["PC"] = "PC"
     quantity: StrictInt = Field(ge=1, le=1, description="One license per user and game")
 
 
 class CreateOrderRequest(StrictModel):
-    # Compact checkout contract: exactly one PS5 license per order.
+    # Compact checkout contract: exactly one PC license per order.
     game_ids: list[StrictInt] | None = Field(default=None, min_length=1, max_length=1, examples=[[1005]])
     # Platform-aware checkout contract: exactly one license per order.
     items: list[PurchaseLine] | None = Field(default=None, min_length=1, max_length=1)
