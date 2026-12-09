@@ -114,10 +114,10 @@ class PurchaseLine(StrictModel):
 
 
 class CreateOrderRequest(StrictModel):
-    # Compact checkout contract: one PS5 license per distinct game ID.
-    game_ids: list[StrictInt] | None = Field(default=None, min_length=1, max_length=20, examples=[[1005]])
-    # Platform-aware checkout contract: one license per distinct game ID.
-    items: list[PurchaseLine] | None = Field(default=None, min_length=1, max_length=20)
+    # Compact checkout contract: exactly one PS5 license per order.
+    game_ids: list[StrictInt] | None = Field(default=None, min_length=1, max_length=1, examples=[[1005]])
+    # Platform-aware checkout contract: exactly one license per order.
+    items: list[PurchaseLine] | None = Field(default=None, min_length=1, max_length=1)
 
     @model_validator(mode="after")
     def validate_cart(self):
@@ -129,8 +129,8 @@ class CreateOrderRequest(StrictModel):
             selected_ids = self.game_ids
         else:
             selected_ids = [line.game_id for line in self.items]
-        if len(selected_ids) != len(set(selected_ids)):
-            raise ValueError("Duplicate game IDs are not permitted in an order")
+        if len(selected_ids) != 1:
+            raise ValueError("Each order must contain exactly one game and one license")
         return self
 
 
