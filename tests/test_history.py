@@ -86,7 +86,7 @@ def test_lab_settings_reset_restores_business_data_and_chat_history(tmp_path, mo
             a = client.post('/api/ai/chat', headers=alice, json={'message': 'Alice chat'})
             b = client.post('/api/ai/chat', headers=bob, json={'message': 'Bob chat'})
         assert a.status_code == 200 and b.status_code == 200
-        purchased = client.post('/api/orders', headers=alice, json={'game_ids': [1005]})
+        purchased = client.post('/api/orders', headers=alice, json={'game_ids': [2005]})
         assert purchased.status_code == 201, purchased.text
         assert len(client.get('/api/ai/conversations', headers=alice).json()) == 1
         assert len(client.get('/api/ai/conversations', headers=bob).json()) == 1
