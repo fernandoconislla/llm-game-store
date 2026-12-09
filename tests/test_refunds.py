@@ -80,6 +80,20 @@ def test_reveal_after_quote_blocks_both_entrypoints(env):
     assert client.get("/api/orders", headers=alice).json()[0]["refunded_at"] is None
 
 
+def test_typed_chat_refund_accepts_old_unrevealed_order(env):
+    client, path = env
+    alice = auth(client)
+    order = buy(client, alice)
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE orders SET created_at=? WHERE id=?",
+                   ("2000-01-01T12:00:00+00:00", order))
+    quote = chat(client, alice, f"Refund order #{order}")
+    assert "Confirm refund" in quote["message"]
+    done = chat(client, alice, f"Confirm refund #{order}", quote["conversation_id"])
+    assert "was refunded" in done["message"]
+    assert tally(path, order) == 1
+
+
 def test_model_text_does_not_confirm_a_refund_or_change_order(env):
     client, path = env
     alice = auth(client)
