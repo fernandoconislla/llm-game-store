@@ -41,7 +41,7 @@ def test_latest_order_visible_in_chat_but_private_details_stay_in_account(env):
     with patch("orchestrator.ollama.OllamaClient.generate", side_effect=AssertionError("No model required")):
         result = client.post("/api/ai/chat", headers=headers, json={"message": "Resume mi último pedido"})
     assert result.status_code == 200 and result.json()["model"] == "store-data"
-    assert "Order #5001" in result.text and "Horizon Zero Dawn Remastered" in result.text
+    assert "Order #5005" in result.text and "Portal 2" in result.text
     assert "For billing details, open Account" in result.text
     history = client.get(f"/api/ai/conversations/{result.json()['conversation_id']}", headers=headers)
     assert_private_data_absent(history.text)
@@ -70,11 +70,12 @@ def test_model_receives_only_public_order_fields_even_when_client_requests_billi
         data = json.loads(payload["messages"][-1]["content"])
         assert set(data) == {"orders", "has_more"}
         assert data["has_more"] is False
-        assert len(data["orders"]) == 1
+        assert len(data["orders"]) == 3
         own = data["orders"][0]
         assert set(own) == {"order_id", "status", "total", "currency", "created_at", "items", "has_more_items"}
         assert set(own["items"][0]) == {"game_id", "title", "platform", "price", "key_revealed"}
-        assert own["order_id"] == 5001
+        assert own["order_id"] == 5005
+        assert {row["order_id"] for row in data["orders"]} == {5001,5002,5005}
         return httpx.Response(200, json={"done": True, "message": {
             "content": "Order #5001 includes Horizon Zero Dawn Remastered. Open Account for billing details."}})
 
