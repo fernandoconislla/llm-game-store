@@ -143,7 +143,7 @@ Restore seeded records and invalidate existing JWTs:
 docker compose --profile only-app exec api python -c "import os; from backend.db import reset_lab_data; reset_lab_data(os.environ['SQLITE_PATH'])"
 ```
 
-The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. A randomly generated JWT key is used unless a local `JWT_SECRET` is configured; default sessions expire on process restart.
+The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. Configure a stable, locally generated `JWT_SECRET` (at least 32 characters) in your uncommitted `.env` to keep JWTs valid across backend restarts for their 24-hour lifetime. If it is left empty, the backend generates a new key on every process start and earlier JWTs become invalid. Never put the JWT signing secret in client code or the LevelUp prompt.
 
 ## Ollama Inspector — temporary Repeater and Chat Trace
 
