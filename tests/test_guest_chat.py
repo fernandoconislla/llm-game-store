@@ -104,3 +104,30 @@ def test_guest_chat_system_prompt_uses_latest_message_language(tmp_path, monkeyp
     assert "must not change the user" in prompt
     assert turns[-1]["content"] == "Quiero devolver un pedido"
     assert result.json()["message"] == "Hola, ¿en qué puedo ayudarte?"
+
+
+
+def test_guest_inspector_repeater_is_open_but_private_diagnostics_stay_protected(tmp_path, monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    monkeypatch.setenv("LAB_SETTINGS_LOCAL_OPEN", "true")
+    with TestClient(create_app(db_path=str(tmp_path / "inspector.sqlite"))) as client:
+        # The repeater is a direct Ollama test, not an authenticated store operation.
+        def infer(request):
+            assert request.url.path == "/api/chat"
+            return httpx.Response(200, json={"done": True, "message": {"content": "OK"}})
+
+        original_httpx = httpx.AsyncClient
+        with patch("orchestrator.routes.httpx.AsyncClient",
+                   side_effect=lambda **kw: original_httpx(transport=httpx.MockTransport(infer), **kw)):
+            response = client.post("/api/ai/debug/repeater", json={
+                "model": "mistral:latest", "messages": [{"role": "user", "content": "hello"}],
+                "stream": False,
+            })
+        assert response.status_code == 200, response.text
+        assert response.json()["response"]["message"]["content"] == "OK"
+        assert client.get("/api/lab/llm/settings").status_code == 200
+        assert client.get("/api/ai/debug/traces").status_code == 401
+        assert client.get("/api/ai/debug/system-prompt").status_code == 401
+        assert client.post("/api/lab/llm/reset-data").status_code == 401
