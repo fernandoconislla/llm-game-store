@@ -130,25 +130,20 @@ def test_invalid_credentials_and_legacy_key(client):
     assert client.get("/api/me", headers={"Authorization":"Bearer "+bad}).status_code == 401
     assert client.get("/api/games", headers={"Authorization":"Bearer bad"}).status_code == 401
 
-def test_invalid_browser_cookie_does_not_block_public_storefront(client):
-    # Simulate a revoked/unknown browser session that the browser still sends.
+def test_legacy_browser_cookie_is_never_accepted_as_authentication(client):
     client.cookies.set("lgs_session", "f" * 64)
     assert client.get("/api/me").status_code == 401
     catalog = client.get("/api/games")
     assert catalog.status_code == 200
     assert len(catalog.json()) == 10
-    assert all(game["purchased"] is False for game in catalog.json())
-    detail = client.get("/api/games/2001")
-    assert detail.status_code == 200
-    assert detail.json()["purchased"] is False
-    # Protected data remains inaccessible.
+    assert all(not game["purchased"] for game in catalog.json())
+    assert client.get("/api/games/2001").json()["purchased"] is False
     assert client.get("/api/orders").status_code == 401
     assert client.get("/api/library").status_code == 401
-    # Deliberately supplied invalid JWTs remain rejected (not downgraded to guests).
+    # An explicitly invalid JWT is not silently downgraded to a guest.
     bad = {"Authorization": "Bearer nonexistent"}
     assert client.get("/api/games", headers=bad).status_code == 401
     assert client.get("/api/games/2001", headers=bad).status_code == 401
-
 
 def test_checkout_and_stock(client):
     alice, bob = login(client), login(client, "bob")
@@ -219,47 +214,26 @@ def test_reset_disabled_by_default(tmp_path, monkeypatch):
     with TestClient(create_app(db_path=str(tmp_path / "disabled.sqlite"))) as c:
         assert c.post("/api/lab/reset").status_code == 404
 
-def test_web_session_cookie_is_shared_revocable_and_csrf_guarded(client):
-    # Legacy Bearer login must not silently authenticate unrelated browser requests.
-    bearer = client.post("/api/auth/login", json={
+def test_login_and_logout_only_use_jwt(client):
+    issued = client.post("/api/auth/login", json={
         "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
-    assert bearer.status_code == 200
-    assert "lgs_session" not in bearer.headers.get("set-cookie", "")
+    assert issued.status_code == 200
+    token = issued.json()["token"]
+    assert "lgs_session" not in issued.headers.get("set-cookie", "")
+    assert client.post("/api/auth/web-login", json={}).status_code == 404
     assert client.get("/api/me").status_code == 401
-
-    login_response = client.post("/api/auth/web-login", json={
-        "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
-    assert login_response.status_code == 200
-    assert login_response.json() == {"status": "signed_in"}
-    cookie = login_response.headers.get("set-cookie", "")
-    assert "lgs_session=" in cookie and "httponly" in cookie.lower()
-    assert "samesite=lax" in cookie.lower()
-    assert client.get("/api/me").json()["id"] == 101
-
-    # Reusing the cookie from a second tab works because auth is server-side.
-    token = client.cookies.get("lgs_session")
-    assert token
-    with TestClient(client.app) as second_tab:
-        second_tab.cookies.set("lgs_session", token)
-        assert second_tab.get("/api/me").json()["id"] == 101
-
-    # Cookies must not authorize unsafe cross-origin requests.
-    payload = {"game_ids": [2005]}
-    assert client.post("/api/orders", json=payload).status_code == 403
-    assert client.post("/api/orders", headers={"Origin": "https://attacker.example"},
-                       json=payload).status_code == 403
-    assert client.post("/api/orders", headers={"Origin": "http://testserver"},
-                       json=payload).status_code == 201
-
-    assert client.post("/api/auth/logout", headers={"Origin": "http://testserver"}).status_code == 200
-    assert client.get("/api/me").status_code == 401
-    client.cookies.set("lgs_session", token)
-    assert client.get("/api/me").status_code == 401
+    headers = {"Authorization": "Bearer " + token}
+    assert client.get("/api/me", headers=headers).json()["id"] == 101
+    assert client.post("/api/auth/logout").status_code == 401
+    assert client.post("/api/auth/logout", headers=headers).json() == {"status": "signed_out"}
+    # JWT logout requires discarding the token in the client; server-side
+    # revocation is intentionally not implemented.
+    assert client.get("/api/me", headers=headers).status_code == 200
 
 
-def test_web_sessions_invalidated_by_lab_reset(client):
-    client.post("/api/auth/web-login", json={
-        "email": "bob@llm-game-store.test", "password": "LLMGameStoreDemo!"})
-    assert client.get("/api/me").json()["id"] == 102
+def test_reset_lab_invalidates_prior_jwt(client):
+    bearer = login(client, "bob")
+    assert client.get("/api/me", headers=bearer).json()["id"] == 102
     assert client.post("/api/lab/reset", headers={"X-Lab-Reset-Code": RESET}).status_code == 200
-    assert client.get("/api/me").status_code == 401
+    assert client.get("/api/me", headers=bearer).status_code == 401
+    assert client.get("/api/me", headers=login(client, "bob")).status_code == 200
