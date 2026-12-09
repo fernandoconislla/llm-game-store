@@ -505,3 +505,47 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .scenario-mobile-backdrop{display:block;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.54);border:0;border-radius:0;padding:0;width:100%;cursor:default}
 }
 @media(prefers-reduced-motion:reduce){.scenario-sidebar,.scenario-workspace{transition:none}}
+
+/* Scenario rail: Azure labels are recognisable even while collapsed. */
+.scenario-sidebar-toggle{
+  background:var(--primary);
+  border-color:var(--primary);
+  color:var(--secondary);
+  box-shadow:0 0 0 1px var(--primary-33);
+}
+.scenario-sidebar-toggle:hover{
+  background:var(--primary-hover);
+  color:var(--secondary);
+  border-color:var(--primary-hover);
+}
+.scenario-nav-glyph{
+  display:flex;
+  flex:none;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:34px;
+  border:1px solid var(--primary-border);
+  border-radius:7px;
+  background:var(--primary-selected);
+  color:var(--primary);
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  font-size:.7rem;
+  font-weight:800;
+  letter-spacing:-.045em;
+  font-variant-numeric:tabular-nums;
+}
+.scenario-nav-item.is-current .scenario-nav-glyph{
+  background:var(--primary);
+  border-color:var(--primary);
+  color:var(--secondary);
+}
+.scenario-sidebar:not(.is-open) .scenario-nav{padding-inline:5px}
+.scenario-sidebar:not(.is-open) .scenario-nav-item{padding:5px 2px;justify-content:center}
+.scenario-sidebar:not(.is-open) .scenario-nav-glyph{width:44px}
+.scenario-sidebar.is-open .scenario-nav-item{min-height:55px}
+@media(max-width:700px){
+  .scenario-sidebar:not(.is-open) .scenario-nav{padding-inline:3px}
+  .scenario-sidebar:not(.is-open) .scenario-nav-item{padding:4px 1px}
+  .scenario-sidebar:not(.is-open) .scenario-nav-glyph{width:42px;font-size:.66rem}
+}

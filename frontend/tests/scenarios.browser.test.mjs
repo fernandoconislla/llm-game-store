@@ -66,15 +66,27 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     const toggle=page.getByRole('button',{name:'Toggle OWASP scenario menu'});
     const sidebar=page.locator('#scenario-sidebar');
     const workspace=page.locator('.scenario-workspace');
-    const collapsedWidth=await sidebar.evaluate(element=>element.getBoundingClientRect().width);
-    assert.equal(Math.round(collapsedWidth),64,'collapsed rail must remain visible');
-    assert.equal(Math.round(await workspace.evaluate(element=>element.getBoundingClientRect().left)),64);
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true','sidebar must start expanded');
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===290);
     assert.equal(Math.round(await workspace.evaluate(element=>element.getBoundingClientRect().left)),290,
-      'expanding the rail must reflow, not cover, desktop content');
+      'expanded rail must reflow desktop content');
+    assert.deepEqual(await page.locator('.scenario-nav-glyph').allTextContents(),
+      Array.from({length:10},(_,i)=>'LLM'+String(i+1).padStart(2,'0')));
+    assert.equal(await page.locator('.scenario-nav-glyph svg').count(),0,'scenario symbols must be text, not icons');
     assert.equal(await page.getByRole('navigation',{name:'Scenario categories'}).getByRole('button').count(),10);
+    await toggle.click();
+    await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===64);
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('.scenario-nav-glyph').first().textContent(),'LLM01');
+    assert.equal(await page.locator('.scenario-info').count(),0,'collapsed rail must hide detailed labels');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.scenario-menu')),'collapsed');
+    await page.reload();
+    await page.locator('.levelup-message.assistant').getByText('Hello - default').waitFor({timeout:20000});
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false','chosen state must survive reload');
+    assert.equal(created.length,1,'menu preference must not restart chat');
+    await toggle.click();
+    await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===290);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.scenario-menu')),'expanded');
     await page.getByRole('navigation',{name:'Scenario categories'}).getByRole('button',{name:/LLM03/}).click();
     await page.waitForURL('**/#/orders?scenario=LLM03');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM03').waitFor({timeout:20000});
@@ -93,7 +105,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.reload();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3,'refresh must not create another scenario conversation');
-    await page.getByRole('button',{name:'Toggle OWASP scenario menu'}).click();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true','expanded preference must survive reload');
     await page.getByRole('navigation',{name:'Scenario categories'}).getByRole('button',{name:/LLM04/}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     for(let n=0;n<50&&created.length!==4;n++)await sleep(100);

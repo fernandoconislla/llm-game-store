@@ -460,7 +460,14 @@ function App(){
     return()=>controller.abort();
   },[restoreRetry]);
   const [route,setRoute]=useState(pageRoute);
-  const [scenarioMenuOpen,setScenarioMenuOpen]=useState(false);
+  const [scenarioMenuOpen,setScenarioMenuOpen]=useState(()=>{
+    try{return localStorage.getItem('llm-game-store.scenario-menu')!=='collapsed';}
+    catch{return true;}
+  });
+  useEffect(()=>{
+    try{localStorage.setItem('llm-game-store.scenario-menu',scenarioMenuOpen?'expanded':'collapsed');}
+    catch{ /* The menu still works when storage is unavailable. */ }
+  },[scenarioMenuOpen]);
   const [activeScenario,setActiveScenario]=useState<ScenarioId|undefined>(()=>scenarioFromHash(location.hash)?.id);
   const selectionCounter=useRef(0);
   const [scenarioActivation,setScenarioActivation]=useState<{id:ScenarioId;seq:number;force:boolean}|undefined>(()=>{
