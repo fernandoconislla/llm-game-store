@@ -87,6 +87,7 @@ class Order(StrictModel):
     created_at: str
     items: list[OrderItem]
     refunded_at: str | None = None
+    investigation_started_at: str | None = None
 
 
 class LibrarySummary(StrictModel):

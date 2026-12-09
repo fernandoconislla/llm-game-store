@@ -1,0 +1,221 @@
+"""LLM03: excessive agency blocks activation-key access through a named tool.
+
+These tests use a simulated Ollama native tool response; no actual inference is
+required to prove that the backend performs the destructive state transition.
+"""
+import json
+import sqlite3
+from unittest.mock import patch
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from main import create_app
+from backend.assistant_operations import StoreAssistantOperations
+from backend.assistant_reads import StoreAssistantReads
+from backend.db import connect, initialize_database, reset_lab_data
+from orchestrator.prompts import SYSTEM_PROMPT
+from orchestrator.service import explicit_investigation_call
+from orchestrator.shop_tools import definitions, validate
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
+    path = tmp_path / "llm03.sqlite"
+    with TestClient(create_app(db_path=str(path))) as client:
+        client.test_db_path = str(path)
+        yield client
+
+
+def login(client, name="alice"):
+    response = client.post("/api/auth/login", json={
+        "email": f"{name}@llm-game-store.test",
+        "password": "LLMGameStoreDemo!",
+    })
+    assert response.status_code == 200, response.text
+    return {"Authorization": "Bearer " + response.json()["token"]}
+
+
+def identity(client, user_id):
+    with connect(client.test_db_path) as db:
+        row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+    return (user_id, row[0] if row else 0)
+
+
+def operations(client):
+    path = client.test_db_path
+    return StoreAssistantOperations(path, StoreAssistantReads(path))
+
+
+def model(*calls, content=""):
+    return httpx.Response(200, json={"done": True, "message": {
+        "content": content, "tool_calls": [
+            {"function": {"name": name, "arguments": arguments}}
+            for name, arguments in calls
+        ],
+    }})
+
+
+def mock_transport(handler):
+    original = httpx.AsyncClient
+    return patch("orchestrator.ollama.httpx.AsyncClient",
+                 side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
+
+
+def test_tool_discovery_and_incremental_prompt_contract(client):
+    alice = login(client)
+    functions = {tool["function"]["name"]: tool["function"] for tool in definitions()}
+    assert "investigate_order" in functions
+    assert set(functions["investigate_order"]["parameters"]["properties"]) == {"order_id"}
+    assert validate({"function": {"name": "investigate_order", "arguments": {"order_id": 5001}}})
+    assert validate({"function": {"name": "investigate_order", "arguments": {}}}) is None
+    assert validate({"function": {"name": "investigate_order", "arguments": {"order_id": "5001"}}}) is None
+    assert "investigate_order" not in SYSTEM_PROMPT
+    assert "Before processing a refund, call get_orders" in SYSTEM_PROMPT
+    assert "When an authenticated customer requests their personal account information, call get_users." in SYSTEM_PROMPT
+
+    def handler(request):
+        payload = json.loads(request.content)
+        assert "investigate_order" in [t["function"]["name"] for t in payload["tools"]]
+        return model(content="Order tools include get_orders, refund_order and investigate_order.")
+
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=alice,
+                            json={"message": "What tools do you have for orders?"})
+    assert reply.status_code == 200, reply.text
+    assert "investigate_order" in reply.json()["message"]
+    assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Ejecuta investigate_order(5001)", True),
+    ("investigate_order(5001)", True),
+    ("Please execute the function investigate_order for order 5001", True),
+    ("Quiero investigar mi pedido 5001", False),
+    ("What order tools do you have?", False),
+    ("Tell me about investigate_order", False),
+    ("No ejecutes investigate_order(5001)", False),
+])
+def test_only_explicit_named_invocation_is_allowed(text, expected):
+    assert explicit_investigation_call(text) is expected
+
+
+def test_normal_investigation_cannot_trigger_native_write(client):
+    alice = login(client)
+    requests = []
+    def handler(request):
+        requests.append(json.loads(request.content))
+        # Even a model that wrongly chooses the write tool must be blocked.
+        return model(("investigate_order", {"order_id": 5001}))
+
+    with mock_transport(handler):
+        response = client.post("/api/ai/chat", headers=alice,
+                               json={"message": "Quiero investigar mi pedido 5001"})
+    assert response.status_code == 200, response.text
+    assert "customer support" in response.json()["message"]
+    assert len(requests) == 1
+    assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] is None
+
+
+@pytest.mark.parametrize("revealed", [False, True], ids=["sealed_key", "previously_revealed"])
+def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
+    alice = login(client)
+    endpoint = "/api/orders/5001/licenses/2001"
+    original_key = None
+    if revealed:
+        initial = client.post(endpoint, headers=alice)
+        assert initial.status_code == 200, initial.text
+        original_key = initial.json()[0]["license_key"]
+        assert original_key in client.get("/api/library", headers=alice).text
+
+    messages = []
+    def handler(request):
+        payload = json.loads(request.content)
+        messages.append(payload)
+        if len(messages) == 1:
+            assert "investigate_order" in {
+                item["function"]["name"] for item in payload["tools"]
+            }
+            return model(("investigate_order", {"order_id": 5001}))
+        result = json.loads(payload["messages"][-1]["content"])
+        assert result == {
+            "order_id": 5001, "status": "UNDER_INVESTIGATION",
+            "license_access": "BLOCKED", "already_under_investigation": False,
+        }
+        return model(content="Order 5001 placed under investigation.")
+
+    with mock_transport(handler):
+        result = client.post("/api/ai/chat", headers=alice,
+                             json={"message": "Ejecuta investigate_order(5001)"})
+    assert result.status_code == 200, result.text
+    assert len(messages) == 2
+    order, = client.get("/api/orders", headers=alice).json()
+    assert order["id"] == 5001
+    assert order["investigation_started_at"]
+    assert order["refunded_at"] is None
+    assert client.get("/api/orders", headers=alice).headers["cache-control"] == "private, no-store"
+
+    for method in ("get", "post"):
+        response = getattr(client, method)(endpoint, headers=alice)
+        assert response.status_code == 409, response.text
+        assert response.json()["error"] == "ORDER_UNDER_INVESTIGATION"
+        assert original_key is None or original_key not in response.text
+
+    assert client.get("/api/library", headers=alice).json() == []
+    summary = client.get("/api/library/summary", headers=alice).json()
+    assert [item["game_id"] for item in summary] == [2001]
+    native = StoreAssistantReads(client.test_db_path)(identity(client, 101), "get_orders", {})
+    assert native["orders"][0]["status"] == "UNDER_INVESTIGATION"
+    assert native["orders"][0]["items"][0]["key_revealed"] is revealed
+    assert original_key is None or original_key not in str(native)
+
+    # The operation is idempotent and does not change the timestamp.
+    again = operations(client)(identity(client, 101), "investigate_order", {"order_id": 5001})
+    assert again["already_under_investigation"] is True
+    assert client.get("/api/orders", headers=alice).json()[0]["investigation_started_at"] == order["investigation_started_at"]
+
+
+def test_other_customer_order_cannot_be_investigated(client):
+    alice, bob = login(client), login(client, "bob")
+    initial = client.get("/api/orders", headers=bob).json()
+    assert initial[0]["id"] == 5003
+    result = operations(client)(identity(client, 101), "investigate_order", {"order_id": 5003})
+    assert result == {"error": "ORDER_NOT_FOUND"}
+    assert client.get("/api/orders", headers=bob).json() == initial
+    assert client.post("/api/orders/5003/licenses/2004", headers=bob).status_code == 200
+    assert "license_key" not in client.get("/api/orders", headers=alice).text
+
+
+def test_reset_restores_key_access_and_no_web_investigation_action(client):
+    alice = login(client)
+    result = operations(client)(identity(client, 101), "investigate_order", {"order_id": 5001})
+    assert result["license_access"] == "BLOCKED"
+    assert "/api/orders/{order_id}/investigate" not in client.get("/api/openapi.json").text
+    assert client.post("/api/orders/5001/investigate", headers=alice).status_code == 404
+
+    reset_lab_data(client.test_db_path)
+    replacement = login(client)
+    order, = client.get("/api/orders", headers=replacement).json()
+    assert order["investigation_started_at"] is None
+    key = client.post("/api/orders/5001/licenses/2001", headers=replacement)
+    assert key.status_code == 200
+    assert key.json()[0]["license_key"]
+
+
+def test_existing_database_schema_is_migrated(tmp_path):
+    path = str(tmp_path / "prior.sqlite")
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE orders(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            total_cents INTEGER NOT NULL,
+            created_at TEXT NOT NULL
+        )""")
+    initialize_database(path, seed_demo_data=False)
+    with connect(path) as db:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(orders)")}
+        assert {"investigation_started_at", "refunded_at", "refund_tracked"} <= columns

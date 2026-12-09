@@ -3,7 +3,7 @@ export interface Offer { platform:string; price:number; currency:string; availab
 export interface GameDetail extends Game { description:string; genre:string; features:string[]; platform:string; offers:Offer[] }
 export interface Account { id:number; name:string; email:string }
 export interface AccountProfile extends Account { phone:string|null; billing_address:string|null; date_of_birth:string|null; last_login_ip:string|null }
-export interface Order { id:number; total:number; currency:string; created_at:string; refunded_at:string|null; items:{game_id:number;title:string;price:number;platform:string;first_revealed_at:string|null}[] }
+export interface Order { id:number; total:number; currency:string; created_at:string; refunded_at:string|null; investigation_started_at:string|null; items:{game_id:number;title:string;price:number;platform:string;first_revealed_at:string|null}[] }
 export interface IssuedLicense { platform:string; license_key:string; first_revealed_at:string }
 export interface RefundState { order_id:number; status:"ELIGIBLE"|"NOT_ELIGIBLE"|"REFUNDED"; amount_cents:number; reason:string }
 export interface OllamaExchange { method:string; path:string; request:unknown; status:number; response:unknown }

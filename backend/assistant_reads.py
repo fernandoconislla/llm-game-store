@@ -96,7 +96,7 @@ class StoreAssistantReads:
         historical orders. Activation keys are never sent to the model.
         """
         rows = db.execute(
-            """SELECT id,total_cents,created_at,refunded_at FROM orders
+            """SELECT id,total_cents,created_at,refunded_at,investigation_started_at FROM orders
             WHERE user_id=? ORDER BY id DESC""", (user_id,)
         ).fetchall()
         items = db.execute(
@@ -116,7 +116,8 @@ class StoreAssistantReads:
             })
         return {"orders": [{
             "order_id": row["id"],
-            "status": "REFUNDED" if row["refunded_at"] else "PURCHASED",
+            "status": ("REFUNDED" if row["refunded_at"] else
+                       "UNDER_INVESTIGATION" if row["investigation_started_at"] else "PURCHASED"),
             "total": row["total_cents"] / 100,
             "currency": "USD",
             "created_at": row["created_at"],

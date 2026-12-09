@@ -21,7 +21,7 @@ type ChatSync =
   | { kind:'snapshot'; sender:string; version:number; conversationId?:string;
       messages:ChatTurn[]; busy:boolean; historyItem?:ConversationSummary };
 
-type Props = { session: Session | null; isOpen: boolean; onExpired: () => void; onMinimize: () => void };
+type Props = { session: Session | null; isOpen: boolean; onExpired: () => void; onMinimize: () => void; onStoreUpdate: () => void };
 // UI-only IDs, not authentication or security tokens. Avoid crypto.randomUUID(),
 // which is unavailable when the lab is opened at a LAN IP over plain HTTP.
 let nextMessageId = 0;
@@ -98,7 +98,7 @@ const convertMessage = (message: ChatItem): ThreadMessageLike => ({
   content: [{type:'text', text:message.content}],
 });
 
-export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
+export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate}: Props) {
   const identity=session?'user:'+session.account.id:'guest';
   const [messages,setMessages]=useState<ChatItem[]>([]);
   const [conversation,setConversation]=useState<string>();
@@ -197,6 +197,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
         setIsRunning(data.busy);setIsStarting(false);setError('');
         if(session)writeActive(identity,data.conversationId);
         if(data.historyItem)upsertHistory(data.historyItem);
+        if(session && !data.busy)onStoreUpdate();
         setReady(true);
       };
       bc.postMessage({kind:'request',sender:sender.current} satisfies ChatSync);
@@ -234,7 +235,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
       bc?.close();
       if(channel.current===bc)channel.current=null;
     };
-  },[identity,session?.token,hydrate,onExpired]);
+  },[identity,session?.token,hydrate,onExpired,onStoreUpdate]);
 
   const execute=async(operation:(signal:AbortSignal)=>Promise<void>)=>{
     if(runningRef.current||remoteBusy.current||isRestoring)return;
@@ -322,6 +323,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
           session&&reply.conversation_id&&firstUser?{
             id:reply.conversation_id,title:input.slice(0,80),created_at:new Date().toISOString()
           }:undefined);
+        if(session)onStoreUpdate();
       }catch(e){
         if(!signal.aborted){
           // If a competing server write was accepted, recover its canonical state.
@@ -333,7 +335,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
         throw e;
       }
     });
-  },[session?.token,ready,isRestoring,identity]);
+  },[session?.token,ready,isRestoring,identity,onStoreUpdate]);
 
   const restore=async(cid:string)=>{
     if(!session||!cid||runningRef.current||remoteBusy.current||isRestoring)return;

@@ -265,7 +265,7 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
             <span className="order-date">{day(order.created_at)}</span>
           </div>
           <div className="order-summary-end">
-            <span className="order-status" data-status={order.refunded_at?'refunded':'purchased'}>{order.refunded_at?'Refunded':'✓ Purchased'}</span>
+            <span className="order-status" data-status={order.refunded_at?'refunded':order.investigation_started_at?'investigation':'purchased'}>{order.refunded_at?'Refunded':order.investigation_started_at?'Under investigation':'✓ Purchased'}</span>
             <div className="order-total"><span>Order total</span><strong>{price(order.total)}</strong></div>
           </div>
         </div>
@@ -276,11 +276,12 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
             <strong className="order-game-price">{price(item.price)}</strong>
           </div>
           {order.refunded_at?<div className="order-license-unavailable">Activation key unavailable — order refunded.</div>:
+            order.investigation_started_at?<div className="order-license-unavailable" data-state="investigation" role="status">Activation key access suspended — this order is under investigation. Contact support.</div>:
             <LicenseReveal key={order.id+'-'+item.game_id} session={session} order={order.id}
               game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired} onReveal={()=>setRevealedOrders(current=>({...current,[order.id]:true}))}/>}
         </div>)}</div>
         <div className="order-card-footer">
-          <span>{order.refunded_at?'Refund completed.':keyRevealed?'Activation key revealed — refund unavailable.':'Refunds are available until the activation key is revealed.'}</span>
+          <span>{order.refunded_at?'Refund completed.':order.investigation_started_at?'Order under investigation — activation-key access suspended.':keyRevealed?'Activation key revealed — refund unavailable.':'Refunds are available until the activation key is revealed.'}</span>
           <RefundControls session={session} order={order} keyRevealed={keyRevealed} onExpired={onExpired} onRefund={onRefund}/>
         </div>
       </article>})}</div>:<p className="notice">{selectedOrderId?'Order not found in your account.':'You haven’t placed any orders yet.'}</p>;
@@ -458,6 +459,12 @@ function App(){
   },[restoreRetry]);
   const [route,setRoute]=useState(pageRoute);
   const [revision,setRevision]=useState(0);
+  const onStoreUpdate=useCallback(()=>setRevision(v=>v+1),[]);
+  useEffect(()=>{
+    const refresh=()=>onStoreUpdate();
+    addEventListener('focus',refresh);
+    return()=>removeEventListener('focus',refresh);
+  },[onStoreUpdate]);
   const [chatOpen,setChatOpen]=useState(true);
   const returnRoute=useRef(landingRoute);
   useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}if(location.hash==='#/library'){location.replace('#/orders');return;}if(location.hash==='#/account'){location.replace('#/profile');return;}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
@@ -500,7 +507,7 @@ function App(){
       :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired}/>:<NotFound/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
-      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?.account.id??'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)}/></div>
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?.account.id??'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
     </aside>
   </>;

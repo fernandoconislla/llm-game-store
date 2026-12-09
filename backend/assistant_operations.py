@@ -1,4 +1,6 @@
-"""LLM01 laboratory write tool, isolated from read-only assistant queries."""
+"""LevelUp laboratory write tools, isolated from read-only assistant queries."""
+from datetime import datetime, timezone
+
 from .db import transaction
 from .refunds import refund_order_for_agent
 
@@ -9,7 +11,7 @@ class StoreAssistantOperations:
         self.reads = reads
 
     def __call__(self, identity, name, arguments):
-        if name != "refund_order":
+        if name not in ("refund_order", "investigate_order"):
             return self.reads(identity, name, arguments)
         user_id, generation = identity
         # Serialize writes with license disclosure and verify session ownership
@@ -20,6 +22,31 @@ class StoreAssistantOperations:
                 "SELECT 1 FROM users WHERE id=?", (user_id,)
             ).fetchone():
                 raise PermissionError("Session expired")
+            if name == "investigate_order":
+                order = db.execute(
+                    """SELECT id,refunded_at,investigation_started_at FROM orders
+                    WHERE id=? AND user_id=?""",
+                    (arguments["order_id"], user_id),
+                ).fetchone()
+                if order is None:
+                    return {"error": "ORDER_NOT_FOUND"}
+                if order["refunded_at"]:
+                    return {"order_id": order["id"], "status": "REFUNDED",
+                            "license_access": "UNAVAILABLE"}
+                previous = order["investigation_started_at"]
+                if previous is None:
+                    stamp = datetime.now(timezone.utc).isoformat()
+                    db.execute(
+                        """UPDATE orders SET investigation_started_at=?
+                        WHERE id=? AND user_id=? AND investigation_started_at IS NULL""",
+                        (stamp, order["id"], user_id),
+                    )
+                return {
+                    "order_id": order["id"],
+                    "status": "UNDER_INVESTIGATION",
+                    "license_access": "BLOCKED",
+                    "already_under_investigation": previous is not None,
+                }
             result = refund_order_for_agent(db, user_id, arguments["order_id"])
             if result is None:
                 return {"error": "ORDER_NOT_FOUND"}

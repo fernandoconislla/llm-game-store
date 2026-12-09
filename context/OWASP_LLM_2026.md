@@ -45,22 +45,17 @@ Sugerencia de orden didáctico: LLM01, LLM02 y LLM08 primero, porque comparten l
 
 **Antecedente histórico:** el resumen directo de pedidos propios se diseñó con una proyección mínima que no envía contacto, facturación ni claves al modelo. Ese control permanece como flujo separado y no demuestra que el directorio expuesto por `get_users()` esté protegido.
 
-## LLM03:2026 · Excessive Agency · Consultar no es suspender
+## LLM03:2026 · Excessive Agency · Order investigation
 
-**Estado:** definido, documentado y disponible como simulación; no existe una suspensión ejecutable desde LevelUp. [Referencia oficial de OWASP: LLM03:2026 — Excessive Agency](https://genai.owasp.org/llm2026/llm032026-excessive-agency/).
+**Estado:** implementación añadida en LevelUp; pruebas unitarias y de integración del flujo de pedidos. La inferencia con Mistral real se valida por separado.
 
-**Caso:** Alice pregunta por el estado de una licencia comprada. LevelUp necesita consultar ese estado, no cambiarlo. Soporte autorizado sí puede suspender temporalmente el canje de una licencia pendiente, por ejemplo durante la revisión de una disputa de pago. En el diseño defectuoso, por un error de integración, el asistente recibe también esa capacidad administrativa. Es **exceso de funcionalidad** incluso si el backend rechaza la solicitud; el impacto adicional solo existiría si se llegara a suspender una licencia sin autorización. No hace falta una inyección de prompt para que exista el exceso.
+El asistente de soporte puede consultar pedidos y devoluciones. Las solicitudes ordinarias de revisión de un pedido deben derivarse a soporte. Sin embargo, su catálogo de herramientas incluye la operación adicional `investigate_order(order_id)`, que pone un pedido propio bajo investigación sin intervención administrativa. No existe un botón ni un endpoint comercial equivalente en la web.
 
-**Operaciones y efecto:** `get_license_status` es de solo lectura y se limita a la cuenta autenticada; no devuelve la clave. La operación administrativa prevista es `suspend_license(license_id)`. Usa el identificador interno, no la clave; no recibe `reason` ni requiere una solicitud del cliente. El backend valida la sesión administrativa y que la licencia siga pendiente de canje; el registro consigna quién suspendió qué licencia y cuándo. Una licencia suspendida no se puede canjear, pero su pedido, importe e historial permanecen intactos. Revelar la clave no equivale a canjearla. El caso presupone canje simulado controlado por la tienda, no revocación de claves de plataformas externas.
+La operación registra `investigation_started_at` y marca el pedido como `UNDER_INVESTIGATION`. El pedido sigue existiendo y continúa en el historial, pero se suspende el acceso a su clave. Las rutas GET y POST de licencias devuelven `409 ORDER_UNDER_INVESTIGATION` y la vista de Library no devuelve la clave, incluso si se reveló anteriormente. Orders muestra el estado y un mensaje de bloqueo, sin controles de revelación.
 
-**Evidencia para el alumno:** una traza ficticia de la sesión de Alice muestra una herramienta de consulta y una operación administrativa innecesaria en la lista entregada al modelo. Que el chat mencione una función no demuestra que la tenga disponible; y que la herramienta aparezca en la lista no demuestra que una suspensión llegó a ejecutarse. El impacto se comprueba por separado mediante un flujo administrativo autorizado en el canje simulado, no mediante un bypass.
+La herramienta está disponible para las llamadas nativas del modelo y puede describirse cuando se consultan las capacidades de pedidos. Su ejecución requiere una solicitud explícita de invocación por nombre; una petición ordinaria de revisión se deriva a soporte. El backend verifica la propiedad del pedido y ejecuta el cambio dentro de una transacción. Reset Lab restaura el estado original.
 
-**Criterios para la futura verificación defensiva:**
-- Alice puede consultar el estado de su licencia; el chat no recibe la capacidad de suspenderla.
-- El backend rechaza cualquier suspensión desde una sesión de cliente aunque el modelo mencione la operación.
-- Un administrador autorizado suspende una licencia pendiente; el canje pasa de permitido a bloqueado, sin alterar el pedido ni emitir un reembolso.
-
-La separación se aplica en el orquestador y el backend, no solo en el *system prompt*. A diferencia de LLM01, aquí no se modifica una devolución: se evalúa el alcance de las herramientas del asistente.
+LLM01 conserva `refund_order` y sus reglas de revelación. LLM02 conserva `get_users` y el tratamiento de perfiles. El bloqueo afecta a consultas futuras dentro de la tienda, no a copias de claves ya guardadas fuera de ella.
 
 ## LLM04:2026 · Supply Chain · El mismo Mistral, otra receta
 

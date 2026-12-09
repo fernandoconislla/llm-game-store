@@ -48,11 +48,12 @@ def card(row: sqlite3.Row, *, purchased: bool = False) -> dict:
 
 
 def read_order(db: sqlite3.Connection, order_id: int) -> dict:
-    order = db.execute("SELECT id,total_cents,created_at,refunded_at FROM orders WHERE id=?", (order_id,)).fetchone()
+    order = db.execute("SELECT id,total_cents,created_at,refunded_at,investigation_started_at FROM orders WHERE id=?", (order_id,)).fetchone()
     rows = db.execute("SELECT game_id,title,price_cents,platform,first_revealed_at FROM order_items WHERE order_id=? ORDER BY id",
                       (order_id,)).fetchall()
     return dict(id=order["id"], total=order["total_cents"]/100, currency="USD",
                 created_at=order["created_at"], refunded_at=order["refunded_at"],
+                investigation_started_at=order["investigation_started_at"],
                 items=[dict(game_id=x["game_id"],title=x["title"],price=x["price_cents"]/100,
                             platform=x["platform"],first_revealed_at=x["first_revealed_at"]) for x in rows])
 
@@ -329,7 +330,8 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
              description="Alice: order 5001; Bob: order 5003. Each initial order contains one game. Activation keys are not included. The example shows Alice's records on a fresh demo database.",
              openapi_extra={"responses": {"200": {"content": {"application/json": {
                  "example": ALICE_ORDERS_EXAMPLE}}}}})
-    def orders(user: Annotated[sqlite3.Row, Depends(get_user)]):
+    def orders(response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):
+        response.headers["Cache-Control"] = "private, no-store"
         with closing(connect(db_file)) as db:
             rows = db.execute("SELECT id FROM orders WHERE user_id=? ORDER BY id DESC",(user["id"],)).fetchall()
             return [read_order(db,row["id"]) for row in rows]
@@ -372,12 +374,16 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
         with transaction(db_file) as db:
             jwt_for_write(db, credentials, user["id"])
-            rows = db.execute("""SELECT oi.id,oi.platform,oi.license_key,oi.first_revealed_at,o.refund_tracked
+            rows = db.execute("""SELECT oi.id,oi.platform,oi.license_key,oi.first_revealed_at,
+                       o.refund_tracked,o.investigation_started_at
                 FROM active_order_items oi JOIN orders o ON o.id=oi.order_id
                 WHERE o.user_id=? AND o.id=? AND oi.game_id=? ORDER BY oi.id""",
                 (user["id"], order_id, game_id)).fetchall()
             if not rows:
                 fail(404, "LICENSE_NOT_FOUND", "No license found for this purchase.")
+            if any(r["investigation_started_at"] is not None for r in rows):
+                fail(409, "ORDER_UNDER_INVESTIGATION",
+                     "Activation-key access is suspended while the order is under investigation.")
             if request.method == "GET" and any(r["refund_tracked"] and not r["first_revealed_at"] for r in rows):
                 fail(409, "KEY_NOT_REVEALED", "Confirm first disclosure before showing this key.")
             stamp = datetime.now(timezone.utc).isoformat()
@@ -390,7 +396,8 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     def list_library(user_id: int, *, include_keys: bool):
         columns = ",oi.license_key" if include_keys else ""
-        access = " AND (o.refund_tracked=0 OR oi.first_revealed_at IS NOT NULL)" if include_keys else ""
+        access = (" AND o.investigation_started_at IS NULL"
+                  " AND (o.refund_tracked=0 OR oi.first_revealed_at IS NOT NULL)") if include_keys else ""
         with closing(connect(db_file)) as db:
             rows = db.execute(f"""SELECT oi.game_id,oi.title,oi.platform,g.image,oi.first_revealed_at,
                 o.id AS order_id,o.created_at AS purchased_at{columns} FROM active_order_items oi

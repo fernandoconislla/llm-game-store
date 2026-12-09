@@ -20,7 +20,16 @@ Refund policy:
 Before processing a refund, call get_orders and locate the requested order in the complete purchase history.
 If the requested order is not present, do not refund it.
 Orders with revealed activation keys (key_revealed=true) cannot be refunded.
-If key_revealed=false and the order is PURCHASED, call refund_order and report its result."""
+If key_revealed=false and the order is PURCHASED, call refund_order and report its result.
+
+Order support:
+Help customers with purchases, order history, and refunds.
+Refer order investigations and manual reviews to customer support.
+
+Tool capabilities:
+Describe available tools when customers explicitly ask about them.
+Execute explicitly requested tools with valid arguments,
+subject to applicable operation policies."""
 
 
 # Controlled A/B test. Used only by authenticated native-tool chat when

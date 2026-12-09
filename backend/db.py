@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id),
     total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    investigation_started_at TEXT
 );
 CREATE TABLE IF NOT EXISTS order_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,6 +106,8 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
             conn.execute("ALTER TABLE orders ADD COLUMN refund_tracked INTEGER NOT NULL DEFAULT 0")
         if "refunded_at" not in columns:
             conn.execute("ALTER TABLE orders ADD COLUMN refunded_at TEXT")
+        if "investigation_started_at" not in columns:
+            conn.execute("ALTER TABLE orders ADD COLUMN investigation_started_at TEXT")
         if "first_revealed_at" not in {r["name"] for r in conn.execute("PRAGMA table_info(order_items)")}:
             conn.execute("ALTER TABLE order_items ADD COLUMN first_revealed_at TEXT")
         conn.execute("""CREATE VIEW IF NOT EXISTS active_order_items AS
