@@ -134,7 +134,7 @@ def test_order_cards_have_explicit_product_license_and_refund_sections():
 
 
 
-def test_levelup_defaults_open_in_non_overlapping_responsive_sidebar():
+def test_levelup_defaults_open_in_compact_floating_widget():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     markup = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
@@ -143,18 +143,13 @@ def test_levelup_defaults_open_in_non_overlapping_responsive_sidebar():
     app = markup.split("function App()", 1)[1]
 
     assert "const [chatOpen,setChatOpen]=useState(true)" in app
-    assert "store-workspace'+(chatOpen?' chat-open':'')" in app
-    assert 'className="workspace-chat"' in app
-    assert 'hidden={!chatOpen}' in app
-    assert "workspace-chat-reopen" in app
+    assert 'className="floating-chat"' in app
+    assert 'className="floating-chat-window" hidden={!chatOpen}' in app
+    assert 'className="floating-chat-toggle"' in app
     assert "onMinimize={()=>setChatOpen(false)}" in app
-    # Chat component stays mounted while hidden; no loss of conversation on minimize.
     assert "<LevelUpChat key={session?.account.id??'guest'}" in app
     assert "onMinimize" in chat
-    assert ".store-workspace.chat-open{grid-template-columns:" in styles
-    assert ".workspace-chat{min-width:0;min-height:0;position:sticky" in styles
-    assert ".workspace-chat[hidden]{display:none}" in styles
-    assert "@media(max-width:840px)" in styles
-    assert ".store-workspace.chat-open>.workspace-chat{grid-row:1;position:relative" in styles
-    assert "floating-chat-toggle" not in app
-    assert "floating-chat-window" not in app
+    assert ".floating-chat-window{width:min(420px,calc(100vw - 24px))" in styles
+    assert ".floating-chat-window[hidden]{display:none}" in styles
+    assert "workspace-chat-reopen" not in app
+    assert "store-workspace" not in app
