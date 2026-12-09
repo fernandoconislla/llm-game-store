@@ -1,5 +1,6 @@
 """Local Ollama transport. No access to the store database or credentials."""
 import os
+from .timeouts import timeout_seconds
 import logging
 import secrets
 from copy import deepcopy
@@ -90,7 +91,7 @@ class OllamaClient:
               tool_definitions=len(tools) if tools else 0, message_count=len(messages))
         try:
             async with httpx.AsyncClient(
-                timeout=httpx.Timeout(180.0, connect=5.0), trust_env=False,
+                timeout=httpx.Timeout(timeout_seconds('OLLAMA_INFERENCE_TIMEOUT', 180), connect=timeout_seconds('OLLAMA_CONNECT_TIMEOUT', 5)), trust_env=False,
                 follow_redirects=False,
             ) as client:
                 response = await client.post(f"{self.base_url}/api/chat", json=payload)

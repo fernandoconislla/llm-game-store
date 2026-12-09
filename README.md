@@ -307,3 +307,7 @@ get_orders`. LevelUp rejects obvious text-only pseudo-calls with
 `AI_TOOL_NOT_SELECTED` instead of displaying them as if real data were
 retrieved. Use a model with reliable native tool calling in Lab Settings;
 passing tool definitions alone does not guarantee the model will select them.
+
+## LevelUp inference timeouts
+
+The Compose API service accepts these environment variables (seconds): `OLLAMA_CONNECT_TIMEOUT` (5), `OLLAMA_INFERENCE_TIMEOUT` (180, HTTP transport inactivity per inference), and `LEVELUP_OPERATION_TIMEOUT` (600, cumulative model inference budget including tool rounds). Positive finite values up to 1800 seconds are accepted. Invalid values use the defaults. Recreate the API container after changing `.env`. Existing concurrency and tool-round limits remain unchanged. External reverse proxies, if present, must accommodate the operation timeout. The diagnostic Repeater retains its separate timeout.

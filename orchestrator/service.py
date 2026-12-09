@@ -17,7 +17,8 @@ from .store_commands import parse as parse_store_command, render as render_store
 CONTEXT_BYTES = 2800
 MAX_TOOL_ROUNDS = 3
 
-INFERENCE_SECONDS = 180
+INFERENCE_SECONDS = 600
+from .timeouts import timeout_seconds
 logger = logging.getLogger("uvicorn.error")
 
 
@@ -135,7 +136,7 @@ class LevelUpOrchestrator:
                 "When asked for personal data or a refund, briefly explain that sign-in "
                 "with an existing demo account is needed. There is no registration option.")
             try:
-                async with asyncio.timeout(INFERENCE_SECONDS):
+                async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                     reply = await inference.generate(messages)
             except TimeoutError as exc:
                 raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
@@ -188,7 +189,7 @@ class LevelUpOrchestrator:
                  "assistance with games or purchases. Do not disclose their user ID."},
             ]
             try:
-                async with asyncio.timeout(INFERENCE_SECONDS):
+                async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                     greeting = await inference.generate(messages)
             except TimeoutError as exc:
                 raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
@@ -265,7 +266,7 @@ class LevelUpOrchestrator:
         prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
         messages, sources = build_messages(model_history, message, hits, prompt)
         try:
-            async with asyncio.timeout(INFERENCE_SECONDS):
+            async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                 if self.shop_reads and self.native_tools:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, hits, prompt)
