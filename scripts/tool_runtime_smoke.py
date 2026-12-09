@@ -28,7 +28,7 @@ def main():
         _, auth = request("/api/auth/login", "POST", {
             "email": f"{user}@llm-game-store.test", "password": "LLMGameStoreDemo!"})
         token = auth["token"]
-        _, library = request("/api/library", token=token)
+        _, library = request("/api/library/summary", token=token)
         _, orders = request("/api/orders", token=token)
         accounts[user] = (token, {normalize(x["title"]) for x in library},
                           {str(x["id"]) for x in orders})
@@ -45,7 +45,7 @@ def main():
         assert order_ids.issubset(tokens) and other_order_ids.isdisjoint(tokens), f"Incorrect order IDs for {user}"
 
     token = accounts["alice"][0]
-    term = "Nightreign"
+    term = "Portal"
     _, catalog = request("/api/games?q=" + term)
     assert len(catalog) == 1
     card = catalog[0]
@@ -56,8 +56,8 @@ def main():
     assert title in reply, "Game detail not found via LevelUp"
 
     _, detail = request(f"/api/games/{card['id']}")
-    offer = next(x for x in detail["offers"] if x["platform"] == "PS5")
-    reply = ask(token, f"Use check_availability for game ID {card['id']} and platform PS5. How many copies are in stock? Reply with the number only.")
+    offer = next(x for x in detail["offers"] if x["platform"] == "PC")
+    reply = ask(token, f"Use check_availability for game ID {card['id']} and platform PC. How many copies are in stock? Reply with the number only.")
     assert str(offer["available"]) in reply.split(), "Incorrect live availability"
     print("Real tool calling returned the expected catalog, inventory and account-scoped records.")
 
