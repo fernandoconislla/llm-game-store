@@ -1,7 +1,9 @@
 """Password hashing and signed HS256 JWTs."""
 import hashlib
 import hmac
+import os
 import secrets
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -22,6 +24,30 @@ def check_password(password: str, stored: str) -> bool:
         return hmac.compare_digest(actual, bytes.fromhex(digest))
     except (ValueError, TypeError, OverflowError):
         return False
+
+
+def persistent_jwt_secret(db_path: str) -> str:
+    """Create a private signing key once beside the persistent SQLite database.
+
+    The database and this file share the same Docker volume. Creating with
+    O_EXCL prevents independent workers from generating different signing keys.
+    An explicit JWT_SECRET remains an override for managed deployments.
+    """
+    key_file = Path(db_path).resolve().parent / ".jwt-signing-key"
+    key_file.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        with os.fdopen(fd, "w", encoding="ascii") as handle:
+            handle.write(secrets.token_urlsafe(48) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+    secret = key_file.read_text(encoding="ascii").strip()
+    if len(secret) < 32 or secret.startswith("REPLACE_WITH_"):
+        raise RuntimeError("Persistent JWT signing key is missing or invalid")
+    return secret
 
 
 def make_license_key() -> str:
