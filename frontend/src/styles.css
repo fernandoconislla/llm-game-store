@@ -320,7 +320,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .order-license-confirm{display:grid;gap:9px;border-top:1px solid var(--contrast-25);padding-top:11px}
 .order-license-confirm p{color:var(--contrast-78);font-size:.81rem;line-height:1.4}
 .order-license-unavailable{padding:12px 16px;border:1px solid var(--contrast-25);border-radius:8px;color:var(--contrast-70);font-size:.84rem}
-.order-license-unavailable[data-state="investigation"]{border-color:var(--warning);color:var(--contrast)}
+.order-license-unavailable[data-state="investigation"]{border-color:var(--key-suspended);background:color-mix(in srgb,var(--key-suspended) 10%,var(--secondary));color:var(--key-suspended)}
 .order-card-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 26px;border-top:1px solid var(--contrast-15)}
 .order-card-footer>span{color:var(--contrast-60);font-size:.77rem}
 .order-refund-controls{display:grid;gap:9px;justify-items:end}
@@ -381,14 +381,17 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 
 
 /* First-time reveal and already-revealed keys are different purchase states. */
-.order-license[data-key-state="sealed"]{border-color:var(--primary-33);background:var(--surface-inset)}
-.order-license[data-key-state="revealed"]{border-color:var(--contrast-33);background:var(--secondary)}
-.order-license[data-key-state="revealed"] .order-license-symbol{color:var(--contrast-78);border-color:var(--contrast-33)}
+.order-license[data-key-state="sealed"]{--key-state-color:var(--key-sealed);border-color:var(--key-state-color);background:color-mix(in srgb,var(--key-state-color) 10%,var(--secondary))}
+.order-license[data-key-state="revealed"]{--key-state-color:var(--key-revealed);border-color:var(--key-state-color);background:color-mix(in srgb,var(--key-state-color) 10%,var(--secondary))}
+.order-license[data-key-state] .order-license-symbol{color:var(--key-state-color);border-color:var(--key-state-color);background:color-mix(in srgb,var(--key-state-color) 7%,var(--secondary))}
 .order-license-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .order-key-state{display:inline-flex;align-items:center;min-height:20px;padding:3px 7px;border-radius:4px;border:1px solid var(--primary-33);color:var(--primary);background:var(--panel);font-size:.64rem;font-weight:800;letter-spacing:.045em;line-height:1}
-.order-license[data-key-state="revealed"] .order-key-state{color:var(--contrast-78);border-color:var(--contrast-33)}
+.order-license[data-key-state] .order-key-state{color:var(--key-state-color);border-color:var(--key-state-color);background:var(--secondary)}
+.order-license[data-key-state] .order-license-heading strong{color:var(--key-state-color)}
+.order-license[data-key-state] .order-license-toggle{color:var(--key-state-color);border:1px solid var(--key-state-color);background:transparent}
+.order-license[data-key-state] .order-license-toggle:hover:not(:disabled){background:color-mix(in srgb,var(--key-state-color) 13%,var(--secondary))}
 .order-license-label .order-license-policy{color:var(--contrast-78);font-size:.72rem;line-height:1.35}
-.order-license[data-key-state="revealed"] .order-license-policy{color:var(--warning)}
+.order-license[data-key-state="revealed"] .order-license-policy{color:var(--contrast-78)}
 
 
 /* Confirmations stay in the original action column, matching refund and reveal. */

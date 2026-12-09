@@ -23,6 +23,9 @@
   --danger-action: #AD2828;
   --danger-action-hover: #8C1B1B;
   --warning: #FFD58C;
+  --key-sealed: #22C55E;
+  --key-revealed: #EF4444;
+  --key-suspended: var(--warning);
   --error-border: #FE988188;
   accent-color: var(--primary);
 }
