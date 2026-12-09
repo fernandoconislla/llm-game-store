@@ -197,3 +197,25 @@ def test_order_license_states_are_explained_distinctly_without_refund_logic_chan
     assert '.order-license[data-key-state="sealed"]' in styles
     assert '.order-license[data-key-state="revealed"]' in styles
     assert ".order-license-policy" in styles
+
+
+
+def test_order_refund_button_is_hidden_after_license_reveal():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    license_code = source.split("function LicenseReveal(", 1)[1].split("function RefundControls(", 1)[0]
+    refund_code = source.split("function RefundControls(", 1)[1].split("function Orders(", 1)[0]
+    orders_code = source.split("function Orders(", 1)[1].split("function AccountDetails(", 1)[0]
+
+    assert "if(result[0].first_revealed_at)onReveal()" in license_code
+    assert "keyRevealed:boolean" in refund_code
+    assert "if(order.refunded_at||result?.status==='REFUNDED')" in refund_code
+    assert 'if(keyRevealed)return <p className="order-refund-unavailable"' in refund_code
+    assert "Refund unavailable — activation key already revealed." in refund_code
+    assert "Request refund" in refund_code
+    assert "order.items.some(item=>Boolean(item.first_revealed_at))" in orders_code
+    assert "setRevealedOrders(current=>({...current,[order.id]:true}))" in orders_code
+    assert "keyRevealed={keyRevealed}" in orders_code
+    assert ".order-refund-unavailable{" in styles
