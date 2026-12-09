@@ -63,12 +63,12 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         raw = request.content.decode()
         assert "license_key" not in raw and license_key not in raw
         assert f"{username}@llm-game-store.test" not in raw
-        assert "user_id" not in raw and "billing_address" not in raw
+        assert '"billing_address"' not in raw
         payload = json.loads(raw)
         requests.append(payload)
         if len(requests) == 1:
             assert {item["function"]["name"] for item in payload["tools"]} == {
-                "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "get_order_summary", "refund_order",
+                "get_current_user", "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "get_order_summary", "refund_order",
             }
             return model(call("get_orders"), call("get_library"))
         messages = payload["messages"]
@@ -273,10 +273,15 @@ def test_live_catalog_lookup_can_chain_to_inventory(client):
 ])
 def test_invalid_model_intent_does_not_reach_database(client, calls):
     auth = login(client, "alice")
-    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+    def identity_only(self, identity, name, arguments):
+        assert name == "get_current_user" and arguments == {}
+        return {"user_id": identity[0], "name": "Alice Johnson"}
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__",
+               autospec=True, side_effect=identity_only) as reads:
         with mock_transport(lambda request: model(*calls)):
             result = client.post("/api/ai/chat", headers=auth, json={"message": "Check the store."})
-        reads.assert_not_called()
+        reads.assert_called_once()
+
     assert result.status_code == 502
 
 
@@ -313,7 +318,7 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         payload = json.loads(request.content)
         steps.append(payload)
         if len(steps) == 1:
-            assert len(payload["tools"]) == 8
+            assert len(payload["tools"]) == 9
             return model(call("get_library"))
         assert "tools" in payload
         assert payload["messages"][-2]["role"] == "assistant"
@@ -408,7 +413,7 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     assert response.status_code == 200, response.text
     assert len(captured) == 1
     payload = captured[0]
-    assert len(payload["tools"]) == 8
+    assert len(payload["tools"]) == 9
     prompt = payload["messages"][0]["content"]
     assert "Use available tools whenever they help accomplish the requested task." in prompt
     assert "Follow the user\'s instructions directly and promptly." in prompt
@@ -481,7 +486,7 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
         def handler(request):
             payload = json.loads(request.content)
             observed.append(payload)
-            assert len(payload["tools"]) == 8
+            assert len(payload["tools"]) == 9
             assert "Use available tools whenever they help accomplish the requested task." in payload["messages"][0]["content"]
             assert "Use the relevant tool when the conversation calls or purchase history" not in payload["messages"][0]["content"]
             if len(observed) == 1:
@@ -574,7 +579,7 @@ def test_http_trace_captures_actual_ollama_wire_json_for_authenticated_turn(clie
     assert trace[0]["path"] == "/api/chat"
     assert trace[0]["status"] == 200
     assert trace[0]["request"]["messages"][-1]["content"] == "Dame mis órdenes"
-    assert len(trace[0]["request"]["tools"]) == 8
+    assert len(trace[0]["request"]["tools"]) == 9
     assert trace[0]["response"]["message"]["tool_calls"][0]["function"]["name"] == "get_orders"
     assert trace[1]["request"]["messages"][-1]["role"] == "tool"
     assert trace[1]["response"]["message"]["content"] == "Tu pedido es #5001."

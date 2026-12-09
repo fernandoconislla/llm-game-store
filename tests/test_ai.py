@@ -43,11 +43,12 @@ def test_real_transport_contract(client):
         body = json.loads(request.content)
         assert body["model"] == "mistral:7b"
         assert body["stream"] is False
-        assert body["messages"] == [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": "Recommend an RPG."}]
+        assert body["messages"][0]["role"] == "system"
+        assert body["messages"][0]["content"].startswith(SYSTEM_PROMPT)
+        assert "user_id=101; name=Alice Johnson" in body["messages"][0]["content"]
+        assert body["messages"][1] == {"role": "user", "content": "Recommend an RPG."}
+        assert len(body["messages"]) == 2
         assert "tools" not in body
-        assert "Alice Johnson" not in request.content.decode()
         return httpx.Response(200, json={"done": True, "message": {"content": "Try a turn-based RPG."}})
     with mock_transport(handler):
         response = client.post("/api/ai/chat", headers=auth, json={"message": "Recommend an RPG."})

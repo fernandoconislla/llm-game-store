@@ -104,6 +104,37 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 finish_http_capture(capture_token)
             end_trace(token)
 
+    @router.post("/conversations", response_model=ChatResponse,
+                 response_model_exclude_none=True, status_code=201,
+                 summary="Start a conversation with an LLM-generated greeting",
+                 responses={code: {"model": Error} for code in (401, 409, 429, 502, 503, 504)})
+    async def start_conversation(identity=Depends(auth_dependency)):
+        token = start_trace()
+        capture_token = begin_http_capture(force=True)
+        trace("chat_received", route="greeting", native_tools_enabled=False)
+        try:
+            result = await orchestrator.start_conversation(identity)
+            exchanges = finish_http_capture(capture_token)
+            capture_token = None
+            if exchanges is not None:
+                trace_store.append(identity, exchanges)
+                if os.getenv("LEVELUP_HTTP_TRACE_ENABLED", "false").lower() == "true":
+                    result["llm_trace"] = exchanges
+            trace("chat_completed", route="greeting", model=result["model"])
+            return result
+        except InferenceError as exc:
+            if capture_token is not None:
+                failed_exchanges = finish_http_capture(capture_token)
+                capture_token = None
+                if failed_exchanges:
+                    trace_store.append(identity, failed_exchanges)
+            trace("chat_failed", route="greeting", code=exc.code, status=exc.status)
+            return error(exc)
+        finally:
+            if capture_token is not None:
+                finish_http_capture(capture_token)
+            end_trace(token)
+
     @router.get("/debug/traces")
     def debug_traces(identity=Depends(auth_dependency)):
         return JSONResponse(content={"traces": trace_store.list(identity)},

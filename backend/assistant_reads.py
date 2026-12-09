@@ -20,6 +20,9 @@ class StoreAssistantReads:
                 "SELECT 1 FROM users WHERE id=?", (user_id,)
             ).fetchone():
                 raise PermissionError("Session expired")
+            if name == "get_current_user":
+                user = db.execute("SELECT id,name FROM users WHERE id=?", (user_id,)).fetchone()
+                return {"user_id": user["id"], "name": user["name"]}
             if name == "search_games":
                 return self._search(db, arguments["query"])
             if name == "list_games":

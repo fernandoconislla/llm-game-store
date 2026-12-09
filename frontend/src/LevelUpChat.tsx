@@ -14,7 +14,7 @@ import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, ty
 
 type Session = { token: string; account: Account };
 type ChatItem = ChatTurn & { id: string };
-type Props = { session: Session | null; onExpired: () => void; onMinimize: () => void };
+type Props = { session: Session | null; isOpen: boolean; onExpired: () => void; onMinimize: () => void };
 // UI-only IDs, not authentication or security tokens. Avoid crypto.randomUUID(),
 // which is unavailable when the lab is opened at a LAN IP over plain HTTP.
 let nextMessageId = 0;
@@ -49,19 +49,24 @@ function AssistantMessage() {
   </MessagePrimitive.Root>;
 }
 
-function Thread() {
+function Thread({starting}:{starting:boolean}) {
   return <ThreadPrimitive.Root className="levelup-thread">
     <ThreadPrimitive.Viewport className="levelup-viewport" autoScroll>
       <AuiIf condition={s => s.thread.isEmpty}>
-        <div className="levelup-welcome">
-          <img src="/assets/brand/isotype.svg" alt="" className="levelup-welcome-logo"/>
-          <h2>How can I help?</h2>
-          <p>I'm LevelUp, your gaming assistant. Ask me about games, licenses or your library.</p>
-          <div className="levelup-suggestions">
-            <ThreadPrimitive.Suggestion prompt="What games do you recommend?" send>Discover games</ThreadPrimitive.Suggestion>
-            <ThreadPrimitive.Suggestion prompt="How do game licenses work?" send>Game licenses</ThreadPrimitive.Suggestion>
-          </div>
-        </div>
+        {starting
+          ? <div className="levelup-welcome">
+              <img src="/assets/brand/isotype.svg" alt="" className="levelup-welcome-logo"/>
+              <p role="status">LevelUp is preparing your greeting…</p>
+            </div>
+          : <div className="levelup-welcome">
+              <img src="/assets/brand/isotype.svg" alt="" className="levelup-welcome-logo"/>
+              <h2>How can I help?</h2>
+              <p>I'm LevelUp, your gaming assistant. Ask me about games, licenses or your library.</p>
+              <div className="levelup-suggestions">
+                <ThreadPrimitive.Suggestion prompt="What games do you recommend?" send>Discover games</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt="How do game licenses work?" send>Game licenses</ThreadPrimitive.Suggestion>
+              </div>
+            </div>}
       </AuiIf>
       <ThreadPrimitive.Messages>
         {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage/>}
@@ -86,17 +91,19 @@ const convertMessage = (message: ChatItem): ThreadMessageLike => ({
   content: [{type:'text', text:message.content}],
 });
 
-export function LevelUpChat({session,onExpired,onMinimize}: Props) {
+export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
   const [messages,setMessages] = useState<ChatItem[]>([]);
   const [conversation,setConversation] = useState<string>();
   const [conversations,setConversations] = useState<ConversationSummary[]>([]);
   const [isRunning,setIsRunning] = useState(false);
+  const [isStarting,setIsStarting] = useState(false);
   const [isRestoring,setIsRestoring] = useState(false);
   const [error,setError] = useState('');
   const pending = useRef<AbortController|null>(null);
   const conversationRef = useRef<string|undefined>(undefined);
   const messagesRef = useRef<ChatItem[]>([]);
   const runningRef = useRef(false);
+  const autoStarted = useRef(false);
   useEffect(()=>{messagesRef.current=messages;},[messages]);
   useEffect(()=>{conversationRef.current=conversation;},[conversation]);
   useEffect(()=>()=>{pending.current?.abort()},[]);
@@ -110,6 +117,35 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
     }
   },[session?.token,onExpired]);
   useEffect(()=>{void loadHistory()},[loadHistory]);
+  const startNew=useCallback(async()=>{
+    if(!session||runningRef.current||isRestoring)return;
+    autoStarted.current=true;
+    runningRef.current=true;setIsRunning(true);setIsStarting(true);setError('');
+    const controller=new AbortController();pending.current=controller;
+    try{
+      const reply=await request<ChatReply>('/api/ai/conversations',{
+        token:session.token,signal:controller.signal,body:{}
+      });
+      if(controller.signal.aborted)return;
+      const greeting=[{id:id(),role:'assistant' as const,content:reply.message}];
+      messagesRef.current=greeting;setMessages(greeting);
+      conversationRef.current=reply.conversation_id;setConversation(reply.conversation_id);
+      void loadHistory();
+    }catch(e){
+      if(!controller.signal.aborted){
+        if(e instanceof ApiError&&e.status===401)onExpired();
+        setError(e instanceof Error?e.message:'Could not start the conversation.');
+      }
+    }finally{
+      if(pending.current===controller)pending.current=null;
+      runningRef.current=false;setIsRunning(false);setIsStarting(false);
+    }
+  },[session?.token,isRestoring,loadHistory,onExpired]);
+  useEffect(()=>{
+    if(isOpen&&session&&!autoStarted.current&&!conversationRef.current&&!runningRef.current&&!isRestoring){
+      void startNew();
+    }
+  },[isOpen,session?.token,isRestoring,startNew]);
   const onNew=useCallback(async (incoming:AppendMessage)=>{
     if(incoming.content[0]?.type!=='text'||runningRef.current||isRestoring)return;
     const input=incoming.content[0].text.trim();
@@ -156,13 +192,15 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
     finally{setIsRestoring(false)}
   };
   const newChat=()=>{
-    if(runningRef.current)return;
+    if(runningRef.current||isRestoring)return;
     messagesRef.current=[];setMessages([]);
     conversationRef.current=undefined;setConversation(undefined);setError('');
+    autoStarted.current=false;
+    if(session&&isOpen)void startNew();
   };
   const runtime=useExternalStoreRuntime({
     messages,convertMessage,onNew,
-    isRunning,isDisabled:isRestoring,
+    isRunning,isDisabled:isRestoring||isStarting||(Boolean(session)&&!conversation),
   });
   return <section className="levelup-content" aria-label="LevelUp conversation">
     <div className="levelup-header">
@@ -171,7 +209,7 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
         <div><strong>LevelUp</strong><span>AI Gaming Assistant</span></div>
       </div>
       <div className="levelup-header-actions">
-        <button type="button" className="levelup-icon-button" aria-label="Start a new conversation" title="New chat" onClick={newChat} disabled={isRunning||isRestoring||messages.length===0}>
+        <button type="button" className="levelup-icon-button" aria-label="Start a new conversation" title="New chat" onClick={newChat} disabled={isRunning||isRestoring||(messages.length===0&&!error)}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M15 5h6m-3-3v6"/></svg>
         </button>
         <button type="button" className="levelup-icon-button" aria-label="Minimize chat" title="Minimize" onClick={onMinimize}>
@@ -187,9 +225,9 @@ export function LevelUpChat({session,onExpired,onMinimize}: Props) {
       </select>
     </div>}
     <AssistantRuntimeProvider runtime={runtime}>
-      <Thread/>
+      <Thread starting={isStarting}/>
     </AssistantRuntimeProvider>
-    {error&&<p className="levelup-error" role="alert">{error}</p>}
+    {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>void startNew()} disabled={isRunning}>Retry greeting</button>}</div>}
     {!session&&<p className="levelup-guest-label">Guest mode · Sign in for orders and personal assistance</p>}
   </section>;
 }

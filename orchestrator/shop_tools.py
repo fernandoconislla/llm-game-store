@@ -38,6 +38,7 @@ class AvailabilityArgs(GameArgs):
 
 
 TOOLS = {
+    "get_current_user": (EmptyArgs, "Get the authenticated customer\'s user ID and name from the validated session."),
     "search_games": (SearchArgs, "Search the game catalog and list matching games."),
     "list_games": (ListGamesArgs, "List games sold by the store, with six games per page. Start at page 1 and request subsequent pages to see more."),
     "get_game_details": (GameArgs, "Retrieve information about a game, including its description and price."),

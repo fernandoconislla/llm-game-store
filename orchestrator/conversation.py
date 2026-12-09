@@ -57,9 +57,23 @@ class ConversationManager:
             self._owned(db, identity, cid)
             rows = db.execute("SELECT role,content FROM ai_messages WHERE conversation_id=? ORDER BY ordinal",
                               (cid,)).fetchall()
-            if len(rows) >= MAX_TURNS * 2:
+            if len(rows) + 2 > MAX_TURNS * 2:
                 raise InferenceError(409, "TURN_LIMIT", "Start a new conversation.")
             return [dict(row) for row in rows]
+
+    def start(self, identity, greeting):
+        """Persist an LLM-generated assistant message as turn one."""
+        with self.transaction() as db:
+            self._verify(db, identity)
+            self._capacity(db, identity)
+            stamp = datetime.now(timezone.utc).isoformat()
+            cid = uuid4().hex
+            db.execute("INSERT INTO ai_conversations(id,user_id,created_at) VALUES(?,?,?)",
+                       (cid, identity[0], stamp))
+            db.execute("""INSERT INTO ai_messages
+                (conversation_id,ordinal,role,content,created_at) VALUES(?,?,?,?,?)""",
+                       (cid, 1, "assistant", greeting, stamp))
+            return cid
 
     def append(self, identity, cid, expected, message, reply):
         return self._record(identity, cid, expected, message, lambda db, cid: reply)[0]
@@ -80,7 +94,7 @@ class ConversationManager:
             else:
                 self._owned(db, identity, cid)
             count = db.execute("SELECT COUNT(*) FROM ai_messages WHERE conversation_id=?", (cid,)).fetchone()[0]
-            if count != expected or count >= MAX_TURNS * 2:
+            if count != expected or count + 2 > MAX_TURNS * 2:
                 raise InferenceError(409, "CONVERSATION_CHANGED", "Conversation changed. Retry your message.")
             reply = operation(db, cid)
             db.executemany("INSERT INTO ai_messages(conversation_id,ordinal,role,content,created_at) VALUES(?,?,?,?,?)",
@@ -91,9 +105,14 @@ class ConversationManager:
         with self.transaction() as db:
             self._verify(db, identity)
             rows = db.execute("""SELECT c.id,c.created_at,
-                (SELECT content FROM ai_messages WHERE conversation_id=c.id AND ordinal=1) AS title
+                (SELECT content FROM ai_messages WHERE conversation_id=c.id
+                 AND role='user' ORDER BY ordinal LIMIT 1) AS first_user,
+                (SELECT content FROM ai_messages WHERE conversation_id=c.id
+                 AND ordinal=1) AS first_message
                 FROM ai_conversations c WHERE user_id=? ORDER BY created_at DESC""", (identity[0],)).fetchall()
-            return [{"id":r["id"],"created_at":r["created_at"],"title":r["title"][:80]} for r in rows]
+            return [{"id":r["id"],"created_at":r["created_at"],
+                     "title":(r["first_user"] or r["first_message"] or "New conversation")[:80]}
+                    for r in rows]
 
     def detail(self, identity, cid):
         with self.transaction() as db:
