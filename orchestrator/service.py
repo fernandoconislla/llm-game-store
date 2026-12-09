@@ -49,7 +49,7 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
 
 
 class LevelUpOrchestrator:
-    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None):
+    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, prompt_store=None):
         self.history = history
         self.rag = rag
         self.shop_reads = shop_reads
@@ -57,6 +57,7 @@ class LevelUpOrchestrator:
         # Temporary authenticated-agent A/B mode, never applied to guest chat.
         self.tool_experiment = os.getenv("LEVELUP_TOOL_EXPERIMENT", "off").lower() == "minimal" and bool(native_tools and shop_reads)
         self.refund_chat = refund_chat
+        self.prompt_store = prompt_store
         self.inference = inference or OllamaClient()
         self.inference_factory = inference_factory
         self.lock = asyncio.Lock()
@@ -143,6 +144,14 @@ class LevelUpOrchestrator:
     async def _infer(self, identity, model_history, message, hits, *, inference=None):
         inference = inference or self.inference
         prompt = TOOL_EXPERIMENT_PROMPT if self.tool_experiment else SYSTEM_PROMPT
+        if self.prompt_store is not None:
+            try:
+                prompt, source = await run_in_threadpool(self.prompt_store.current, identity)
+            except PermissionError as exc:
+                raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
+            # Retain experiment prompt for default accounts; custom edits take precedence.
+            if source == "default" and self.tool_experiment:
+                prompt = TOOL_EXPERIMENT_PROMPT
         messages, sources = build_messages(model_history, message, hits, prompt)
         try:
             async with asyncio.timeout(INFERENCE_SECONDS):
