@@ -35,9 +35,9 @@ def ask(client, headers, message, **kwargs):
 
 def test_live_search_details_and_stock_in_one_chat(client):
     headers = login(client, "alice")
-    result = ask(client, headers, "/search Nightreign")
+    result = ask(client, headers, "/search Portal")
     cid = result["conversation_id"]
-    card, = client.get("/api/games", params={"q": "Nightreign"}).json()
+    card, = client.get("/api/games", params={"q": "Portal"}).json()
     id = card["id"]
     assert card["title"] in result["message"] and f"ID {id}" in result["message"]
     details = ask(client, headers, f"/game {id}", conversation_id=cid)
