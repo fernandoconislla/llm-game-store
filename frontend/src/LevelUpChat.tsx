@@ -190,6 +190,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
     if(!session||runningRef.current||isRestoring)return;
     autoStarted.current=true;
     runningRef.current=true;setIsRunning(true);setIsStarting(true);setError('');
+    sendSync(undefined,[],true);
     const controller=new AbortController();pending.current=controller;
     try{
       const reply=await request<ChatReply>('/api/ai/conversations',{
@@ -205,6 +206,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
       if(!controller.signal.aborted){
         if(e instanceof ApiError&&e.status===401)onExpired();
         setError(e instanceof Error?e.message:'Could not start the conversation.');
+        sendSync(undefined,[]);
       }
     }finally{
       if(pending.current===controller)pending.current=null;
@@ -239,7 +241,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
       if(session){
         conversationRef.current=reply.conversation_id;
         setConversation(reply.conversation_id);
-        if(!conversationRef.current||conversationRef.current!==reply.conversation_id)void loadHistory();
+        // History was loaded when the conversation was created; avoid per-message polling.
       }
       sendSync(reply.conversation_id||conversationRef.current,updated);
     }catch(e){
@@ -252,7 +254,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
       if(pending.current===controller)pending.current=null;
       runningRef.current=false;setIsRunning(false);
     }
-  },[session?.token,isRestoring,loadHistory,onExpired,sendSync]);
+  },[session?.token,isRestoring,onExpired,sendSync]);
   const restore=async (conversationId:string)=>{
     if(!session||!conversationId||runningRef.current||isRestoring)return;
     setIsRestoring(true);setError('');
