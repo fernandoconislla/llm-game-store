@@ -205,14 +205,14 @@ def test_live_catalog_lookup_can_chain_to_inventory(client):
         if counter == 2:
             game = result["games"][0]
             assert "Grand" in game["title"]
-            return model(call("check_availability", game_id=game["game_id"], platform="PS5"))
+            return model(call("check_availability", game_id=game["game_id"], platform="PC"))
         assert "tools" in payload  # model remains free to request additional tools
-        assert result["offers"][0]["platform"] == "PS5"
+        assert result["offers"][0]["platform"] == "PC"
         assert isinstance(result["offers"][0]["available"], int)
         return model(content="The PS5 edition is available.")
 
     with mock_transport(handler):
-        result = client.post("/api/ai/chat", headers=auth, json={"message": "Is Grand available for PS5?"})
+        result = client.post("/api/ai/chat", headers=auth, json={"message": "Is Grand available for PC?"})
     assert result.status_code == 200
     assert counter == 3
 
