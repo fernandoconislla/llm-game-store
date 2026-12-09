@@ -2,7 +2,7 @@ import { LevelUpChat } from './LevelUpChat';
 import { OllamaLab } from './OllamaLab';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { request, coverUrl, day, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type LibraryItem, type Order, type RefundState } from './api';
+import { request, coverUrl, day, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type Order, type RefundState } from './api';
 import './styles.css';
 
 type Session={token:string; account:Account};
@@ -87,7 +87,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
     <div className="offers">{game.offers.map(o=><div className="offer" key={o.platform}><strong>{o.platform}</strong><span>{o.available>0?'In stock':'Out of stock'}</span><strong className="price">{price(o.price)}</strong>
       {!game.purchased&&!order&&o.available>0&&(confirm===o.platform?<div className="actions"><button disabled={!!pending} onClick={()=>void purchase(o.platform)}>{pending?'Placing order…':'Confirm demo purchase'}</button><button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button></div>:<button disabled={!!pending} onClick={()=>session?setConfirm(o.platform):onLogin()}>{session?'Buy (demo)':'Sign in to buy'}</button>)}
     </div>)}</div>
-    {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/orders">View your order →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/library">View your library →</a></p>:<p>Demo purchases only. No actual payment required.</p>}
+    {order?<p className="notice" role="status">Order #{order.id} placed. <a href="#/orders">View your order →</a></p>:game.purchased?<p className="notice">Purchased. <a href="#/orders">View your order →</a></p>:<p>Demo purchases only. No actual payment required.</p>}
     {error&&<ErrorNotice error={error}/>}
   </div></section>}</Resource></>;
 }
@@ -110,7 +110,7 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
     } catch(e) { if(!c.signal.aborted)setError(message(e)); }
     finally { if(!c.signal.aborted)setPending(false); }
   }
-  return <section className="auth-panel"><span className="eyebrow">YOUR ACCOUNT</span><h1>Sign in</h1><p>Access your orders, game library and LevelUp.</p>
+  return <section className="auth-panel"><span className="eyebrow">YOUR ACCOUNT</span><h1>Sign in</h1><p>Access your purchases, activation keys and LevelUp.</p>
     <form className="field-stack" onSubmit={e=>void submit(e)}>
       <label>Email<input type="email" autoComplete="username" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Password<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label>
@@ -187,11 +187,20 @@ function RefundControls({session,order,onExpired,onRefund}:{session:Session;orde
 }
 function Orders({session,revision,onExpired,onRefund}:{session:Session;revision:number;onExpired:AuthRequired;onRefund:()=>void}) {
   const resource=useResource<Order[]>('/api/orders',session.token,revision,onExpired);
-  return <section><span className="eyebrow">YOUR ACCOUNT</span><h1>Orders</h1><Resource resource={resource} label="orders">{orders=>orders.length?<div className="list-stack">{orders.map(order=><article className="list-card" key={order.id}><div className="list-heading"><h2>Order #{order.id}</h2><span className="price">{price(order.total)}</span></div><p>{day(order.created_at)}</p><ul>{order.items.map((item,i)=><li key={i}><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span></li>)}</ul><RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/></article>)}</div>:<p className="notice">You haven’t placed any orders yet.</p>}</Resource></section>;
-}
-function Library({session,revision,onExpired}:{session:Session;revision:number;onExpired:AuthRequired}) {
-  const resource=useResource<LibraryItem[]>('/api/library/summary',session.token,revision,onExpired);
-  return <section><span className="eyebrow">YOUR COLLECTION</span><h1>Library</h1><Resource resource={resource} label="library">{games=>games.length?<div className="list-stack">{games.map((game,i)=><article className="list-card library-card" key={game.order_id+'-'+game.game_id+'-'+i}><Cover game={game}/><div><h2><a href={'#/games/'+game.game_id}>{game.title}</a></h2><p>{game.platform} · Purchased {day(game.purchased_at)}</p><LicenseReveal session={session} order={game.order_id} game={game.game_id} initialReveal={game.first_revealed_at} onExpired={onExpired}/></div></article>)}</div>:<p className="notice">No games in your library yet.</p>}</Resource></section>;
+  return <section><span className="eyebrow">PURCHASE HISTORY</span><h1>Orders</h1>
+    <p>Review your purchases, reveal activation keys and request refunds from the same place.</p>
+    <Resource resource={resource} label="orders">{orders=>orders.length?<div className="list-stack">{orders.map(order=><article className="list-card" key={order.id}>
+      <div className="list-heading"><h2>Order #{order.id}</h2><span className="price">{price(order.total)}</span></div>
+      <p>{day(order.created_at)} · {order.refunded_at?'Refunded':'Purchased'}</p>
+      <ul>{order.items.map((item,i)=><li key={i}>
+        <div className="order-item-details"><a href={'#/games/'+item.game_id}>{item.title}</a> <span>· {item.platform} · {price(item.price)}</span></div>
+        {order.refunded_at?<p className="ollama-lab-note">License unavailable — order refunded.</p>:
+          <LicenseReveal key={order.id+'-'+item.game_id} session={session} order={order.id}
+            game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired}/>}
+      </li>)}</ul>
+      <RefundControls session={session} order={order} onExpired={onExpired} onRefund={onRefund}/>
+    </article>)}</div>:<p className="notice">You haven’t placed any orders yet.</p>}</Resource>
+  </section>;
 }
 function AccountDetails({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   const resource=useResource<AccountProfile>('/api/me',session.token,0,onExpired);
@@ -308,12 +317,12 @@ function App(){
   const [revision,setRevision]=useState(0);
   const [chatOpen,setChatOpen]=useState(standalone||location.hash==='#/levelup');
   const returnRoute=useRef(landingRoute);
-  useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
+  useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}if(location.hash==='#/library'){location.replace('#/orders');return;}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
   const onExpired=useCallback(()=>{setSession(null);notifySessionChange();if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
-  const accountSection=['#/orders','#/library','#/account'].includes(route);
-  const nav=[['#/','Store'],['#/library','Library'],['#/orders','Orders']];
+  const accountSection=['#/orders','#/account'].includes(route);
+  const nav=[['#/','Store'],['#/orders','Orders']];
   function signedIn(value:Session){discardLegacyTokens();setSession(value);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
   async function signOut(){
     try { await request<{status:string}>('/api/auth/logout',{body:{}}); }
@@ -339,7 +348,7 @@ function App(){
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/account'?<AccountDetails key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'?<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
-      :<Library key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
+      :<Orders key={session.account.id} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)}/>
       :<Store session={session} revision={revision} onExpired={onExpired}/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Educational lab · Simulated purchases</span></footer>
     <aside className="floating-chat" aria-label="LevelUp assistant">
