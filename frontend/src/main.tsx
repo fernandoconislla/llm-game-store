@@ -483,6 +483,11 @@ function App(){
     catch{ /* The menu still works when storage is unavailable. */ }
   },[scenarioMenuOpen]);
   const [activeScenario,setActiveScenario]=useState<ScenarioId|undefined>(()=>scenarioFromHash(location.hash)?.id);
+  const [activeConversation,setActiveConversation]=useState<{id?:string;scenarioId?:ScenarioId}>({});
+  const onConversationChange=useCallback((id:string|undefined,scenarioId:ScenarioId|undefined)=>{
+    setActiveConversation(previous=>previous.id===id&&previous.scenarioId===scenarioId?previous:{id,scenarioId});
+  },[]);
+  useEffect(()=>setActiveConversation({}),[session?.token]);
   const selectionCounter=useRef(0);
   const [scenarioActivation,setScenarioActivation]=useState<{id:ScenarioId;seq:number;force:boolean}|undefined>(()=>{
     const initial=scenarioFromHash(location.hash);
@@ -553,7 +558,7 @@ function App(){
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Retry session</button>
     </div>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
-    {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
@@ -564,7 +569,7 @@ function App(){
       </div>
     </div>
     <aside className="floating-chat" aria-label="LevelUp assistant">
-      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={setActiveScenario}/></div>
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={setActiveScenario} onConversationChange={onConversationChange}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
     </aside>
   </>;
