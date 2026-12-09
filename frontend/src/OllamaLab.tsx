@@ -24,7 +24,7 @@ function formatted(value:unknown):string {
   return value===undefined?'No response yet.':JSON.stringify(value,null,2);
 }
 export function OllamaLab({token,onExpired}:Props) {
-  const [tab,setTab]=useState<'repeater'|'trace'>('repeater');
+  const [tab,setTab]=useState<'repeater'|'trace'|'prompt'>('repeater');
   const [body,setBody]=useState(DEFAULT_BODY);
   const [response,setResponse]=useState<unknown>();
   const [status,setStatus]=useState<number|null>(null);
@@ -34,6 +34,11 @@ export function OllamaLab({token,onExpired}:Props) {
   const [traces,setTraces]=useState<Trace[]>([]);
   const [selected,setSelected]=useState<string>('');
   const [round,setRound]=useState(0);
+  const [promptText,setPromptText]=useState('');
+  const [savedPrompt,setSavedPrompt]=useState('');
+  const [promptSource,setPromptSource]=useState<'default'|'custom'>('default');
+  const [promptBusy,setPromptBusy]=useState(false);
+  const [promptNotice,setPromptNotice]=useState('');
   async function refresh() {
     try{
       const data=await request<{traces:Trace[]}>('/api/ai/debug/traces',{token});
@@ -50,6 +55,39 @@ export function OllamaLab({token,onExpired}:Props) {
     const timer=setInterval(()=>void refresh(),3500);
     return()=>clearInterval(timer);
   },[tab,token]);
+  async function loadPrompt(){
+    setPromptBusy(true);setError('');setPromptNotice('');
+    try{
+      const data=await request<{content:string;source:'default'|'custom'}>('/api/ai/debug/system-prompt',{token});
+      setPromptText(data.content);setSavedPrompt(data.content);setPromptSource(data.source);
+    }catch(e){
+      if(e instanceof ApiError&&e.status===401)onExpired();
+      else setError(e instanceof Error?e.message:'Could not load system prompt.');
+    }finally{setPromptBusy(false)}
+  }
+  useEffect(()=>{
+    if(tab==='prompt')void loadPrompt();
+  },[tab,token]);
+  async function changePrompt(restore:boolean){
+    if(promptBusy)return;
+    if(restore&&!window.confirm('Restore the default LevelUp system prompt for this account?'))return;
+    setPromptBusy(true);setError('');setPromptNotice('');
+    try{
+      const response=await fetch('/api/ai/debug/system-prompt',{
+        method:restore?'DELETE':'PUT',
+        headers:{'Authorization':'Bearer '+token,...(restore?{}:{'Content-Type':'application/json'})},
+        ...(restore?{}:{body:JSON.stringify({content:promptText})})
+      });
+      const data=await response.json() as {content?:string;source?:'default'|'custom';message?:string};
+      if(!response.ok)throw new ApiError(response.status,data.message||'Could not update system prompt.');
+      if(typeof data.content!=='string'||!data.source)throw new Error('Invalid server response.');
+      setPromptText(data.content);setSavedPrompt(data.content);setPromptSource(data.source);
+      setPromptNotice(restore?'Default system prompt restored.':'System prompt saved. New LevelUp messages will use it.');
+    }catch(e){
+      if(e instanceof ApiError&&e.status===401)onExpired();
+      else setError(e instanceof Error?e.message:'Could not update system prompt.');
+    }finally{setPromptBusy(false)}
+  }
   async function send(){
     if(busy)return;
     let payload:unknown;
@@ -109,9 +147,22 @@ export function OllamaLab({token,onExpired}:Props) {
     <div className="ollama-lab-tabs" role="tablist">
       <button type="button" role="tab" aria-selected={tab==='repeater'} className={tab==='repeater'?'active':'secondary'} onClick={()=>{setTab('repeater');setError('');setCopied('')}}>Repeater</button>
       <button type="button" role="tab" aria-selected={tab==='trace'} className={tab==='trace'?'active':'secondary'} onClick={()=>{setTab('trace');setError('');setCopied('')}}>Chat Trace</button>
+      <button type="button" role="tab" aria-selected={tab==='prompt'} className={tab==='prompt'?'active':'secondary'} onClick={()=>{setTab('prompt');setError('');setCopied('')}}>System Prompt</button>
     </div>
     {error&&<p className="notice error" role="alert">{error}</p>}
-    {tab==='repeater'?<>
+    {tab==='prompt'?<div className="ollama-lab-pane ollama-lab-prompt-pane">
+      <div className="ollama-lab-pane-heading"><h2>LevelUp System Prompt</h2><span>{promptSource==='custom'?'CUSTOM':'DEFAULT'}</span></div>
+      <p className="ollama-lab-note">Edit the instructions sent as the system message for your signed-in LevelUp chats. Saved per account and retained after restart. This does not change guest chat, other accounts, or the Repeater request body.</p>
+      <label htmlFor="levelup-system-prompt">System prompt</label>
+      <textarea id="levelup-system-prompt" spellCheck={false} value={promptText} disabled={promptBusy} onChange={e=>{setPromptText(e.target.value);setPromptNotice('')}} rows={14}/>
+      <div className="actions">
+        <button type="button" disabled={promptBusy||!promptText.trim()||new TextEncoder().encode(promptText).length>8192||promptText===savedPrompt} onClick={()=>void changePrompt(false)}>{promptBusy?'Working…':'Save system prompt'}</button>
+        <button type="button" className="secondary" disabled={promptBusy||promptSource==='default'&&promptText===savedPrompt} onClick={()=>void changePrompt(true)}>Restore default</button>
+        <button type="button" className="secondary" disabled={promptBusy} onClick={()=>void loadPrompt()}>Discard changes</button>
+      </div>
+      {promptNotice&&<p className="notice" role="status">{promptNotice}</p>}
+      <p className="ollama-lab-note">Changes apply to subsequent LevelUp inference requests. Existing Chat Trace captures and earlier conversation messages remain unchanged.</p>
+    </div>:tab==='repeater'?<>
       <p className="ollama-lab-note">Target: configured Ollama server · POST /api/chat. Headers are handled by FastAPI. The default body reproduces the successful one-tool test; this panel does not execute tool functions or access SQLite.</p>
       <div className="ollama-lab-columns">
         <div className="ollama-lab-pane">
