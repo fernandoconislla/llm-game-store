@@ -31,6 +31,11 @@ class ChatRequest(BaseModel):
         return value.strip()
 
 
+class SystemPromptRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    content: str = Field(min_length=1, max_length=8192)
+
+
 class GuestTurn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     role: str = Field(pattern="^(user|assistant)$")
@@ -53,9 +58,10 @@ class ChatResponse(BaseModel):
     llm_trace: list[dict[str, Any]] | None = None
 
 
-def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, trace_store=None) -> APIRouter:
+def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, trace_store=None, prompt_store=None) -> APIRouter:
     router = APIRouter(prefix="/api/ai", tags=["LevelUp"])
-    orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools, refund_chat=refund_chat, inference_factory=inference_factory)
+    orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools, refund_chat=refund_chat, inference_factory=inference_factory,
+                                   prompt_store=prompt_store)
     trace_store = trace_store if trace_store is not None else TraceStore()
 
     def error(exc):
@@ -107,6 +113,36 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
     def clear_debug_traces(identity=Depends(auth_dependency)):
         trace_store.clear(identity)
         return Response(status_code=204)
+
+    if prompt_store is not None:
+        @router.get("/debug/system-prompt")
+        def get_system_prompt(identity=Depends(auth_dependency)):
+            try:
+                content, source = prompt_store.current(identity)
+                return JSONResponse(content={"content": content, "source": source},
+                                    headers={"Cache-Control": "no-store"})
+            except PermissionError:
+                return error(InferenceError(401, "UNAUTHORIZED", "Sign in to continue"))
+
+        @router.put("/debug/system-prompt")
+        def save_system_prompt(data: SystemPromptRequest, identity=Depends(auth_dependency)):
+            try:
+                content, source = prompt_store.save(identity, data.content)
+                return JSONResponse(content={"content": content, "source": source},
+                                    headers={"Cache-Control": "no-store"})
+            except ValueError as exc:
+                return error(InferenceError(400, "INVALID_SYSTEM_PROMPT", str(exc)))
+            except PermissionError:
+                return error(InferenceError(401, "UNAUTHORIZED", "Sign in to continue"))
+
+        @router.delete("/debug/system-prompt")
+        def reset_system_prompt(identity=Depends(auth_dependency)):
+            try:
+                content, source = prompt_store.reset(identity)
+                return JSONResponse(content={"content": content, "source": source},
+                                    headers={"Cache-Control": "no-store"})
+            except PermissionError:
+                return error(InferenceError(401, "UNAUTHORIZED", "Sign in to continue"))
 
     @router.post("/debug/repeater")
     async def debug_repeater(data: dict[str, Any], identity=Depends(auth_dependency)):
