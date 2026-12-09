@@ -183,12 +183,13 @@ function LicenseReveal({session,order,game,initialReveal,onExpired}:{session:Ses
       if(!controller.signal.aborted)setWaiting(false);
     }
   }
-  return <section className="order-license" aria-label="Activation key">
+  return <section className="order-license" data-key-state={firstReveal?'revealed':'sealed'} aria-label="Activation key">
     <div className="order-license-info">
-      <div className="order-license-symbol" aria-hidden="true">⌁</div>
+      <div className="order-license-symbol" aria-hidden="true">{firstReveal?'✓':'⌁'}</div>
       <div className="order-license-label">
-        <strong>Activation key</strong>
-        <span>{firstReveal?'Revealed on '+day(firstReveal):'Not revealed yet'}</span>
+        <div className="order-license-heading"><strong>Activation key</strong><span className="order-key-state">{firstReveal?'KEY REVEALED':'KEY NOT REVEALED'}</span></div>
+        <span>{firstReveal?'First revealed on '+day(firstReveal):'The activation key is still sealed.'}</span>
+        <span className="order-license-policy">{firstReveal?'Automatic refunds are no longer available.':'Revealing the key removes automatic refund eligibility.'}</span>
       </div>
       {!confirmReveal&&<button type="button" className="secondary order-license-toggle" disabled={waiting} aria-expanded={!!keys} onClick={()=>void toggle()}>{waiting?'Loading…':keys?'Hide key':firstReveal?'Show key':'Reveal key'}</button>}
     </div>
