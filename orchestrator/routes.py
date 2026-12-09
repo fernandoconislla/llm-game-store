@@ -4,7 +4,7 @@ import os
 import json
 import httpx
 from .trace_store import TraceStore
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -172,13 +172,33 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
 
     if prompt_store is not None:
         @router.get("/debug/system-prompt")
-        def get_system_prompt(identity=Depends(auth_dependency)):
+        def get_system_prompt(
+            conversation_id: Annotated[str | None, Query(pattern=r"^[0-9a-f]{32}$")] = None,
+            identity=Depends(auth_dependency),
+        ):
+            """Show the prompt actually used by the selected owned conversation.
+
+            Scenario chats use an immutable snapshot. Normal chats use the
+            current account prompt, which can change between inference turns.
+            """
             try:
                 content, source = prompt_store.current(identity)
-                return JSONResponse(content={"content": content, "source": source},
-                                    headers={"Cache-Control": "no-store"})
+                scenario_id = None
+                if conversation_id is not None:
+                    scenario_id, snapshot = history.scenario_context(identity, conversation_id)
+                    if scenario_id is not None:
+                        if snapshot is None:
+                            raise InferenceError(409, "SCENARIO_PROMPT_UNAVAILABLE",
+                                                 "The scenario prompt snapshot is unavailable.")
+                        content, source = snapshot, "scenario"
+                return JSONResponse(content={
+                    "content": content, "source": source, "scenario_id": scenario_id,
+                    "conversation_id": conversation_id, "editable": source != "scenario",
+                }, headers={"Cache-Control": "no-store"})
             except PermissionError:
                 return error(InferenceError(401, "UNAUTHORIZED", "Sign in to continue"))
+            except InferenceError as exc:
+                return error(exc)
 
         @router.put("/debug/system-prompt")
         def save_system_prompt(data: SystemPromptRequest, identity=Depends(auth_dependency)):
