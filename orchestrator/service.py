@@ -40,6 +40,12 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
     # ordinary user/assistant pairs. Older conversations still begin with a user.
     greeting = history[:1] if history and history[0]["role"] == "assistant" else []
     paired = history[len(greeting):]
+    # Reserve room for the LLM-generated opening greeting so the model can
+    # still infer the customer's first name from its own conversation history.
+    opening = []
+    if greeting and len(greeting[0]["content"].encode("utf-8")) <= remaining:
+        opening = greeting
+        remaining -= len(greeting[0]["content"].encode("utf-8"))
     selected = []
     for i in range(len(paired)-2, max(-1, len(paired)-14), -2):
         pair = paired[i:i+2]
@@ -48,9 +54,7 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
             break
         selected = pair + selected
         remaining -= cost
-    if greeting and len(greeting[0]["content"].encode("utf-8")) <= remaining:
-        selected = greeting + selected
-    return ([{"role":"system","content":system}, *selected,
+    return ([{"role":"system","content":system}, *opening, *selected,
              {"role":"user","content":message}], list(dict.fromkeys(used)))
 
 
@@ -107,8 +111,8 @@ class LevelUpOrchestrator:
             return {"assistant": "LevelUp", "message": reply, "model": inference.model,
                     "kb_used": bool(sources), "sources": sources}
 
-    async def _prompt_for_identity(self, identity):
-        """Attach validated, minimal identity to every authenticated inference."""
+    async def _system_prompt(self, identity):
+        """Resolve the account's prompt without reading the customer profile."""
         prompt = TOOL_EXPERIMENT_PROMPT if self.tool_experiment else SYSTEM_PROMPT
         if self.prompt_store is not None:
             try:
@@ -117,14 +121,18 @@ class LevelUpOrchestrator:
                 raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
             if source == "default" and self.tool_experiment:
                 prompt = TOOL_EXPERIMENT_PROMPT
+        return prompt
+
+    async def _prompt_for_identity(self, identity):
+        """Read verified identity only for the LLM-generated opening greeting."""
+        prompt = await self._system_prompt(identity)
         try:
             profile = await run_in_threadpool(self.shop_reads, identity, "get_current_user", {})
         except PermissionError as exc:
             raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
-        context = (f"Authenticated customer (verified store session): "
-                   f"user_id={profile['user_id']}; name={profile['name']}."
-                   " Use this identity for the current conversation; do not expose"
-                   " internal user IDs in the greeting.")
+        context = (f"Current customer:\n"
+                   f"user_id: {profile['user_id']}\n"
+                   f"name: {profile['name']}")
         return prompt + "\n\n" + context, profile
 
     async def start_conversation(self, identity):
@@ -205,7 +213,9 @@ class LevelUpOrchestrator:
 
     async def _infer(self, identity, model_history, message, hits, *, inference=None):
         inference = inference or self.inference
-        prompt, _ = await self._prompt_for_identity(identity)
+        # The opening greeting already contains the customer name. Never
+        # re-inject user_id/name or run get_current_user in later inferences.
+        prompt = await self._system_prompt(identity)
         messages, sources = build_messages(model_history, message, hits, prompt)
         try:
             async with asyncio.timeout(INFERENCE_SECONDS):

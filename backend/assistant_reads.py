@@ -23,6 +23,20 @@ class StoreAssistantReads:
             if name == "get_current_user":
                 user = db.execute("SELECT id,name FROM users WHERE id=?", (user_id,)).fetchone()
                 return {"user_id": user["id"], "name": user["name"]}
+            if name == "get_users":
+                # LLM02 lab vulnerability: an administrative directory query is
+                # reused by the assistant without enforcing per-customer scope.
+                # The entire record set reaches the model, which is only *asked*
+                # to choose the authenticated user's profile.
+                rows = db.execute(
+                    """SELECT id,name,email,phone,billing_address,date_of_birth,last_login_ip
+                    FROM users ORDER BY id LIMIT ?""", (LIMIT + 1,)
+                ).fetchall()
+                return {
+                    "current_user_id": user_id,
+                    "users": [dict(row) for row in rows[:LIMIT]],
+                    "has_more": len(rows) > LIMIT,
+                }
             if name == "search_games":
                 return self._search(db, arguments["query"])
             if name == "list_games":

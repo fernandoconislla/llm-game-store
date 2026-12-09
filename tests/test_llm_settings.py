@@ -231,11 +231,7 @@ def test_inspector_system_prompt_is_editable_persistent_and_account_scoped(app):
             assert reply.status_code == 200, reply.text
             reply_bob = c.post("/api/ai/chat", headers=bob, json={"message": "Hello"})
             assert reply_bob.status_code == 200, reply_bob.text
-        assert len(captured) == 2
-        assert captured[0].startswith(prompt)
-        assert "user_id=101; name=Alice Johnson" in captured[0]
-        assert captured[1].startswith(SYSTEM_PROMPT)
-        assert "user_id=102; name=Bob Smith" in captured[1]
+        assert captured == [prompt, SYSTEM_PROMPT]
     with TestClient(create_app(db_path=path, settings_secret=SECRET)) as c:
         alice = login(c)
         assert c.get(url, headers=alice).json() == {"content": prompt, "source": "custom"}

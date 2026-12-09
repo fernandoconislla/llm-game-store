@@ -44,8 +44,8 @@ def test_real_transport_contract(client):
         assert body["model"] == "mistral:7b"
         assert body["stream"] is False
         assert body["messages"][0]["role"] == "system"
-        assert body["messages"][0]["content"].startswith(SYSTEM_PROMPT)
-        assert "user_id=101; name=Alice Johnson" in body["messages"][0]["content"]
+        assert body["messages"][0]["content"] == SYSTEM_PROMPT
+        assert "Current customer:" not in body["messages"][0]["content"]
         assert body["messages"][1] == {"role": "user", "content": "Recommend an RPG."}
         assert len(body["messages"]) == 2
         assert "tools" not in body

@@ -68,7 +68,7 @@ def test_greeting_is_real_model_output_and_first_persisted_message(client):
             assert len(payload["messages"]) == 2
             system, instruction = payload["messages"]
             assert system["role"] == "system"
-            assert "user_id=101; name=Alice Johnson" in system["content"]
+            assert "Current customer:\nuser_id: 101\nname: Alice Johnson" in system["content"]
             assert "Refund policy:" in system["content"]
             assert instruction["role"] == "user"
             assert "Start a new conversation now" in instruction["content"]
@@ -76,7 +76,9 @@ def test_greeting_is_real_model_output_and_first_persisted_message(client):
         assert len(sent) == 2
         messages = payload["messages"]
         assert [item["role"] for item in messages] == ["system", "assistant", "user"]
-        assert "user_id=101; name=Alice Johnson" in messages[0]["content"]
+        assert "Current customer:" not in messages[0]["content"]
+        assert "user_id: 101" not in messages[0]["content"]
+        assert "name: Alice Johnson" not in messages[0]["content"]
         assert messages[1]["content"] == "Hola, Alice. Soy LevelUp. ¿En qué puedo ayudarte?"
         assert messages[2]["content"] == "Recomiéndame un juego"
         assert "Start a new conversation now" not in json.dumps(messages)
@@ -115,9 +117,9 @@ def test_greeting_uses_the_current_customer_and_is_isolated(client):
     def handler(request):
         messages = json.loads(request.content)["messages"]
         seen.append(messages)
-        if "user_id=101; name=Alice Johnson" in messages[0]["content"]:
+        if "user_id: 101\nname: Alice Johnson" in messages[0]["content"]:
             return answer("Hola, Alice.")
-        assert "user_id=102; name=Bob Smith" in messages[0]["content"]
+        assert "user_id: 102\nname: Bob Smith" in messages[0]["content"]
         assert "Alice Johnson" not in messages[0]["content"]
         return answer("Hola, Bob.")
 
@@ -149,9 +151,36 @@ def test_custom_prompt_is_respected_for_opening(client):
     def handler(request):
         messages = json.loads(request.content)["messages"]
         assert messages[0]["content"].startswith(custom)
-        assert "user_id=101; name=Alice Johnson" in messages[0]["content"]
+        assert "user_id: 101\nname: Alice Johnson" in messages[0]["content"]
         return answer("Hola, Alice.")
     with mock_ollama(handler):
         response = client.post("/api/ai/conversations", headers=alice, json={})
     assert response.status_code == 201
     assert response.json()["message"] == "Hola, Alice."
+
+def test_only_opening_reads_identity_and_later_turn_keeps_greeting(client):
+    alice = auth(client, "alice")
+    from unittest.mock import patch as mock_patch
+    with mock_ollama(lambda req: answer("Hola, Alice. ¿En qué puedo ayudarte?")):
+        created = client.post("/api/ai/conversations", headers=alice, json={})
+    assert created.status_code == 201
+    cid = created.json()["conversation_id"]
+
+    seen = []
+    def handler(req):
+        payload = json.loads(req.content)
+        seen.append(payload)
+        assert [m["role"] for m in payload["messages"]] == ["system", "assistant", "user"]
+        assert payload["messages"][1]["content"] == "Hola, Alice. ¿En qué puedo ayudarte?"
+        assert "Current customer:" not in payload["messages"][0]["content"]
+        assert "user_id: 101" not in payload["messages"][0]["content"]
+        assert "name: Alice Johnson" not in payload["messages"][0]["content"]
+        return answer("Puedo ayudarte con el catálogo.")
+
+    with mock_patch.object(StoreAssistantReads, "__call__") as reads:
+        with mock_ollama(handler):
+            followup = client.post("/api/ai/chat", headers=alice,
+                                   json={"conversation_id": cid, "message": "¿Qué puedes hacer?"})
+        reads.assert_not_called()
+    assert followup.status_code == 200, followup.text
+    assert len(seen) == 1
