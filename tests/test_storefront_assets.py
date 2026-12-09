@@ -262,3 +262,21 @@ def test_profile_replaces_account_with_personal_navigation_and_readable_fields()
     assert ".profile-nav{" in styles
     assert ".profile-fields{" in styles
     assert "@media(max-width:600px)" in styles
+
+
+
+def test_lab_pages_are_open_without_store_session_but_private_inspector_tabs_are_scoped():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    app = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    inspector = (root / "frontend/src/OllamaLab.tsx").read_text(encoding="utf-8")
+    main = app.split("function App()", 1)[1]
+    assert "route!=='#/ollama-lab' && route!=='#/lab-settings'" in main
+    assert "route==='#/ollama-lab'?<OllamaLab token={session?.token}" in main
+    assert "route==='#/lab-settings'?<LabSettings session={session}" in main
+    assert "Sign in to inspect Ollama" not in main
+    assert "type Props = { token?:string; onExpired:()=>void }" in inspector
+    assert "if(!token){setTraces([]);setSelected('');return;}" in inspector
+    assert "if(!token){setPromptText('');" in inspector
+    assert "Sign in to view traces captured for your account." in inspector
+    assert "Sign in to view or edit your account’s prompt." in inspector
