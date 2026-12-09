@@ -30,9 +30,9 @@ def test_keys_are_absent_from_orders_and_web_library_listing(client):
 
 def test_owner_reveals_a_seeded_license_without_cache(client):
     headers = user_headers(client, "alice")
-    game = client.get("/api/library/summary", headers=headers).json()[0]
+    game = next(x for x in client.get("/api/library/summary", headers=headers).json() if x["game_id"] == 2001)
     url = f"/api/orders/{game['order_id']}/licenses/{game['game_id']}"
-    assert client.get("/api/library", headers=headers).json() == []
+    assert {x["game_id"] for x in client.get("/api/library", headers=headers).json()} == {2002}
     assert client.get(url, headers=headers).status_code == 409
     reveal = client.post(url, headers=headers)
     assert reveal.status_code == 200 and reveal.headers["cache-control"] == "private, no-store"
