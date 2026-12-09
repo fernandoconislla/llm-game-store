@@ -364,3 +364,30 @@ def test_session_restore_failures_do_not_block_public_storefront():
     assert "accountSection?!session?" in app
     assert "if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')" in app
     assert "Unable to verify your session:" not in app
+
+
+
+def test_unknown_hash_routes_render_not_found_without_affecting_supported_routes():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    app = source.split("function App()", 1)[1]
+    view = source.split("function NotFound()", 1)[1].split("const landingRoute=", 1)[0]
+    assert 'id="not-found-title">Page not found</h1>' in view
+    assert 'href="#/">Back to Store' in view
+    assert 'className="not-found-page"' in view
+    assert "route===landingRoute?<Store" in app
+    assert ":<NotFound/>" in app
+    assert "route==='#/ollama-lab'?" in app
+    assert "route==='#/lab-settings'?" in app
+    assert "route==='#/login'?" in app
+    assert "accountSection?!session?" in app
+    assert "route==='#/profile'?" in app
+    assert "route==='#/orders'||orderDetailId?" in app
+    assert 'const id=/^#\\/games\\/(\\d+)$/.exec(route)?.[1]' in app
+    assert 'const orderDetailId=/^#\\/orders\\/(\\d+)$/.exec(route)?.[1]' in app
+    assert "location.replace('#/orders')" in app
+    assert "location.replace('#/profile')" in app
+    assert ".not-found-page{" in styles
+    assert ".not-found-home{" in styles
