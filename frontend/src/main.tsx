@@ -82,7 +82,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       if(!c.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else setError(message(e));}
     } finally { if(!c.signal.aborted)setPending(''); }
   }
-  return <><a className="back" href="#/">← Back to store</a><Resource resource={resource} label="game">{game=><section className="detail">
+  return <><a className="back product-back" href="#/">← Back to store</a><Resource resource={resource} label="game">{game=><section className="detail product-detail-page">
     <Cover key={game.id} game={game}/><div className="game-detail-content">
       <span className="eyebrow">GAME DETAILS</span>
       <h1>{game.title}</h1>
@@ -103,7 +103,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
               <div>
                 <span className="eyebrow">{order?'ORDER CONFIRMED':'YOUR PURCHASE'}</span>
                 <h2 id="game-offer">{order?'Purchase successful':'Already purchased'}</h2>
-                <p>{order?'Your order has been placed successfully.':'You already own this game.'}</p>
+                <p>{order?'Your order is confirmed.':'This game is in your purchases.'}</p>
               </div>
             </div>
             <div className="purchase-success-meta">
@@ -111,7 +111,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
               <strong className="price">{price(order?.total??game.price)}</strong>
             </div>
             {order&&<p className="purchase-order-number">Order #{order.id}</p>}
-            <p className="purchase-next-step">Your activation key is available in Orders. Reveal it there when you're ready.</p>
+            <p className="purchase-next-step">Manage your activation key in Orders.</p>
             <a className="purchase-primary-action" href="#/orders">View order &amp; activation key <span aria-hidden="true">→</span></a>
           </div>
         ) : (
