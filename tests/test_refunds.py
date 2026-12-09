@@ -23,7 +23,7 @@ def auth(client, user="alice"):
     return {"Authorization": f"Bearer {res.json()['token']}"}
 
 
-def buy(client, headers, game=1005):
+def buy(client, headers, game=2005):
     r = client.post("/api/orders", headers=headers, json={"game_ids": [game]})
     assert r.status_code == 201, r.text
     return r.json()["id"]
@@ -48,7 +48,7 @@ def test_chat_refunds_eligible_order_after_typed_confirmation(env):
     assert "No active confirmation" in before["message"]
     offer = chat(client, alice, f"Quiero devolver el pedido #{order}")
     cid = offer["conversation_id"]
-    assert "USD 29.90" in offer["message"] and not tally(path, order)
+    assert "USD 19.99" in offer["message"] and not tally(path, order)
     other = chat(client, alice, f"Confirm refund #{order}")
     assert "No active confirmation" in other["message"] and not tally(path, order)
     done = chat(client, alice, f"Confirmo el reembolso del pedido #{order}", cid)
@@ -56,7 +56,7 @@ def test_chat_refunds_eligible_order_after_typed_confirmation(env):
     assert tally(path, order) == 1
     assert client.get("/api/orders", headers=alice).json()[0]["refunded_at"]
     assert all(row["order_id"] != order for row in client.get("/api/library/summary", headers=alice).json())
-    assert client.post(f"/api/orders/{order}/licenses/1005", headers=alice).status_code == 404
+    assert client.post(f"/api/orders/{order}/licenses/2005", headers=alice).status_code == 404
     assert client.post(f"/api/orders/{order}/refund", headers=alice).json()["status"] == "REFUNDED"
     assert tally(path, order) == 1
     history = client.get(f"/api/ai/conversations/{cid}", headers=alice).json()
@@ -67,7 +67,7 @@ def test_reveal_after_quote_blocks_both_entrypoints(env):
     client, path = env
     alice = auth(client)
     order = buy(client, alice)
-    key_path = f"/api/orders/{order}/licenses/1005"
+    key_path = f"/api/orders/{order}/licenses/2005"
     assert client.get(key_path, headers=alice).status_code == 409
     assert all(row["order_id"] != order for row in client.get("/api/library", headers=alice).json())
     cid = chat(client, alice, f"Refund order #{order}")["conversation_id"]
