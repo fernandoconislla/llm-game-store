@@ -413,7 +413,7 @@ function App(){
     catch { window.alert('Could not sign out. Please retry when the server is available.'); return; }
     setSession(null);notifySessionChange();setChatOpen(true);location.hash=landingRoute;
   }
-  if(restoringSession)return <main className="auth-panel" aria-busy={!restoreFailure}>
+  if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')return <main className="auth-panel" aria-busy={!restoreFailure}>
     <h1>Restoring session</h1>
     {restoreFailure?<><p role="alert">Unable to verify your session: {restoreFailure}</p>
       <button onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1);}}>Retry</button>
@@ -430,7 +430,7 @@ function App(){
         <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
       </a><button className="secondary sign-out-button" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
-    <main>{route==='#/ollama-lab'?(session?<OllamaLab token={session.token} onExpired={onExpired}/>:<section><h1>Sign in to inspect Ollama</h1><p>This diagnostic page contains private system prompts and conversation data.</p><button onClick={onLogin}>Sign in</button></section>):route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    <main>{route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
