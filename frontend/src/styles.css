@@ -445,3 +445,10 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .profile-field{padding:16px 18px;border-right:0!important;border-bottom:1px solid var(--contrast-15)!important}
   .profile-field:last-child{border-bottom:0!important}
 }
+
+
+/* Explicit 404 route, using the same brand colors and primary action as the store. */
+.not-found-page{max-width:620px;margin:clamp(24px,8vh,90px) auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.not-found-page h1{margin:0;font-size:clamp(2rem,5vw,3rem)}
+.not-found-page p{margin:0;max-width:480px;color:var(--contrast-70)}
+.not-found-home{width:fit-content;min-height:46px;margin-top:10px;padding:12px 24px}
