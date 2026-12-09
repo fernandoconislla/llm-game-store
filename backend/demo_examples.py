@@ -3,7 +3,7 @@
 Examples describe a fresh demo installation. Responses may change after
 additional orders are placed or records are customized; no live data is leaked. License keys are illustrative; runtime keys are randomly generated.
 """
-from .demo_data import DEMO_ORDERS, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS, GAME_DETAILS
+from .demo_data import DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS, GAME_DETAILS
 
 ALICE_ID, ALICE_NAME, ALICE_EMAIL = DEMO_USERS[0]
 ALICE_LOGIN_EXAMPLE = {"email": ALICE_EMAIL, "password": DEMO_PASSWORD}
@@ -44,8 +44,11 @@ ALICE_ORDERS_EXAMPLE = [
         "total": sum(_CATALOG[game_id]["price"] for game_id in game_ids),
         "currency": "USD",
         "created_at": placed_at,
+        "refunded_at": None,
+        "investigation_started_at": DEMO_ORDER_STATES.get(order_id, {}).get("investigation_started_at"),
         "items": [
             {
+                "first_revealed_at": DEMO_ORDER_STATES.get(order_id, {}).get("first_revealed_at"),
                 "game_id": game_id,
                 "title": _CATALOG[game_id]["title"],
                 "image": _CATALOG[game_id]["image"],
@@ -68,9 +71,11 @@ ALICE_LIBRARY_EXAMPLE = [
         "purchased_at": placed_at,
     }
     for order_id, game_ids, placed_at in reversed(_alice_seed_orders)
+    if DEMO_ORDER_STATES.get(order_id, {}).get("first_revealed_at")
+    and not DEMO_ORDER_STATES.get(order_id, {}).get("investigation_started_at")
     for game_id in game_ids
 ]
-# Alice already owns 2001. This example purchases a new game.
+# Alice owns 2001, 2002 and 2003. This example purchases a new game.
 ALICE_NEW_ORDER_EXAMPLE = {
     "items": [{"game_id": 2005, "platform": "PC", "quantity": 1}]
 }
