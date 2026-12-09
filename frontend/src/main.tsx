@@ -6,15 +6,17 @@ import { request, coverUrl, day, price, ApiError, type Account, type AccountProf
 import './styles.css';
 
 type Session={token:string; account:Account};
-// A non-sensitive notification key synchronizes state across same-origin tabs.
-// Authentication credentials exist only in the server-managed HttpOnly cookie.
-const SESSION_SIGNAL = 'llm-game-store.session-change';
-function notifySessionChange():void {
-  try { localStorage.setItem(SESSION_SIGNAL, String(Date.now())+':'+Math.random()); } catch { /* Optional sync */ }
+// The JWT persists across reloads and same-origin tabs until expiry or explicit sign-out.
+// This local-only laboratory intentionally uses browser storage; never store production secrets here.
+const AUTH_TOKEN_KEY = 'llm-game-store.auth-token';
+function readAuthToken():string {
+  try { return localStorage.getItem(AUTH_TOKEN_KEY)||''; } catch { return ''; }
 }
-function discardLegacyTokens():void {
-  try { localStorage.removeItem('llm-game-store.auth-token'); } catch { /* Storage disabled */ }
-  try { sessionStorage.removeItem('llm-game-store.auth-token'); } catch { /* Storage disabled */ }
+function storeAuthToken(token:string):void {
+  try { localStorage.setItem(AUTH_TOKEN_KEY,token); } catch { /* Storage unavailable: in-memory only */ }
+}
+function clearAuthToken():void {
+  try { localStorage.removeItem(AUTH_TOKEN_KEY); } catch { /* Storage unavailable */ }
 }
 type AuthRequired=()=>void;
 function message(error:unknown) { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
@@ -141,9 +143,10 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
     const c=new AbortController();controller.current=c;
     setPending(true);setError('');
     try {
-      await request<{status:string}>('/api/auth/web-login',{signal:c.signal,body:{email:demo??email,password:demo?'LLMGameStoreDemo!':password}});
-      const account=await request<Account>('/api/me',{signal:c.signal});
-      if(!c.signal.aborted)onSuccess({token:'',account:{id:account.id,name:account.name,email:account.email}});
+      const login=await request<{token:string;token_type:string;expires_in:number}>('/api/login',{signal:c.signal,body:{email:demo??email,password:demo?'LLMGameStoreDemo!':password}});
+      if(!login.token||login.token_type.toLowerCase()!=='bearer')throw new Error('Invalid authentication response.');
+      const account=await request<Account>('/api/me',{token:login.token,signal:c.signal});
+      if(!c.signal.aborted)onSuccess({token:login.token,account:{id:account.id,name:account.name,email:account.email}});
     } catch(e) { if(!c.signal.aborted)setError(message(e)); }
     finally { if(!c.signal.aborted)setPending(false); }
   }
@@ -341,7 +344,7 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
     setResetBusy(true);setResetStatus('');setResetError('');
     try{
       const response=await fetch('/api/lab/llm/reset-data',{
-        method:'POST',headers:{Accept:'application/json',...operatorHeaders},credentials:'same-origin'
+        method:'POST',headers:{Accept:'application/json',Authorization:'Bearer '+session.token,...operatorHeaders}
       });
       if(!response.ok){
         const result=await response.json().catch(()=>null);
@@ -395,9 +398,9 @@ function App(){
   const [restoreFailure,setRestoreFailure]=useState('');
   const [restoreRetry,setRestoreRetry]=useState(0);
   useEffect(()=>{
-    discardLegacyTokens();
+    // Another tab has signed in, signed out or switched demo accounts.
     const onStorage=(event:StorageEvent)=>{
-      if(event.key!==SESSION_SIGNAL)return;
+      if(event.key!==AUTH_TOKEN_KEY&&event.key!==null)return;
       setSession(null);
       setRestoreFailure('');
       setRestoringSession(true);
@@ -408,16 +411,24 @@ function App(){
   },[]);
   useEffect(()=>{
     const controller=new AbortController();
-    request<Account>('/api/me',{signal:controller.signal})
+    const token=readAuthToken();
+    if(!token){
+      setSession(null);
+      setRestoreFailure('');
+      setRestoringSession(false);
+      return()=>controller.abort();
+    }
+    request<Account>('/api/me',{token,signal:controller.signal})
       .then(account=>{
-        if(controller.signal.aborted)return;
-        setSession({token:'',account:{id:account.id,name:account.name,email:account.email}});
+        if(controller.signal.aborted||readAuthToken()!==token)return;
+        setSession({token,account:{id:account.id,name:account.name,email:account.email}});
         setRestoreFailure('');
         setRestoringSession(false);
       })
       .catch(error=>{
-        if(controller.signal.aborted)return;
+        if(controller.signal.aborted||readAuthToken()!==token)return;
         if(error instanceof ApiError&&error.status===401){
+          clearAuthToken();
           setSession(null);
           setRestoreFailure('');
           setRestoringSession(false);
@@ -436,17 +447,16 @@ function App(){
   const [chatOpen,setChatOpen]=useState(true);
   const returnRoute=useRef(landingRoute);
   useEffect(()=>{const listener=()=>{if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}if(location.hash==='#/library'){location.replace('#/orders');return;}if(location.hash==='#/account'){location.replace('#/profile');return;}setRoute(pageRoute());};listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
-  const onExpired=useCallback(()=>{setSession(null);notifySessionChange();if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
+  const onExpired=useCallback(()=>{clearAuthToken();setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Store'],['#/orders','Orders']];
-  function signedIn(value:Session){discardLegacyTokens();setSession(value);setRestoreFailure('');setRestoringSession(false);notifySessionChange();location.hash=returnRoute.current;returnRoute.current=landingRoute;}
-  async function signOut(){
-    try { await request<{status:string}>('/api/auth/logout',{body:{}}); }
-    catch { window.alert('Could not sign out. Please retry when the server is available.'); return; }
-    setSession(null);setRestoreFailure('');notifySessionChange();setChatOpen(true);location.hash=landingRoute;
+  function signedIn(value:Session){storeAuthToken(value.token);setSession(value);setRestoreFailure('');setRestoringSession(false);location.hash=returnRoute.current;returnRoute.current=landingRoute;}
+  function signOut(){
+    // JWT logout is client-side; the backend cannot revoke individual issued tokens.
+    clearAuthToken();setSession(null);setRestoreFailure('');setChatOpen(true);location.hash=landingRoute;
   }
   if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')return <main className="auth-panel" aria-busy="true">
     <h1>Restoring session</h1>
@@ -460,13 +470,13 @@ function App(){
       <div className="account-actions">{session?<><a className="profile-nav" href="#/profile" aria-current={route==='#/profile'?'page':undefined} title="View your profile">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
         <span className="profile-nav-label"><strong>{session.account.name}</strong><small>Profile</small></span>
-      </a><button className="secondary sign-out-button" onClick={()=>void signOut()}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      </a><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
     <main>{restoreFailure&&<div className="notice error session-restore-warning" role="alert">
       <span>Could not verify your account session: {restoreFailure}. Public pages remain available; sign in to access orders and profile.</span>
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Retry session</button>
     </div>}
-    {route==='#/ollama-lab'?<OllamaLab authenticated={session!==null} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{setSession(null);notifySessionChange();setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
