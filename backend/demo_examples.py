@@ -48,6 +48,7 @@ ALICE_ORDERS_EXAMPLE = [
             {
                 "game_id": game_id,
                 "title": _CATALOG[game_id]["title"],
+                "image": _CATALOG[game_id]["image"],
                 "price": _CATALOG[game_id]["price"],
                 "platform": "PC",
             }

@@ -271,7 +271,7 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
         </div>
         <div className="order-products">{order.items.map((item,i)=><div className="order-product" key={i}>
           <div className="order-product-row">
-            <div className="order-game-icon" aria-hidden="true">▣</div>
+            <div className="order-game-cover"><Cover key={item.game_id+":"+(item.image??"")} game={{title:item.title,image:item.image??''}}/></div>
             <div className="order-game-info"><a href={'#/games/'+item.game_id}>{item.title}</a><span>PC · Digital activation key</span></div>
             <strong className="order-game-price">{price(item.price)}</strong>
           </div>

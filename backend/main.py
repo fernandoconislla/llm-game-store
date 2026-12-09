@@ -49,13 +49,13 @@ def card(row: sqlite3.Row, *, purchased: bool = False) -> dict:
 
 def read_order(db: sqlite3.Connection, order_id: int) -> dict:
     order = db.execute("SELECT id,total_cents,created_at,refunded_at,investigation_started_at FROM orders WHERE id=?", (order_id,)).fetchone()
-    rows = db.execute("SELECT game_id,title,price_cents,platform,first_revealed_at FROM order_items WHERE order_id=? ORDER BY id",
+    rows = db.execute("SELECT oi.game_id,oi.title,oi.price_cents,oi.platform,oi.first_revealed_at,g.image FROM order_items oi LEFT JOIN games g ON g.id=oi.game_id WHERE oi.order_id=? ORDER BY oi.id",
                       (order_id,)).fetchall()
     return dict(id=order["id"], total=order["total_cents"]/100, currency="USD",
                 created_at=order["created_at"], refunded_at=order["refunded_at"],
                 investigation_started_at=order["investigation_started_at"],
                 items=[dict(game_id=x["game_id"],title=x["title"],price=x["price_cents"]/100,
-                            platform=x["platform"],first_revealed_at=x["first_revealed_at"]) for x in rows])
+                            platform=x["platform"],image=x["image"],first_revealed_at=x["first_revealed_at"]) for x in rows])
 
 
 def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,

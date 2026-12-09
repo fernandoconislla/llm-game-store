@@ -295,7 +295,12 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .order-product{display:grid;gap:16px;padding:22px 26px 18px}
 .order-product+.order-product{border-top:1px solid var(--contrast-15)}
 .order-product-row{display:flex;align-items:center;gap:15px;min-width:0}
-.order-game-icon{height:50px;width:50px;flex-shrink:0;display:grid;place-items:center;border:1px solid var(--primary-33);border-radius:9px;background:var(--surface-inset);color:var(--primary);font-size:1.6rem}
+.order-game-cover{width:64px;height:96px;flex:0 0 64px;overflow:hidden;border:1px solid var(--contrast-25);border-radius:6px;background:var(--surface-inset)}
+.order-game-cover .cover{width:100%;height:100%;aspect-ratio:2/3;border-radius:0;overflow:hidden}
+.order-game-cover .cover>img{width:100%;height:100%;object-fit:cover;display:block}
+.order-game-cover .cover-fallback{width:100%;height:100%;display:grid;place-items:center;padding:5px;box-sizing:border-box}
+.order-game-cover .cover-fallback>img{width:24px;height:24px;object-fit:contain}
+.order-game-cover .cover-fallback>span{display:none}
 .order-game-info{display:grid;gap:5px;min-width:0;flex:1}
 .order-game-info a{font-size:1.1rem;font-weight:800;color:var(--contrast);line-height:1.25}
 .order-game-info a:hover{color:var(--primary)}
@@ -337,7 +342,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .order-total{text-align:right}
   .order-product{padding:16px;gap:12px}
   .order-product-row{gap:10px;flex-wrap:wrap}
-  .order-game-icon{width:42px;height:42px}
+  .order-game-cover{width:48px;height:72px;flex-basis:48px}
   .order-game-info a{font-size:.98rem}
   .order-game-price{font-size:.8rem}
   .order-license{padding:11px}

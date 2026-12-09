@@ -75,6 +75,7 @@ class RefundState(StrictModel):
 class OrderItem(StrictModel):
     game_id: int
     title: str
+    image: str | None = None
     price: float
     platform: str
     first_revealed_at: str | None = None
