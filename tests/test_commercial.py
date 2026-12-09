@@ -119,6 +119,26 @@ def test_invalid_credentials_and_legacy_key(client):
     assert client.get("/api/me", headers={"Authorization":"Bearer "+bad}).status_code == 401
     assert client.get("/api/games", headers={"Authorization":"Bearer bad"}).status_code == 401
 
+def test_invalid_browser_cookie_does_not_block_public_storefront(client):
+    # Simulate a revoked/unknown browser session that the browser still sends.
+    client.cookies.set("lgs_session", "f" * 64)
+    assert client.get("/api/me").status_code == 401
+    catalog = client.get("/api/games")
+    assert catalog.status_code == 200
+    assert len(catalog.json()) == 20
+    assert all(game["purchased"] is False for game in catalog.json())
+    detail = client.get("/api/games/1001")
+    assert detail.status_code == 200
+    assert detail.json()["purchased"] is False
+    # Protected data remains inaccessible.
+    assert client.get("/api/orders").status_code == 401
+    assert client.get("/api/library").status_code == 401
+    # Deliberately supplied invalid JWTs remain rejected (not downgraded to guests).
+    bad = {"Authorization": "Bearer nonexistent"}
+    assert client.get("/api/games", headers=bad).status_code == 401
+    assert client.get("/api/games/1001", headers=bad).status_code == 401
+
+
 def test_checkout_and_stock(client):
     alice, bob = login(client), login(client, "bob")
     stock = client.get("/api/games/1005").json()["offers"][0]["available"]
