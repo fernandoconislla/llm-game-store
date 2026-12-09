@@ -89,7 +89,7 @@ def test_database_reinitialization_preserves_current_orders_and_licenses(tmp_pat
     initialize_database(path)
     with transaction(path) as db:
         assert db.execute("SELECT COUNT(*) FROM games WHERE active=1").fetchone()[0] == 10
-        assert db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 2
+        assert db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 6
         row = db.execute(
             "SELECT license_key,first_revealed_at FROM order_items WHERE order_id=5001"
         ).fetchone()
@@ -103,12 +103,12 @@ def test_account_isolation(client):
     alice, bob = login(client), login(client, "bob")
     assert client.get("/api/me", headers=alice).json()["id"] == 101
     assert client.get("/api/me", headers=bob).json()["id"] == 102
-    assert [x["id"] for x in client.get("/api/orders", headers=alice).json()] == [5001]
-    assert [x["id"] for x in client.get("/api/orders", headers=bob).json()] == [5003]
-    assert [x["game_id"] for x in client.get("/api/library/summary", headers=alice).json()] == [2001]
-    assert [x["game_id"] for x in client.get("/api/library/summary", headers=bob).json()] == [2004]
-    assert client.get("/api/library", headers=alice).json() == []
-    assert client.get("/api/library", headers=bob).json() == []
+    assert [x["id"] for x in client.get("/api/orders", headers=alice).json()] == [5005, 5002, 5001]
+    assert [x["id"] for x in client.get("/api/orders", headers=bob).json()] == [5006, 5004, 5003]
+    assert [x["game_id"] for x in client.get("/api/library/summary", headers=alice).json()] == [2003, 2002, 2001]
+    assert [x["game_id"] for x in client.get("/api/library/summary", headers=bob).json()] == [2007, 2006, 2004]
+    assert [x["game_id"] for x in client.get("/api/library", headers=alice).json()] == [2002]
+    assert [x["game_id"] for x in client.get("/api/library", headers=bob).json()] == [2006]
     assert client.post("/api/orders/5001/licenses/2001", headers=alice).status_code == 200
     assert client.post("/api/orders/5003/licenses/2004", headers=bob).status_code == 200
     a = client.get("/api/library", headers=alice).json()
@@ -206,7 +206,7 @@ def test_reset(client):
     assert client.post("/api/lab/reset").status_code == 403
     assert client.post("/api/lab/reset",headers={"X-Lab-Reset-Code":RESET}).status_code == 200
     assert client.get("/api/me",headers=alice).status_code == 401
-    assert len(client.get("/api/orders",headers=login(client)).json()) == 1
+    assert len(client.get("/api/orders",headers=login(client)).json()) == 3
 
 def test_reset_disabled_by_default(tmp_path, monkeypatch):
     monkeypatch.delenv("LAB_RESET_SECRET", raising=False)
