@@ -414,13 +414,9 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .lab-navigation .lab-nav{border-left:0;padding-left:0;font-size:.82rem;white-space:nowrap}
 .lab-navigation .lab-nav+.lab-nav{padding-left:14px;border-left:1px solid var(--border)}
 .header-inner .account-actions{margin-left:0;display:flex;align-items:center;gap:12px;flex-shrink:0;padding-left:18px;border-left:1px solid var(--contrast-25)}
-.profile-nav{display:inline-flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid transparent;border-radius:9px;min-width:0;color:var(--contrast)}
-.profile-nav svg{flex-shrink:0;color:var(--primary)}
-.profile-nav-label{display:flex;flex-direction:column;min-width:0;gap:2px}
-.profile-nav-label strong{font-size:.82rem;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.profile-nav-label small{font-size:.7rem;color:var(--contrast-70)}
-.profile-nav:hover,.profile-nav[aria-current="page"]{border-color:var(--primary-33);background:var(--surface-inset)}
-.profile-nav[aria-current="page"] .profile-nav-label small{color:var(--primary)}
+.header-inner nav{flex-shrink:0;gap:24px}
+.header-inner nav a{display:inline-flex;align-items:center;min-height:42px;white-space:nowrap}
+.account-identity{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem;font-weight:700;color:var(--contrast-78)}
 .profile-page{max-width:860px;margin:0 auto}
 .profile-page h1{margin:10px 0 6px}
 .profile-intro{margin:0 0 24px;font-size:.92rem;color:var(--contrast-70)}
@@ -447,8 +443,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .header-inner nav{order:3;width:auto}
   .lab-navigation{order:4;width:100%;gap:12px}
   .header-inner .account-actions{order:2;margin-left:auto;padding-left:10px;gap:7px}
-  .profile-nav{padding:6px}
-  .profile-nav-label strong{max-width:100px}
+  .header-inner nav{gap:16px;flex-wrap:wrap}
+  .account-identity{max-width:100px}
   .sign-out-button{padding:8px;font-size:.74rem}
   .profile-identity{padding:18px;gap:12px;flex-wrap:wrap}
   .profile-avatar{width:50px;height:50px}
