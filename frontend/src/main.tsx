@@ -53,7 +53,6 @@ function Store({session,revision,onExpired}:{session:Session|null;revision:numbe
   useEffect(()=>{const t=setTimeout(()=>setSettledQuery(query.trim()),180);return()=>clearTimeout(t)},[query]);
   const resource=useResource<Game[]>('/api/games'+(settledQuery?'?q='+encodeURIComponent(settledQuery):''),session?.token,revision,onExpired);
   return <>
-    <section className="intro"><span className="eyebrow">THE GAME COLLECTION</span><h1>Discover your next game.</h1><p>Explore digital games and find your next adventure.</p></section>
     <section aria-labelledby="catalog-title"><div className="catalog-heading">
       <div><h2 id="catalog-title">All games</h2><span role="status">{resource.loading?'Loading catalog…':resource.error?'Catalog unavailable':(resource.data?.length??0)+' games'}</span></div>
       <label className="search"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input aria-label="Search games" placeholder="Search games…" maxLength={80} value={query} onChange={e=>setQuery(e.target.value)}/></label>
