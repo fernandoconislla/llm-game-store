@@ -300,16 +300,25 @@ function Profile({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
 }
 function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
   type Settings={base_url:string;model:string};
+  type Access='checking'|'open'|'protected'|'disabled';
   const [url,setUrl]=useState('');const [model,setModel]=useState('');const [models,setModels]=useState<string[]>([]);
+  const [operatorCode,setOperatorCode]=useState('');
+  const [access,setAccess]=useState<Access>('checking');
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [status,setStatus]=useState('');
   const [resetBusy,setResetBusy]=useState(false);const [resetStatus,setResetStatus]=useState('');const [resetError,setResetError]=useState('');
+  const operatorHeaders=operatorCode?{'X-Lab-Settings-Code':operatorCode}:{};
   async function call<T>(path:string,method='GET',body?:unknown):Promise<T>{
-    const headers:Record<string,string>={Accept:'application/json'};
+    const headers:Record<string,string>={Accept:'application/json',...operatorHeaders};
     if(body!==undefined)headers['Content-Type']='application/json';
-    const response=await fetch('/api/lab/llm/'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
-    const result=await response.json();
-    if(!response.ok)throw new Error(result.message||'Connection failed.');
-    return result as T;
+    const response=await fetch('/api/lab/llm/'+path,{method,headers,credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)});
+    if(!response.ok){
+      const result=await response.json().catch(()=>null);
+      if(response.status===403){setAccess('protected');throw new ApiError(403,'Operator code required or invalid. Enter the code configured with LAB_SETTINGS_SECRET.');}
+      if(response.status===404){setAccess('disabled');throw new ApiError(404,'Lab Settings are disabled on this server. Enable LAB_SETTINGS_LOCAL_OPEN or configure LAB_SETTINGS_SECRET.');}
+      throw new ApiError(response.status,result?.message||'Connection failed.');
+    }
+    setAccess(current=>current==='checking'?'open':current);
+    return response.json() as Promise<T>;
   }
   async function execute(action:'load'|'test'|'save'|'reset'){
     if(busy)return;setBusy(true);setError('');setStatus('');
@@ -320,6 +329,7 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
       }else{
         const info=await call<Settings>('settings',action==='save'?'PUT':action==='reset'?'DELETE':'GET',action==='save'?{base_url:url,model}:undefined);
         setUrl(info.base_url);setModel(info.model);setModels([]);
+        if(action==='load')setAccess(current=>current==='protected'?'protected':'open');
         if(action==='save')setStatus('Configuration saved');
         if(action==='reset')setStatus('Defaults restored');
       }
@@ -331,10 +341,11 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
     setResetBusy(true);setResetStatus('');setResetError('');
     try{
       const response=await fetch('/api/lab/llm/reset-data',{
-        method:'POST',headers:{Accept:'application/json'}
+        method:'POST',headers:{Accept:'application/json',...operatorHeaders},credentials:'same-origin'
       });
       if(!response.ok){
         const result=await response.json().catch(()=>null);
+        if(response.status===403){setAccess('protected');throw new Error('Operator code required or invalid.');}
         throw new Error(result?.message||'Could not reset laboratory data.');
       }
       setResetStatus('Lab data restored. Sign in again to use the demo accounts.');
@@ -343,17 +354,27 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
     finally{setResetBusy(false);}
   }
   useEffect(()=>{void execute('load')},[]);
-  return <section className="lab-settings"><span className="eyebrow">LAB CONFIGURATION</span><h1>Lab Settings</h1><p>Connect LevelUp to a reachable Ollama server. No account or operator code required in this local lab.</p>
-    <div className="list-card field-stack"><h2>LLM Connection</h2><p>Provider: Ollama</p>
-    <label>Server URL<input value={url} disabled={busy} onChange={e=>{setUrl(e.target.value);setModels([]);setStatus('')}}/></label>
-    <button className="secondary" disabled={busy||!url} onClick={()=>void execute('test')}>Test Connection</button>
+  return <section className="lab-settings"><span className="eyebrow">LAB CONFIGURATION</span><h1>Lab Settings</h1>
+    <p>Connect LevelUp to a reachable Ollama server. No store account is required to configure the connection; protected deployments require an operator code.</p>
+    {access==='checking'&&<p role="status" className="ollama-lab-note">Checking lab configuration access…</p>}
+    {access==='protected'&&<div className="list-card field-stack lab-operator-access">
+      <h2>Operator access</h2>
+      <p>This server requires an operator code to read or change its Ollama settings.</p>
+      <label>Operator code<input type="password" autoComplete="off" maxLength={256} value={operatorCode} disabled={busy} onChange={e=>{setOperatorCode(e.target.value);setError('')}}/></label>
+      <button type="button" disabled={busy||!operatorCode.trim()} onClick={()=>void execute('load')}>{busy?'Checking…':'Unlock settings'}</button>
+      <p className="ollama-lab-note">The code is sent only in the X-Lab-Settings-Code header and is not saved in browser storage.</p>
+    </div>}
+    {access==='disabled'&&<p role="status" className="notice">This server has disabled remote Lab Settings. Configure access on the server and reload the page.</p>}
+    {access!=='disabled'&&<div className="list-card field-stack"><h2>LLM Connection</h2><p>Provider: Ollama</p>
+    <label>Server URL<input value={url} disabled={busy||access==='checking'||access==='protected'&&!model} onChange={e=>{setUrl(e.target.value);setModels([]);setStatus('')}}/></label>
+    <button className="secondary" disabled={busy||access==='checking'||access==='protected'&&!model||!url} onClick={()=>void execute('test')}>Test Connection</button>
     <label>Model<select disabled={busy||!models.length} value={model} onChange={e=>setModel(e.target.value)}>{(models.length?models:model?[model]:[]).map(m=><option key={m} value={m}>{m}</option>)}</select></label>
-    <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Save Configuration</button><button className="secondary" disabled={busy} onClick={()=>void execute('reset')}>Restore Defaults</button></div>
-    {status&&<p className="connection-status" role="status">{status}</p>}{error&&<ErrorNotice error={error}/>}</div>
+    <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Save Configuration</button><button className="secondary" disabled={busy||access==='checking'||access==='protected'&&!model} onClick={()=>void execute('reset')}>Restore Defaults</button></div>
+    {status&&<p className="connection-status" role="status">{status}</p>}{error&&<ErrorNotice error={error}/>}</div>}
     <div className="list-card field-stack lab-reset-section"><h2>Reset Lab Data</h2>
       <p>Restore all demo accounts, games, purchases, licenses, and refunds to the initial laboratory state. Permanently delete saved LevelUp conversations and captured Chat Trace data for all users. The Ollama connection configuration and deployed models remain unchanged.</p>
       <p>All existing sessions will be invalidated. Sign in again after the reset.</p>
-      <div className="actions"><button type="button" className="lab-reset-button" disabled={resetBusy||!session} onClick={()=>void resetData()}>{resetBusy?'Resetting…':'Reset Lab Data'}</button></div>
+      <div className="actions"><button type="button" className="lab-reset-button" disabled={resetBusy||!session||access==='disabled'||access==='checking'||access==='protected'&&!model} onClick={()=>void resetData()}>{resetBusy?'Resetting…':'Reset Lab Data'}</button></div>
       {!session&&<p className="ollama-lab-note">Sign in to reset the laboratory.</p>}
       {resetStatus&&<p className="connection-status" role="status">{resetStatus}</p>}{resetError&&<ErrorNotice error={resetError}/>}
     </div></section>;
