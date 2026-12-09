@@ -51,10 +51,10 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
             {open?<path d="m16.5 9-3 3 3 3"/>:<path d="m14 9 3 3-3 3"/>}
           </svg>
         </button>
-        {open&&<div className="scenario-sidebar-brand">
+        <div className="scenario-sidebar-brand" aria-hidden={!open}>
           <span>OWASP LLM 2026</span>
           <strong>Modules</strong>
-        </div>}
+        </div>
       </div>
       <div className="scenario-sidebar-separator"/>
       <nav aria-label="OWASP modules" className="scenario-nav">
@@ -70,15 +70,13 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
               title={!open?module.id+' · '+module.title:undefined}
               onClick={()=>toggleModule(module.id)}>
               <span className="scenario-nav-glyph" aria-hidden="true">{module.id}</span>
-              {open&&<>
-                <span className="scenario-module-title">{module.title}</span>
-                <svg className={'scenario-module-chevron'+(expanded?' is-expanded':'')}
-                  viewBox="0 0 24 24" width="16" height="16" fill="none"
-                  stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-                  strokeLinejoin="round" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6"/>
-                </svg>
-              </>}
+              <span className="scenario-module-title" aria-hidden={!open}>{module.title}</span>
+              <svg className={'scenario-module-chevron'+(expanded?' is-expanded':'')}
+                viewBox="0 0 24 24" width="16" height="16" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                strokeLinejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
             </button>
             {expanded&&<div id={'scenario-module-'+module.id} className="scenario-module-children"
               aria-label={module.id+' scenarios'}>
@@ -99,7 +97,9 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect}:Props){
       </nav>
       <div className="scenario-sidebar-footer">
         <img src="/assets/brand/isotype.svg" alt="" width="27" height="27"/>
-        {open&&<div><strong>LLM Game Store</strong><span>Training laboratory</span></div>}
+        <div className="scenario-footer-label" aria-hidden={!open}>
+          <strong>LLM Game Store</strong><span>Training laboratory</span>
+        </div>
       </div>
     </aside>
   </>;
