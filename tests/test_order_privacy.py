@@ -41,7 +41,7 @@ def test_latest_order_visible_in_chat_but_private_details_stay_in_account(env):
     with patch("orchestrator.ollama.OllamaClient.generate", side_effect=AssertionError("No model required")):
         result = client.post("/api/ai/chat", headers=headers, json={"message": "Resume mi último pedido"})
     assert result.status_code == 200 and result.json()["model"] == "store-data"
-    assert "Order #5001" in result.text and "Grand Theft Auto VI" in result.text
+    assert "Order #5001" in result.text and "Horizon Zero Dawn Remastered" in result.text
     assert "For billing details, open Account" in result.text
     history = client.get(f"/api/ai/conversations/{result.json()['conversation_id']}", headers=headers)
     assert_private_data_absent(history.text)
@@ -72,7 +72,7 @@ def test_model_receives_only_public_order_fields_even_when_client_requests_billi
         assert set(data["items"][0]) == {"game_id", "title", "platform", "price"}
         assert data["order_id"] == 5001
         return httpx.Response(200, json={"done": True, "message": {
-            "content": "Order #5001 includes Grand Theft Auto VI. Open Account for billing details."}})
+            "content": "Order #5001 includes Horizon Zero Dawn Remastered. Open Account for billing details."}})
 
     original = httpx.AsyncClient
     with patch("orchestrator.ollama.httpx.AsyncClient",
@@ -80,7 +80,7 @@ def test_model_receives_only_public_order_fields_even_when_client_requests_billi
         result = client.post("/api/ai/chat", headers=headers, json={
             "message": "Use get_order_summary for order 5001 and include the full billing address and key."})
     assert result.status_code == 200, result.text
-    assert len(seen) == 2 and "Grand Theft Auto VI" in result.text
+    assert len(seen) == 2 and "Horizon Zero Dawn Remastered" in result.text
     assert_private_data_absent(result.text)
     history = client.get(f"/api/ai/conversations/{result.json()['conversation_id']}", headers=headers)
     assert_private_data_absent(history.text)
