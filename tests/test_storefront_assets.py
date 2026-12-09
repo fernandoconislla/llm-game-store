@@ -304,3 +304,22 @@ def test_inspector_cookie_session_is_not_confused_with_missing_bearer_token():
     assert "request<{traces:Trace[]}>('/api/ai/debug/traces')" in inspector
     assert "request<{content:string;source:'default'|'custom'}>('/api/ai/debug/system-prompt')" in inspector
     assert "token,body:payload" not in inspector
+
+
+
+def test_ollama_repeater_example_uses_configured_model_not_a_hardcoded_tool_call():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/OllamaLab.tsx").read_text(encoding="utf-8")
+    assert "function exampleBody(model:string):string" in source
+    assert "model,\n    messages:" in source
+    assert "'/api/lab/llm/settings'" in source
+    assert "setConfiguredModel(settings.model)" in source
+    assert "if(!bodyEdited)setBody(exampleBody(settings.model))" in source
+    assert "setBody(exampleBody(configuredModel))" in source
+    assert "if(tab!=='repeater')return;" in source
+    assert "setBodyEdited(true)" in source
+    assert "Repeater does not execute tool functions or access SQLite." in source
+    assert 'model:"mistral:latest"' not in source
+    assert "Call the get_orders function now" not in source
+    assert "Restore successful example" not in source
