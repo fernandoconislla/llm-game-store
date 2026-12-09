@@ -25,6 +25,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await context.addInitScript(()=>localStorage.setItem('llm-game-store.auth-token','test-jwt'));
     const created=[];
     const history=new Map();
+    const promptRequests=[];
     await context.route('**/api/**',async route=>{
       const req=route.request(),path=new URL(req.url()).pathname,method=req.method();
       const respond=(data,status=200)=>route.fulfill({
@@ -56,6 +57,14 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
         record.messages.push({role:'user',content:body.message},{role:'assistant',content:'OK'});
         return respond({assistant:'LevelUp',message:'OK',conversation_id:body.conversation_id,
           scenario_id:record.scenario_id,kb_used:false,sources:[]});
+      }
+      if(path==='/api/ai/debug/system-prompt'&&method==='GET'){
+        const cid=new URL(req.url()).searchParams.get('conversation_id');
+        promptRequests.push(cid);
+        if(cid&&!history.has(cid))return respond({message:'Conversation not found'},404);
+        const sid=cid?history.get(cid)?.scenario_id:null;
+        return respond({content:sid?'Prompt for '+sid:'GLOBAL PROMPT',
+          source:sid?'scenario':'default',scenario_id:sid,conversation_id:cid,editable:!sid});
       }
       if(path.startsWith('/api/'))return respond({});
       return route.continue();
@@ -151,6 +160,13 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3);
     assert.deepEqual(created.map(x=>x.scenario_id),[null,'LLM03','LLM04']);
+    await page.getByRole('tab',{name:'System Prompt'}).click();
+    await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
+    assert.equal(await page.locator('#levelup-system-prompt').getAttribute('readonly'),'');
+    assert.equal(await page.getByRole('button',{name:'Save system prompt'}).count(),0,
+      'the effective scenario prompt is read-only and must not overwrite the account prompt');
+    assert.equal(promptRequests.at(-1),created[2].id,
+      'inspector must ask for the selected conversation snapshot');
     await page.reload();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3,'refresh must not create another scenario conversation');
@@ -160,6 +176,18 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     for(let n=0;n<50&&created.length!==4;n++)await sleep(100);
     assert.equal(created.length,4,'explicit re-entry must start a fresh chat');
+    await page.getByRole('tab',{name:'System Prompt'}).click();
+    await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
+    assert.equal(promptRequests.at(-1),created[3].id,'re-entering a scenario selects the new conversation');
+
+    await modules.getByRole('button',{name:'LLM01 Prompt Injection'}).click();
+    await modules.getByRole('button',{name:'Refund after key reveal'}).click();
+    await page.waitForURL('**/#/orders?scenario=LLM01');
+    await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
+    await page.getByRole('link',{name:'Ollama Inspector'}).click();
+    await page.getByRole('tab',{name:'System Prompt'}).click();
+    await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM01');
+    assert.equal(promptRequests.at(-1),created.at(-1).id,'inspector must switch to LLM01, never the global prompt');
     await context.close();
   }finally{
     await browser?.close();
