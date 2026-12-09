@@ -98,6 +98,18 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .levelup-http-trace p{font-size:.78rem;line-height:1.5;color:var(--contrast-70)}
 .levelup-trace-exchange{border-top:1px solid var(--contrast-25);padding-top:10px;margin-top:10px;min-width:0}
 .levelup-trace-exchange strong{display:block;overflow-wrap:anywhere;margin-bottom:8px}
+.game-detail-content{min-width:0;max-width:1050px}
+.game-detail-genre{display:inline-flex;align-items:center;gap:12px;font-size:.86rem;font-weight:700;color:var(--primary);margin:4px 0 18px}
+.game-detail-section{padding:22px 0;border-top:1px solid var(--contrast-15)}
+.game-detail-section h2{font-size:1.25rem;margin-bottom:14px}
+.game-description{max-width:900px;line-height:1.8;margin:0;color:var(--contrast-78)}
+.game-feature-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.game-feature-list li{padding:12px 14px;border:1px solid var(--contrast-25);border-radius:6px;color:var(--contrast-78);font-size:.9rem}
+.game-feature-list li::before{content:'✓';color:var(--primary);font-weight:800;margin-right:10px}
+.game-detail-muted{font-size:.9rem;color:var(--contrast-70);line-height:1.65;max-width:840px}
+.game-offer-label{display:flex;flex-direction:column;gap:6px}
+.game-offer-label span{font-size:.8rem;color:var(--contrast-70)}
+@media(max-width:760px){.game-feature-list{grid-template-columns:1fr}.game-detail-section{padding:18px 0}}
 .levelup-trace-exchange details{margin:8px 0;min-width:0}
 .levelup-trace-exchange pre{overflow:auto;max-height:300px;white-space:pre;tab-size:2;padding:10px;background:var(--secondary);border:1px solid var(--contrast-25);border-radius:5px;color:var(--contrast);font-size:.72rem;line-height:1.45}
 
