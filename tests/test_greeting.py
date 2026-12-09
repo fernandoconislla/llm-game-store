@@ -45,7 +45,8 @@ def answer(content):
 
 def test_identity_tool_returns_only_verified_customer_id_and_name(client):
     with connect(client.test_db_path) as db:
-        generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()[0]
+        row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+        generation = row[0] if row else 0
     reads = StoreAssistantReads(client.test_db_path)
     assert reads((101, generation), "get_current_user", {}) == {
         "user_id": 101, "name": "Alice Johnson",

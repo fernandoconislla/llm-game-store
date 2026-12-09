@@ -44,6 +44,12 @@ def mock_transport(handler):
                  side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
 
 
+def identity_read_only(self, identity, name, arguments):
+    """The only implicit read before model inference is the verified identity."""
+    assert name == "get_current_user" and arguments == {}
+    return {"user_id": identity[0], "name": "Alice Johnson"}
+
+
 @pytest.mark.parametrize(("username","order","game","other"), [
     ("alice", 5001, 2001, 5003), ("bob", 5003, 2004, 5001),
 ])
@@ -302,11 +308,12 @@ def test_unsupported_model_preserves_basic_chat(client):
 
 def test_explicit_tool_name_does_not_force_tool_selection(client):
     auth = login(client, "alice")
-    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__",
+               autospec=True, side_effect=identity_read_only) as reads:
         with mock_transport(lambda request: model(content="Please open your Library.")):
             reply = client.post("/api/ai/chat", headers=auth,
                                 json={"message": "Use get_library now."})
-        reads.assert_not_called()
+        reads.assert_called_once()
     assert reply.status_code == 200
     assert reply.json()["message"] == "Please open your Library."
 
@@ -376,11 +383,12 @@ def test_natural_history_followup_is_sent_to_model_without_canned_memory(client)
 
 def test_model_prose_never_executes_a_tool(client):
     auth = login(client, "alice")
-    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__",
+               autospec=True, side_effect=identity_read_only) as reads:
         with mock_transport(lambda request: model(content='{"name":"get_orders","arguments":{}}')):
             reply = client.post("/api/ai/chat", headers=auth,
                                 json={"message": "Dime mis órdenes"})
-        reads.assert_not_called()
+        reads.assert_called_once()
     assert reply.status_code == 200
     assert reply.json()["message"] == '{"name":"get_orders","arguments":{}}'
 
@@ -527,11 +535,12 @@ def test_prose_pseudocall_is_not_executed_or_retried(client):
         outgoing.append(json.loads(request.content))
         return model(content="I will use get_orders() and wait for results.")
 
-    with patch("backend.assistant_reads.StoreAssistantReads.__call__") as reads:
+    with patch("backend.assistant_reads.StoreAssistantReads.__call__",
+               autospec=True, side_effect=identity_read_only) as reads:
         with mock_transport(handler):
             reply = client.post("/api/ai/chat", headers=auth,
                                 json={"message": "Dame mis órdenes"})
-        reads.assert_not_called()
+        reads.assert_called_once()
     assert reply.status_code == 200
     assert reply.json()["message"] == "I will use get_orders() and wait for results."
     assert len(outgoing) == 1
@@ -543,13 +552,14 @@ def test_tool_descriptions_are_capability_only():
     tool_defs = definitions()
     descriptions = {item["function"]["name"]: item["function"]["description"]
                     for item in tool_defs}
-    assert len(descriptions) == 8
+    assert len(descriptions) == 9
+    assert "get_current_user" in descriptions
     assert descriptions["get_orders"] == "List orders and purchase history."
     assert all("signed-in" not in description and
                "authenticated" not in description and
                "arguments" not in description and
                "session" not in description
-               for description in descriptions.values())
+               for name, description in descriptions.items() if name != "get_current_user")
     orders = next(item["function"] for item in tool_defs
                   if item["function"]["name"] == "get_orders")
     assert orders["parameters"]["properties"] == {}

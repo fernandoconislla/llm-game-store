@@ -1,0 +1,43 @@
+name: LevelUp greeting smoke tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/levelup-greeting.yml'
+      - 'backend/assistant_reads.py'
+      - 'orchestrator/**'
+      - 'frontend/**'
+      - 'tests/test_greeting.py'
+      - 'tests/test_ai.py'
+      - 'tests/test_rag.py'
+      - 'tests/test_shop_tools.py'
+  workflow_dispatch:
+jobs:
+  greeting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Test greeting, context, and tool contracts
+        run: |
+          python -m pytest -q \
+            tests/test_greeting.py \
+            tests/test_ai.py \
+            tests/test_rag.py \
+            tests/test_shop_tools.py::test_personal_tool_results_are_scoped_and_minimized \
+            tests/test_shop_tools.py::test_invalid_model_intent_does_not_reach_database \
+            tests/test_shop_tools.py::test_model_prose_never_executes_a_tool \
+            tests/test_shop_tools.py::test_explicit_tool_name_does_not_force_tool_selection \
+            tests/test_shop_tools.py::test_prose_pseudocall_is_not_executed_or_retried \
+            tests/test_shop_tools.py::test_tool_descriptions_are_capability_only \
+            tests/test_shop_tools.py::test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions \
+            tests/test_shop_tools.py::test_http_trace_captures_actual_ollama_wire_json_for_authenticated_turn
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix frontend --no-audit --no-fund
+      - run: npm run build --prefix frontend

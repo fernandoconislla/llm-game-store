@@ -63,7 +63,9 @@ def test_chat_uses_only_selected_reference(tmp_path, monkeypatch):
             messages = infer.call_args.args[0]
             assert "Demo licenses cannot be redeemed." in messages[0]["content"]
             assert messages[-1]["content"] == "Can I redeem my license?"
-            assert "Alice Johnson" not in str(messages)
+            assert "user_id=101; name=Alice Johnson" in messages[0]["content"]
+            assert "alice@llm-game-store.test" not in str(messages)
+            assert "billing_address" not in str(messages)
         cid = result.json()["conversation_id"]
         history = c.get(f"/api/ai/conversations/{cid}",headers=headers).json()["messages"]
         assert len(history) == 2
