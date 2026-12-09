@@ -110,3 +110,24 @@ def test_order_detail_deep_link_and_one_screen_layout():
     assert "href={'#/orders/'+order.id}" in source
     assert "main:has(.order-detail-page)" in styles
     assert ".order-detail-page .order-card" in styles
+
+
+def test_order_cards_have_explicit_product_license_and_refund_sections():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    assert 'className="order-card-header"' in source
+    assert 'className="order-products"' in source
+    assert 'className="order-product-row"' in source
+    assert 'className="order-status"' in source
+    assert 'className="order-license"' in source
+    assert 'className="order-license-keys"' in source
+    assert 'className="order-card-footer"' in source
+    assert "Revealing this key makes the purchase ineligible" in source
+    assert "firstReveal?'Show key':'Reveal key'" in source
+    assert "Order not found in your account." in source
+    assert ".order-card-header{" in styles
+    assert ".order-license-value{" in styles
+    assert ".order-card-footer{" in styles
+    assert "@media(max-width:640px)" in styles
