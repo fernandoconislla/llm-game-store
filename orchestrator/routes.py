@@ -145,7 +145,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 return error(InferenceError(401, "UNAUTHORIZED", "Sign in to continue"))
 
     @router.post("/debug/repeater")
-    async def debug_repeater(data: dict[str, Any], identity=Depends(auth_dependency)):
+    async def debug_repeater(data: dict[str, Any]):
         """Forward exactly one JSON body to the configured Ollama /api/chat.
 
         No arbitrary target, endpoint, authorization headers or automatic tool
