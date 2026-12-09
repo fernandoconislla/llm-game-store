@@ -356,7 +356,10 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
       return;
     }
     void execute(async(signal)=>{
+      const previousCid=conversationRef.current;
+      const previousMessages=messagesRef.current;
       hasStarted.current=true;setIsStarting(true);
+      apply(undefined,[]);
       publish(undefined,[],true);
       try{
         const reply=await request<ChatReply>('/api/ai/conversations',{token:session.token,signal,body:{}});
@@ -366,7 +369,13 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
         publish(reply.conversation_id,greeting,false,{
           id:reply.conversation_id,title:reply.message.slice(0,80),created_at:new Date().toISOString()
         });
-      }catch(e){if(!signal.aborted)publish(conversationRef.current,messagesRef.current,false);throw e;}
+      }catch(e){
+        if(!signal.aborted){
+          apply(previousCid,previousMessages);
+          publish(previousCid,previousMessages,false);
+        }
+        throw e;
+      }
     });
   };
   const runtime=useExternalStoreRuntime({
@@ -398,7 +407,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread starting={isStarting}/>
     </AssistantRuntimeProvider>
-    {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>void startNew()} disabled={isRunning}>Retry greeting</button>}</div>}
+    {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={newChat} disabled={isRunning}>Retry greeting</button>}</div>}
     {!session&&<p className="levelup-guest-label">Guest mode · Sign in for orders and personal assistance</p>}
   </section>;
 }
