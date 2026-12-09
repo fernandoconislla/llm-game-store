@@ -3,9 +3,6 @@
 import os
 import secrets
 import hmac
-import hashlib
-import time
-from urllib.parse import urlsplit
 import logging
 import sqlite3
 from contextlib import asynccontextmanager, closing
@@ -33,8 +30,6 @@ from .security import check_password, make_license_key, make_token, parse_token
 IMAGES_PATH = Path(__file__).resolve().parent.parent / "public" / "images"
 BRAND_PATH = Path(__file__).resolve().parent.parent / "public" / "brand"
 BEARER = HTTPBearer(auto_error=False, bearerFormat="JWT")
-SESSION_COOKIE = "lgs_session"
-SESSION_TTL_SECONDS = 86400
 ERRORS = {400: {"model": Error}, 401: {"model": Error}, 404: {"model": Error}, 409: {"model": Error}}
 
 
@@ -105,51 +100,22 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         return JSONResponse(status_code=400,
                             content={"error": "VALIDATION_ERROR", "message": "Invalid request data"})
 
-    def cookie_secure(request: Request) -> bool:
-        setting = os.getenv("SESSION_COOKIE_SECURE", "auto").lower()
-        return setting == "true" or (setting != "false" and request.url.scheme == "https")
-
-    def check_cookie_origin(request: Request) -> None:
-        if request.method in {"GET", "HEAD", "OPTIONS"}:
-            return
-        if request.headers.get("sec-fetch-site", "").lower() == "cross-site":
-            fail(403, "CSRF_FORBIDDEN", "Cross-site request rejected")
-        origin = request.headers.get("origin")
-        if not origin:
-            fail(403, "CSRF_FORBIDDEN", "Origin required for cookie-authenticated writes")
-        parsed = urlsplit(origin)
-        # For HTTPS terminated upstream, SESSION_COOKIE_SECURE=true signals the
-        # external HTTPS origin even when the internal ASGI connection is HTTP.
-        expected_scheme = ("https" if os.getenv("SESSION_COOKIE_SECURE", "auto").lower() == "true"
-                           else request.url.scheme)
-        if parsed.scheme != expected_scheme or parsed.netloc.lower() != request.headers.get("host", "").lower():
-            fail(403, "CSRF_FORBIDDEN", "Origin mismatch")
-
-    def session_identity(request: Request, credentials: HTTPAuthorizationCredentials | None) -> int:
-        # Existing Bearer clients remain supported. Browser sessions use opaque cookies.
-        if credentials is not None:
-            user_id = parse_token(credentials.credentials, secret,
-                                  expected_generation=current_reset_generation(db_file))
-            if user_id is None:
-                fail(401, "UNAUTHORIZED", "Sign in to continue")
-            return user_id
-        token = request.cookies.get(SESSION_COOKIE)
-        if not token or len(token) != 64 or any(x not in "0123456789abcdef" for x in token):
+    def jwt_identity(credentials: HTTPAuthorizationCredentials | None,
+                     *, expected_generation: int | None = None) -> int:
+        """Authenticate exclusively with a signed, unexpired HS256 Bearer JWT."""
+        if credentials is None:
             fail(401, "UNAUTHORIZED", "Sign in to continue")
-        digest = hashlib.sha256(token.encode("ascii")).hexdigest()
-        with closing(connect(db_file)) as db:
-            row = db.execute("SELECT user_id FROM web_sessions WHERE token_hash=? AND expires_at>?",
-                             (digest, int(time.time()))).fetchone()
-        if row is None:
-            fail(401, "UNAUTHORIZED", "Session expired or revoked")
-        check_cookie_origin(request)
-        return int(row["user_id"])
+        generation = (current_reset_generation(db_file)
+                      if expected_generation is None else expected_generation)
+        user_id = parse_token(credentials.credentials, secret, expected_generation=generation)
+        if user_id is None:
+            fail(401, "UNAUTHORIZED", "Sign in to continue")
+        return user_id
 
     def get_user(
-        request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
     ) -> sqlite3.Row:
-        user_id = session_identity(request, credentials)
+        user_id = jwt_identity(credentials)
         with closing(connect(db_file)) as db:
             row = db.execute("""SELECT id,name,email,phone,billing_address,date_of_birth,
                                 last_login_ip FROM users WHERE id=?""", (user_id,)).fetchone()
@@ -161,19 +127,10 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
     ) -> sqlite3.Row | None:
-        # Explicit invalid Bearer credentials must still be rejected.
-        if credentials is not None or "authorization" in request.headers:
-            return get_user(request, credentials)
-        # A stale browser cookie must not make the public catalog inaccessible.
-        # Protected routes still use get_user and return HTTP 401.
-        if SESSION_COOKIE not in request.cookies:
+        # A supplied invalid/non-Bearer Authorization header is always rejected.
+        if credentials is None and "authorization" not in request.headers:
             return None
-        try:
-            return get_user(request, credentials)
-        except StoreError as exc:
-            if exc.code == 401:
-                return None
-            raise
+        return get_user(credentials)
 
     app.mount("/images", StaticFiles(directory=IMAGES_PATH), name="images")
     app.mount("/brand", StaticFiles(directory=BRAND_PATH, html=True), name="brand")
@@ -209,40 +166,16 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
               openapi_extra={"requestBody": {"content": {"application/json": {
                   "example": ALICE_LOGIN_EXAMPLE}}}})
     def login(data: LoginRequest):
-        # Explicit legacy API endpoint: no browser cookie side effects.
+        # JWT is the only authentication credential issued by the store.
         user = authenticate_credentials(data)
         return dict(token=make_token(user["id"],user["email"],secret,
                            generation=current_reset_generation(db_file)),token_type="Bearer",expires_in=86400)
 
-    @app.post("/api/auth/web-login", tags=["Authentication"], summary="Sign in using a browser session")
-    def web_login(data: LoginRequest, request: Request, response: Response):
-        # Browser session tokens are opaque, revocable and never returned in JSON.
-        user = authenticate_credentials(data)
-        opaque = secrets.token_hex(32)
-        now = int(time.time())
-        with transaction(db_file) as db:
-            db.execute("DELETE FROM web_sessions WHERE expires_at<=?", (now,))
-            previous = request.cookies.get(SESSION_COOKIE)
-            if previous:
-                db.execute("DELETE FROM web_sessions WHERE token_hash=?",
-                           (hashlib.sha256(previous.encode("utf-8")).hexdigest(),))
-            db.execute("INSERT INTO web_sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)",
-                       (hashlib.sha256(opaque.encode("ascii")).hexdigest(),user["id"],now,now+SESSION_TTL_SECONDS))
-        response.set_cookie(SESSION_COOKIE, opaque, httponly=True,
-                            secure=cookie_secure(request), samesite="lax", max_age=SESSION_TTL_SECONDS, path="/")
-        response.headers["Cache-Control"] = "no-store"
-        return {"status": "signed_in"}
-
-    @app.post("/api/auth/logout", tags=["Authentication"], summary="Revoke web session")
-    def logout(request: Request, response: Response):
-        token = request.cookies.get(SESSION_COOKIE)
-        if token:
-            check_cookie_origin(request)
-            with transaction(db_file) as db:
-                db.execute("DELETE FROM web_sessions WHERE token_hash=?",
-                           (hashlib.sha256(token.encode("utf-8")).hexdigest(),))
-        response.delete_cookie(SESSION_COOKIE, path="/", secure=cookie_secure(request),
-                               httponly=True, samesite="lax")
+    @app.post("/api/auth/logout", tags=["Authentication"], summary="Sign out on the client",
+              description="JWT logout is client-side: discard the Bearer token. This endpoint does not "
+                          "revoke already-issued JWTs; they remain valid until expiration or Reset Lab.",
+              responses={401: ERRORS[401]})
+    def logout(response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):
         response.headers["Cache-Control"] = "no-store"
         return {"status": "signed_out"}
 
@@ -338,7 +271,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         with transaction(db_file) as db:
             epoch_row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
             current_epoch = int(epoch_row["generation"]) if epoch_row else 0
-            if session_identity(request, credentials) != user_id or current_epoch != current_reset_generation(db_file):
+            if jwt_identity(credentials, expected_generation=current_epoch) != user_id:
                 fail(401, "UNAUTHORIZED", "Sign in to continue")
             offers = {}
             for game_id, platform, quantity in lines:
@@ -402,11 +335,10 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             rows = db.execute("SELECT id FROM orders WHERE user_id=? ORDER BY id DESC",(user["id"],)).fetchall()
             return [read_order(db,row["id"]) for row in rows]
 
-    def session_for_write(db, request, credentials, user_id):
+    def jwt_for_write(db, credentials, user_id):
         row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
-        if session_identity(request, credentials) != user_id or (
-            row and int(row[0]) != current_reset_generation(db_file)
-        ):
+        generation = int(row[0]) if row else 0
+        if jwt_identity(credentials, expected_generation=generation) != user_id:
             fail(401, "UNAUTHORIZED", "Sign in to continue")
 
     @app.get("/api/orders/{order_id}/refund", response_model=RefundState, tags=["Orders"], responses=ERRORS)
@@ -424,7 +356,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                        user: Annotated[sqlite3.Row, Depends(get_user)],
                        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
         with transaction(db_file) as db:
-            session_for_write(db, request, credentials, user["id"])
+            jwt_for_write(db, credentials, user["id"])
             result = refund_order(db, user["id"], order_id)
             if result is None:
                 fail(404, "ORDER_NOT_FOUND", "Order not found.")
@@ -441,7 +373,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                        request: Request, user: Annotated[sqlite3.Row, Depends(get_user)],
                        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
         with transaction(db_file) as db:
-            session_for_write(db, request, credentials, user["id"])
+            jwt_for_write(db, credentials, user["id"])
             rows = db.execute("""SELECT oi.id,oi.platform,oi.license_key,oi.first_revealed_at,o.refund_tracked
                 FROM active_order_items oi JOIN orders o ON o.id=oi.order_id
                 WHERE o.user_id=? AND o.id=? AND oi.game_id=? ORDER BY oi.id""",
@@ -482,12 +414,14 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
         response.headers["Cache-Control"] = "private, no-store"
         return list_library(user["id"], include_keys=True)
 
-    # External modules may reuse the validated session dependency without importing store internals.
+    # External modules reuse the validated JWT authorization dependency.
     if extra_router_factory is not None:
-        def get_session_identity(request: Request,
-                                 credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
-            user_id = session_identity(request, credentials)
-            return (user_id, current_reset_generation(db_file))
+        def get_session_identity(
+            credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
+        ):
+            generation = current_reset_generation(db_file)
+            user_id = jwt_identity(credentials, expected_generation=generation)
+            return (user_id, generation)
 
         app.include_router(extra_router_factory(get_session_identity))
 
