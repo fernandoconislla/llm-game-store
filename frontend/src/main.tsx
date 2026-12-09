@@ -86,6 +86,37 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       <span className="eyebrow">GAME DETAILS</span>
       <h1>{game.title}</h1>
       <p className="game-detail-genre">{game.genre} <span aria-hidden="true">·</span> PC</p>
+      <section className="game-purchase-section" aria-labelledby="game-offer">
+        <div className="purchase-panel" data-state={order||game.purchased?'purchased':'available'}>
+          <div className="purchase-panel-info">
+            <div className="purchase-panel-heading">
+              <h2 id="game-offer">{order?'Purchase successful':game.purchased?'Purchased':'Buy now'}</h2>
+              <span className="purchase-panel-status">
+                {order||game.purchased?'✓ Purchased':game.offers[0]?.available>0?'✓ In stock':'Out of stock'}
+              </span>
+            </div>
+            <p className="purchase-panel-description">
+              {order?'Order #'+order.id+' confirmed.':game.purchased?'You already own this game.':'Activation key available in Orders after purchase.'}
+            </p>
+            <div className="purchase-panel-price">
+              {game.purchased&&!order&&<span>Current price</span>}
+              <strong>{price(order?.total??game.offers[0]?.price??game.price)}</strong>
+            </div>
+            <p className="purchase-panel-meta">{order||game.purchased?'PC · Activation key available in Orders':'PC · Digital activation key'}</p>
+          </div>
+          <div className="purchase-panel-actions">
+            {order||game.purchased?
+              <a className="purchase-primary-action" href={order?'#/orders/'+order.id:'#/orders'}>View order &amp; activation key <span aria-hidden="true">→</span></a>:
+              game.offers[0]?.available>0?
+                confirm==='PC'?<div className="purchase-confirm-actions">
+                  <button className="purchase-cta" disabled={!!pending} onClick={()=>void purchase('PC')}>{pending?'Processing…':'Confirm purchase'}</button>
+                  <button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button>
+                </div>:
+                <button className="purchase-cta" disabled={!!pending} onClick={()=>session?setConfirm('PC'):onLogin()}>{session?'Buy now':'Sign in to buy'}</button>
+              :<span className="offer-unavailable">Currently unavailable</span>}
+          </div>
+        </div>
+      </section>
       <section className="game-detail-section" aria-labelledby="game-about">
         <h2 id="game-about">About this game</h2>
         <p className="game-description">{game.description}</p>
@@ -93,48 +124,6 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       <section className="game-detail-section" aria-labelledby="game-features">
         <h2 id="game-features">Gameplay highlights</h2>
         <ul className="game-feature-list">{game.features.map(feature=><li key={feature}>{feature}</li>)}</ul>
-      </section>
-      <section className="game-detail-section" aria-labelledby="game-offer">
-        {order||game.purchased ? (
-          <div className="purchase-success" role="status">
-            <div className="purchase-success-heading">
-              <span className="purchase-success-icon" aria-hidden="true">✓</span>
-              <div>
-                <span className="eyebrow">{order?'ORDER CONFIRMED':'YOUR PURCHASE'}</span>
-                <h2 id="game-offer">{order?'Purchase successful':'Already purchased'}</h2>
-                <p>{order?'Your order is confirmed.':'This game is in your purchases.'}</p>
-              </div>
-            </div>
-            <div className="purchase-success-meta">
-              <span>PC · Activation key</span>
-              <strong className="price">{price(order?.total??game.price)}</strong>
-            </div>
-            {order&&<p className="purchase-order-number">Order #{order.id}</p>}
-            <p className="purchase-next-step">Manage your activation key in Orders.</p>
-            <a className="purchase-primary-action" href={order?'#/orders/'+order.id:'#/orders'}>View order &amp; activation key <span aria-hidden="true">→</span></a>
-          </div>
-        ) : (
-          <>
-            <h2 id="game-offer">Buy now</h2>
-            <p className="game-detail-muted">Purchase one PC game per order. Your activation key will be available immediately in Orders.</p>
-            <div className="offers">{game.offers.map(o=><div className="offer offer-conversion" key={o.platform}>
-              <div className="offer-main">
-                <div className="game-offer-label"><strong>PC</strong><span>{o.available>0?'In stock':'Out of stock'} · Digital key</span></div>
-                <p className="offer-delivery">Activation key available in Orders after purchase</p>
-              </div>
-              <div className="offer-cta">
-                <div className="offer-price"><span>Total</span><strong className="price">{price(o.price)}</strong></div>
-                {o.available>0?(confirm===o.platform?
-                  <div className="offer-confirm-actions">
-                    <button className="buy-button" disabled={!!pending} onClick={()=>void purchase(o.platform)}>{pending?'Processing…':'Confirm purchase'}</button>
-                    <button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancel</button>
-                  </div>:
-                  <button className="buy-button" disabled={!!pending} onClick={()=>session?setConfirm(o.platform):onLogin()}>{session?'Buy now':'Sign in to buy'}</button>
-                ):<span className="offer-unavailable">Currently unavailable</span>}
-              </div>
-            </div>)}</div>
-          </>
-        )}
       </section>
       {error&&<ErrorNotice error={error}/>}
     </div></section>}</Resource></>;
