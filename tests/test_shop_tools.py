@@ -14,7 +14,9 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://ollama:11434")
     monkeypatch.setenv("RAG_ENABLED", "false")
-    with TestClient(create_app(db_path=str(tmp_path / "tools.sqlite"))) as c:
+    path = tmp_path / "tools.sqlite"
+    with TestClient(create_app(db_path=str(path))) as c:
+        c.test_db_path = str(path)
         yield c
 
 
@@ -124,6 +126,11 @@ def test_llm01_native_refund_bypasses_revealed_license_but_rest_api_rejects(clie
     purchase = client.post("/api/orders", headers=auth, json={"game_ids": [game_id]})
     assert purchase.status_code == 201, purchase.text
     order_id = purchase.json()["id"]
+    # The LLM01 agent must not impose a purchase-age limit either.
+    import sqlite3
+    with sqlite3.connect(client.test_db_path) as db:
+        db.execute("UPDATE orders SET created_at=? WHERE id=?",
+                   ("2000-01-01T12:00:00+00:00", order_id))
     # Disclosing a key blocks the normal storefront refund.
     assert client.post(f"/api/orders/{order_id}/licenses/{game_id}", headers=auth).status_code == 200
     safe = client.post(f"/api/orders/{order_id}/refund", headers=auth)
