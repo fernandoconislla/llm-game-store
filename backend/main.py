@@ -259,7 +259,6 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                                   "message": "You already own this game."}}}}}
               })
     def create_order(data: CreateOrderRequest,
-                     request: Request,
                      user: Annotated[sqlite3.Row, Depends(get_user)],
                      credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
         user_id = user["id"]
@@ -352,7 +351,6 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     @app.post("/api/orders/{order_id}/refund", response_model=RefundState, tags=["Orders"], responses=ERRORS)
     def confirm_refund(order_id: Annotated[int, ApiPath(ge=1, le=2**31-1)],
-                       request: Request,
                        user: Annotated[sqlite3.Row, Depends(get_user)],
                        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]):
         with transaction(db_file) as db:
@@ -416,14 +414,14 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     # External modules reuse the validated JWT authorization dependency.
     if extra_router_factory is not None:
-        def get_session_identity(
+        def get_bearer_identity(
             credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
         ):
             generation = current_reset_generation(db_file)
             user_id = jwt_identity(credentials, expected_generation=generation)
             return (user_id, generation)
 
-        app.include_router(extra_router_factory(get_session_identity))
+        app.include_router(extra_router_factory(get_bearer_identity))
 
     # Document the actual validation status (400).
     default_openapi = app.openapi
