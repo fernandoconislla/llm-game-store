@@ -9,9 +9,9 @@ def test_catalog_covers_are_distinct_and_served(tmp_path):
     app = create_app(db_path=str(tmp_path / "store.sqlite"), jwt_secret="x" * 48)
     with TestClient(app) as client:
         catalog = client.get("/api/games").json()
-        assert len(catalog) == 20
+        assert len(catalog) == 10
         paths = {game["image"] for game in catalog}
-        assert len(paths) == 20
+        assert len(paths) == 10
         covers = set()
         for path in paths:
             response = client.get(path)
@@ -19,19 +19,19 @@ def test_catalog_covers_are_distinct_and_served(tmp_path):
             assert response.headers["content-type"] == "image/webp"
             assert response.content.startswith(b"RIFF")
             covers.add(hashlib.sha256(response.content).hexdigest())
-        assert len(covers) == 20
+        assert len(covers) == 10
 
 
 def test_cover_migration_preserves_custom_art(tmp_path):
     db_path = str(tmp_path / "store.sqlite")
     initialize_database(db_path)
     with transaction(db_path) as db:
-        db.execute("UPDATE games SET image=? WHERE id=1001", ("/images/game-placeholder.svg",))
-        db.execute("UPDATE games SET image=? WHERE id=1002", ("/images/custom.webp",))
+        db.execute("UPDATE games SET image=? WHERE id=2001", ("/images/game-placeholder.svg",))
+        db.execute("UPDATE games SET image=? WHERE id=2002", ("/images/custom.webp",))
     initialize_database(db_path)
     with transaction(db_path) as db:
-        rows = db.execute("SELECT image FROM games WHERE id IN (1001,1002) ORDER BY id").fetchall()
-    assert [row["image"] for row in rows] == ["/images/gta-vi-pixel.webp", "/images/custom.webp"]
+        rows = db.execute("SELECT image FROM games WHERE id IN (2001,2002) ORDER BY id").fetchall()
+    assert [row["image"] for row in rows] == ["/images/horizon-zero-dawn-remastered.webp", "/images/custom.webp"]
 
 
 def test_store_and_standalone_chat_serve_same_shell_without_shadowing_api(tmp_path, monkeypatch):
@@ -50,26 +50,35 @@ def test_store_and_standalone_chat_serve_same_shell_without_shadowing_api(tmp_pa
             assert response.status_code == 200
             assert response.content == shell
             assert response.headers["cache-control"] == "no-cache"
-        assert client.get("/api/games").json()[0]["id"] == 1001
+        assert client.get("/api/games").json()[0]["id"] == 2001
         assert client.get("/api/unknown").status_code == 404
 
 
-def test_product_detail_has_clear_purchase_and_owned_states():
+def test_product_detail_has_stable_buy_and_purchased_panels():
     from pathlib import Path
-    source = (Path(__file__).resolve().parents[1] / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
     detail = source.split("function Detail(", 1)[1].split("function SignIn(", 1)[0]
+    assert 'aria-labelledby="game-offer"' in detail
+    assert 'className="purchase-panel"' in detail
+    assert 'data-state={order||game.purchased?' in detail
     assert "Purchase successful" in detail
-    assert "Already purchased" in detail
+    assert "Purchased" in detail
     assert "View order &amp; activation key" in detail
     assert "href={order?'#/orders/'+order.id:'#/orders'}" in detail
     assert "Confirm purchase" in detail
     assert "Buy now" in detail
+    assert 'className="game-detail-section" aria-labelledby="game-about"' in detail
+    assert detail.index('aria-labelledby="game-offer"') < detail.index('aria-labelledby="game-about"')
+    assert detail.index('aria-labelledby="game-about"') < detail.index('aria-labelledby="game-features"')
     assert "Buy (demo)" not in detail
-    assert "Confirm demo purchase" not in detail
     assert "PC digital activation key" not in detail
     assert "Educational simulation only" not in detail
     assert "LicenseReveal" not in detail
-    assert "game.purchased" in detail
+    assert ".purchase-panel{display:grid" in styles
+    assert "min-height:208px" in styles
+    assert '.purchase-panel[data-state="purchased"]' in styles
 
 
 
