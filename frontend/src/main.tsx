@@ -460,6 +460,20 @@ function App(){
     return()=>controller.abort();
   },[restoreRetry]);
   const [route,setRoute]=useState(pageRoute);
+  // Match the rail's first row with the storefront header at every viewport.
+  // ResizeObserver avoids hardcoded heights and keeps the two separators aligned.
+  const scenarioLayoutRef=useRef<HTMLDivElement|null>(null);
+  const workspaceHeaderRef=useRef<HTMLElement|null>(null);
+  useEffect(()=>{
+    const header=workspaceHeaderRef.current;
+    const layout=scenarioLayoutRef.current;
+    if(!header||!layout)return;
+    const sync=()=>layout.style.setProperty('--scenario-header-height',header.getBoundingClientRect().height+'px');
+    sync();
+    const observer=new ResizeObserver(sync);
+    observer.observe(header);
+    return()=>observer.disconnect();
+  },[restoringSession]);
   const [scenarioMenuOpen,setScenarioMenuOpen]=useState(()=>{
     try{return localStorage.getItem('llm-game-store.scenario-menu')!=='collapsed';}
     catch{return true;}
@@ -519,11 +533,11 @@ function App(){
     <p role="status">Verifying your account…</p>
   </main>;
   return <>
-    <div className={'scenario-app-layout'+(scenarioMenuOpen?' is-expanded':'')}>
+    <div ref={scenarioLayoutRef} className={'scenario-app-layout'+(scenarioMenuOpen?' is-expanded':'')}>
       <ScenarioSidebar open={scenarioMenuOpen} active={activeScenario} onClose={closeScenarioMenu}
         onToggle={()=>setScenarioMenuOpen(v=>!v)} onSelect={chooseScenario}/>
       <div className="scenario-workspace">
-    <header><div className="header-inner">
+    <header ref={workspaceHeaderRef}><div className="header-inner">
       <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{nav.map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
       <div className="lab-navigation"><a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
