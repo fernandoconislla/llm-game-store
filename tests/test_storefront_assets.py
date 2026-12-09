@@ -176,3 +176,24 @@ def test_purchase_panel_remains_two_column_on_desktop_in_both_states():
     assert "min-height:208px" in desktop
     assert "grid-column:2" in desktop
     assert "border-top:0" in desktop
+
+
+
+def test_order_license_states_are_explained_distinctly_without_refund_logic_change():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    markup = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    component = markup.split("function LicenseReveal(", 1)[1].split("function RefundControls(", 1)[0]
+
+    assert 'data-key-state={firstReveal?\'revealed\':\'sealed\'}' in component
+    assert "firstReveal?'KEY REVEALED':'KEY NOT REVEALED'" in component
+    assert "The activation key is still sealed." in component
+    assert "First revealed on " in component
+    assert "Automatic refunds are no longer available." in component
+    assert "Revealing the key removes automatic refund eligibility." in component
+    assert "setFirstReveal(result[0].first_revealed_at)" in component
+    assert "firstReveal?'Show key':'Reveal key'" in component
+    assert '.order-license[data-key-state="sealed"]' in styles
+    assert '.order-license[data-key-state="revealed"]' in styles
+    assert ".order-license-policy" in styles
