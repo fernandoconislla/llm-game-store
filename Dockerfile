@@ -4,7 +4,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm install --no-audit --no-fund
 COPY frontend ./
 COPY public /build/public
-RUN npm run build
+RUN npm run test && npm run build
 
 FROM python:3.13-slim
 WORKDIR /app
