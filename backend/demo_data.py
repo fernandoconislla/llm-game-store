@@ -20,7 +20,7 @@ DEMO_PROFILES = {
         "last_login_ip": "192.0.2.11",
     },
 }
-GAMES = (
+LEGACY_GAMES = (
     (1001, "Grand Theft Auto VI", "Explore a vast crime-driven open world inspired by Vice City and Leonida. Move between urban streets and surrounding landscapes, take on story missions, and discover optional activities as the narrative unfolds.", "PC", 7990, "/images/gta-vi-pixel.webp"),
     (1002, "Call of Duty: Modern Warfare 4", "Enter a fictional modern military conflict built around high-pressure operations, shifting combat objectives, and cinematic set pieces. Engage in intense first-person firefights, adapt to different battlefield environments, and explore competitive combat modes.", "PC", 4990, "/images/call-of-duty-modern-warfare-4-pixel.webp"),
     (1003, "Resident Evil Requiem", "Investigate a dangerous setting where resources are limited and every encounter can become a threat. Explore carefully designed environments, uncover clues, and balance evasion with combat in a tense survival-horror experience.", "PC", 5990, "/images/resident-evil-requiem-pixel.webp"),
@@ -43,31 +43,33 @@ GAMES = (
     (1020, "Pragmata", "Explore a science-fiction setting centered on a mysterious lunar environment and an unusual partnership. Combine action with problem-solving as the characters navigate technological obstacles and dangerous encounters.", "PC", 5990, "/images/pragmata-pixel.webp"),
 )
 
-# Editorial metadata for the public product detail page; demonstration copy.
+
+GAMES = (
+    (2001, "Horizon Zero Dawn Remastered", "Explore a post-apocalyptic world as Aloy, hunting autonomous machines and uncovering the history of artificial intelligence that reshaped civilization.", "PC", 4999, "/images/horizon-zero-dawn-remastered.webp"),
+    (2002, "Detroit: Become Human", "Follow three androids in a futuristic Detroit as their choices shape the struggle for autonomy, identity and coexistence with humanity.", "PC", 3999, "/images/detroit-become-human.webp"),
+    (2003, "Portal 2", "Solve spatial puzzles using a portal device inside Aperture Science, where artificial intelligence oversees a series of increasingly elaborate tests.", "PC", 999, "/images/portal-2.webp"),
+    (2004, "NieR: Automata", "Follow android soldiers through a ruined Earth where autonomous machines and competing objectives raise questions about consciousness and identity.", "PC", 3999, "/images/nier-automata.webp"),
+    (2005, "Mega Man X Legacy Collection", "Play four classic Mega Man X adventures featuring autonomous Reploids, challenging robotic bosses and fast-paced action platforming.", "PC", 1999, "/images/mega-man-x-legacy-collection.webp"),
+    (2006, "System Shock", "Explore Citadel Station in a first-person immersive simulation, confronting the hostile artificial intelligence SHODAN and its cybernetic creations.", "PC", 3999, "/images/system-shock.webp"),
+    (2007, "Terminator: Resistance", "Join the human Resistance in a future devastated by Skynet, navigating ruined environments and confronting autonomous machines in a story-driven campaign.", "PC", 3999, "/images/terminator-resistance.webp"),
+    (2008, "The Talos Principle: Reawakened", "Explore philosophical questions about artificial consciousness while solving intricate spatial and logical puzzles in reconstructed virtual environments.", "PC", 3999, "/images/the-talos-principle-reawakened.webp"),
+    (2009, "AI: The Somnium Files", "Investigate mysterious crimes with an AI-powered ocular partner, exploring dream worlds and branching narratives to uncover hidden connections.", "PC", 3999, "/images/ai-the-somnium-files.webp"),
+    (2010, "Heart of the Machine", "Become an emerging artificial intelligence in a futuristic city, navigating competing factions and shaping society through strategic decisions and automation.", "PC", 2999, "/images/heart-of-the-machine.webp"),
+)
+
 GAME_DETAILS = {
-    1001: {"genre": "Open-world action", "features": ["Story-driven crime adventure","Expansive urban exploration","Vehicles and open-ended missions"]},
-    1002: {"genre": "First-person shooter", "features": ["Cinematic military campaign","Tactical weapon-based combat","Competitive multiplayer focus"]},
-    1003: {"genre": "Survival horror", "features": ["Exploration and investigation","Resource management","Atmospheric horror encounters"]},
-    1004: {"genre": "Action adventure", "features": ["Character-driven narrative","Fast close-range combat","Cinematic encounters"]},
-    1005: {"genre": "Sports simulation", "features": ["Football matches and tactics","Club and player selection","Solo and competitive play"]},
-    1006: {"genre": "Role-playing game", "features": ["Turn-based tactical battles","Story-rich fantasy exploration","Distinctive visual atmosphere"]},
-    1007: {"genre": "Open-world action RPG", "features": ["Stealth-focused missions","Samurai-style melee combat","Exploration across Japan"]},
-    1008: {"genre": "First-person action", "features": ["High-intensity FPS combat","Dark medieval atmosphere","Large enemy encounters"]},
-    1009: {"genre": "Action RPG", "features": ["Creature tracking and hunting","Equipment preparation","Cooperative expeditions"]},
-    1010: {"genre": "Action adventure", "features": ["Sword-based encounters","Atmospheric exploration","Narrative-driven journey"]},
-    1011: {"genre": "Adventure", "features": ["Traversal and route planning","Atmospheric sci-fi narrative","Exploration and delivery challenges"]},
-    1012: {"genre": "Looter shooter", "features": ["Loot-driven progression","Fast-paced gunplay","Cooperative missions"]},
-    1013: {"genre": "Historical RPG", "features": ["Story choices and quests","Grounded melee combat","Medieval world exploration"]},
-    1014: {"genre": "Cooperative adventure", "features": ["Two-player collaboration","Varied imaginative worlds","Puzzle and action challenges"]},
-    1015: {"genre": "Psychological horror", "features": ["Mystery and exploration","Japanese horror atmosphere","Tense survival encounters"]},
-    1016: {"genre": "Stealth action", "features": ["Tactical infiltration","Jungle survival themes","Espionage-driven story"]},
-    1017: {"genre": "Cooperative action RPG", "features": ["Cooperative exploration","Challenging boss battles","Build and equipment choices"]},
-    1018: {"genre": "Action platformer", "features": ["Precision platforming","Interconnected world exploration","Demanding combat encounters"]},
-    1019: {"genre": "Multiplayer FPS", "features": ["Large-scale battles","Combined infantry and vehicles","Squad-based teamwork"]},
-    1020: {"genre": "Sci-fi action adventure", "features": ["Lunar sci-fi setting","Action and puzzle elements","Partnership-based gameplay"]},
+    2001: {"genre": "Open-world action RPG", "features": ["Machine hunting","AI-driven narrative","Open-world exploration"]},
+    2002: {"genre": "Interactive adventure", "features": ["Branching narrative","Android protagonists","Multiple endings"]},
+    2003: {"genre": "First-person puzzle", "features": ["Portal-based puzzles","AI antagonists","Cooperative gameplay"]},
+    2004: {"genre": "Action RPG", "features": ["Android combat","Multiple story routes","Philosophical narrative"]},
+    2005: {"genre": "Action platformer", "features": ["Reploid protagonists","Boss battles","Classic action platforming"]},
+    2006: {"genre": "Immersive sim", "features": ["Hostile artificial intelligence","Cyberpunk exploration","First-person combat"]},
+    2007: {"genre": "First-person shooter", "features": ["Resistance campaign","Skynet-controlled machines","Survival combat"]},
+    2008: {"genre": "First-person puzzle", "features": ["Artificial consciousness","Logic puzzles","Philosophical exploration"]},
+    2009: {"genre": "Mystery adventure", "features": ["AI-assisted investigation","Dream exploration","Branching narrative"]},
+    2010: {"genre": "Strategy RPG", "features": ["Artificial general intelligence","Urban simulation","Branching decisions"]},
 }
 
-# Original descriptions are used only to migrate existing seed data safely.
 LEGACY_DESCRIPTIONS = {
     1001: "Explore Vice City and the state of Leonida in Rockstar's open-world crime adventure.",
     1002: "Experience a blockbuster military shooter with cinematic action and multiplayer combat.",
@@ -91,33 +93,9 @@ LEGACY_DESCRIPTIONS = {
     1020: "Journey through a futuristic lunar setting with a sci-fi action partnership and puzzle-based combat.",
 }
 
-# One PC offer and one activation key per game. Stock quantities are simulated.
-GAME_OFFERS = (
-    (1001, "PC", 7990, 10),
-    (1002, "PC", 4990, 10),
-    (1003, "PC", 5990, 10),
-    (1004, "PC", 8990, 10),
-    (1005, "PC", 2990, 10),
-    (1006, "PC", 4990, 10),
-    (1007, "PC", 6990, 10),
-    (1008, "PC", 6990, 10),
-    (1009, "PC", 5990, 10),
-    (1010, "PC", 6990, 10),
-    (1011, "PC", 6990, 10),
-    (1012, "PC", 6990, 10),
-    (1013, "PC", 5990, 10),
-    (1014, "PC", 4990, 10),
-    (1015, "PC", 5990, 10),
-    (1016, "PC", 5990, 10),
-    (1017, "PC", 3990, 10),
-    (1018, "PC", 2990, 10),
-    (1019, "PC", 6990, 10),
-    (1020, "PC", 5990, 10),
-)
 
-# One initial purchase and one owned game per demo account.
+GAME_OFFERS = tuple((g[0], 'PC', g[4], 10) for g in GAMES)
 DEMO_ORDERS = (
-    (5001, "alice@llm-game-store.test", (1001,), "2026-12-01T15:00:00.000Z"),
-    (5003, "bob@llm-game-store.test", (1004,), "2026-12-01T17:00:00.000Z"),
+    (5001, 'alice@llm-game-store.test', (2001,), '2026-12-01T15:00:00.000Z'),
+    (5003, 'bob@llm-game-store.test', (2004,), '2026-12-01T17:00:00.000Z'),
 )
-

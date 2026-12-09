@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Iterator
 from .demo_data import (DEMO_ORDERS, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS,
-                        GAMES, GAME_OFFERS, LEGACY_DESCRIPTIONS)
+                        GAMES, GAME_OFFERS, LEGACY_DESCRIPTIONS, LEGACY_GAMES)
 from .security import hash_password, make_license_key, check_password
 
 SCHEMA = """
@@ -146,13 +146,16 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
         conn.close()
 
     with transaction(path) as db:
+        # Retire only the previous built-in catalog; preserve historical orders and keys.
+        for legacy_game in LEGACY_GAMES:
+            db.execute("UPDATE games SET active=0 WHERE id=? AND title=?", (legacy_game[0], legacy_game[1]))
         for game in GAMES:
             db.execute("""INSERT OR IGNORE INTO games
                 (id,title,description,platform,price_cents,image) VALUES (?,?,?,?,?,?)""", game)
             # Preserve customized descriptions; replace only original seed copy.
             db.execute("""UPDATE games SET description=? WHERE id=? AND title=?
                            AND description=?""",
-                       (game[2], game[0], game[1], LEGACY_DESCRIPTIONS[game[0]]))
+                       (game[2], game[0], game[1], LEGACY_DESCRIPTIONS.get(game[0], game[2])))
             # Adopt the original cover without overwriting custom artwork.
             db.execute("UPDATE games SET image=? WHERE id=? AND title=? AND image=?",
                        (game[5], game[0], game[1], "/images/game-placeholder.svg"))

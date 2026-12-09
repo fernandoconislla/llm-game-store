@@ -83,7 +83,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     app = FastAPI(
         title="LLM Game Store API", version="0.1.0",
-        description="LLM Game Store demo backend: twenty games, Alice and Bob, and fictional purchases. For educational use only.",
+        description="LLM Game Store demo backend: ten games, Alice and Bob, and fictional purchases. For educational use only.",
         docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json",
         lifespan=lifespan,
         openapi_tags=[
@@ -261,7 +261,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                             "responses": {"200": {"content": {"application/json": {
                                 "example": ALICE_CATALOG_EXAMPLE}}}}})
     def list_games(user: Annotated[sqlite3.Row | None, Depends(optional_user)],
-                   q: Annotated[str | None, Query(min_length=1, max_length=80, description="Search by game title", examples=["Grand"])] = None):
+                   q: Annotated[str | None, Query(min_length=1, max_length=80, description="Search by game title", examples=["Horizon"])] = None):
         with closing(connect(db_file)) as db:
             if q is None:
                 rows = db.execute("SELECT * FROM games WHERE active=1 ORDER BY id").fetchall()
@@ -284,7 +284,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
              openapi_extra={"security": [{}],
                             "responses": {"200": {"content": {"application/json": {
                                 "example": ALICE_GAME_DETAIL_EXAMPLE}}}}})
-    def game_detail(id: Annotated[int, ApiPath(ge=1, examples=[1001])],
+    def game_detail(id: Annotated[int, ApiPath(ge=1, examples=[2001])],
                     user: Annotated[sqlite3.Row | None, Depends(optional_user)]):
         with closing(connect(db_file)) as db:
             row = db.execute("SELECT * FROM games WHERE id=? AND active=1",(id,)).fetchone()

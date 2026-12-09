@@ -22,15 +22,15 @@ _CATALOG = {
 }
 ALICE_CATALOG_EXAMPLE = list(_CATALOG.values())
 ALICE_GAME_DETAIL_EXAMPLE = {
-    **_CATALOG[1001],
-    "description": next(row[2] for row in GAMES if row[0] == 1001),
-    "platform": next(row[3] for row in GAMES if row[0] == 1001),
-    "genre": GAME_DETAILS[1001]["genre"],
-    "features": GAME_DETAILS[1001]["features"],
+    **_CATALOG[2001],
+    "description": next(row[2] for row in GAMES if row[0] == 2001),
+    "platform": next(row[3] for row in GAMES if row[0] == 2001),
+    "genre": GAME_DETAILS[2001]["genre"],
+    "features": GAME_DETAILS[2001]["features"],
     "offers": [
         {"platform": platform, "price": price / 100, "currency": "USD",
          "available": stock - 1}
-        for gid, platform, price, stock in GAME_OFFERS if gid == 1001
+        for gid, platform, price, stock in GAME_OFFERS if gid == 2001
     ],
 }
 
@@ -69,9 +69,9 @@ ALICE_LIBRARY_EXAMPLE = [
     for order_id, game_ids, placed_at in reversed(_alice_seed_orders)
     for game_id in game_ids
 ]
-# Alice already owns 1001. This example purchases a new game.
+# Alice already owns 2001. This example purchases a new game.
 ALICE_NEW_ORDER_EXAMPLE = {
-    "items": [{"game_id": 1005, "platform": "PS5", "quantity": 1}]
+    "items": [{"game_id": 2005, "platform": "PC", "quantity": 1}]
 }
 ALICE_LICENSE_REQUEST_EXAMPLE = {
     "game_id": ALICE_LIBRARY_EXAMPLE[-1]["game_id"],

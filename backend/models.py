@@ -117,7 +117,7 @@ class PurchaseLine(StrictModel):
 
 class CreateOrderRequest(StrictModel):
     # Compact checkout contract: exactly one PC license per order.
-    game_ids: list[StrictInt] | None = Field(default=None, min_length=1, max_length=1, examples=[[1005]])
+    game_ids: list[StrictInt] | None = Field(default=None, min_length=1, max_length=1, examples=[[2005]])
     # Platform-aware checkout contract: exactly one license per order.
     items: list[PurchaseLine] | None = Field(default=None, min_length=1, max_length=1)
 
