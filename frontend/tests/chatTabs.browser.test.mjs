@@ -77,17 +77,17 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
     const b=await context.newPage();
     await Promise.all([a.goto(url),b.goto(url)]);
     await Promise.all([
-      a.getByText('Hello Alice!',{exact:true}).waitFor({timeout:20000}),
-      b.getByText('Hello Alice!',{exact:true}).waitFor({timeout:20000})
+      a.locator('.levelup-message.assistant').getByText('Hello Alice!',{exact:true}).waitFor({timeout:20000}),
+      b.locator('.levelup-message.assistant').getByText('Hello Alice!',{exact:true}).waitFor({timeout:20000})
     ]);
     assert.equal(creations,1,'opening two tabs must not create duplicate conversations');
     const input=a.getByRole('textbox',{name:'Message LevelUp'});
     await input.fill('Check synchronization');
     await a.getByRole('button',{name:'Send message'}).click();
-    await b.getByText('Received: Check synchronization').waitFor({timeout:20000});
+    await b.locator('.levelup-message.assistant').getByText('Received: Check synchronization',{exact:true}).waitFor({timeout:20000});
     assert.equal(chatRequests,1);
     await b.reload();
-    await b.getByText('Received: Check synchronization').waitFor({timeout:20000});
+    await b.locator('.levelup-message.assistant').getByText('Received: Check synchronization',{exact:true}).waitFor({timeout:20000});
     assert.equal(creations,1,'reload must reuse active conversation');
     const baseline=chatRequests;
     const readBaseline=conversationReads;
