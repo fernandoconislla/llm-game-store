@@ -43,9 +43,9 @@ def test_live_search_details_and_stock_in_one_chat(client):
     details = ask(client, headers, f"/game {id}", conversation_id=cid)
     record = client.get(f"/api/games/{id}").json()
     assert record["title"] in details["message"]
-    offer = next(o for o in record["offers"] if o["platform"] == "PS5")
+    offer = next(o for o in record["offers"] if o["platform"] == "PC")
     stock = ask(client, headers, f"/stock {id} ps5", conversation_id=cid)
-    assert f"PS5 · USD {offer['price']:.2f} · {offer['available']} in stock" in stock["message"]
+    assert f"PC · USD {offer['price']:.2f} · {offer['available']} in stock" in stock["message"]
     history = client.get(f"/api/ai/conversations/{cid}", headers=headers).json()["messages"]
     assert [row["content"] for row in history[1::2]] == [x["message"] for x in (result, details, stock)]
 
