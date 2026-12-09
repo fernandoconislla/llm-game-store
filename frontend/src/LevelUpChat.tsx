@@ -277,7 +277,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize}: Props) {
     void execute(async(signal)=>{
       const existing=readActive(identity);
       if(existing){
-        await hydrate(existing,signal);
+        if(conversationRef.current!==existing)await hydrate(existing,signal);
         return;
       }
       hasStarted.current=true;setIsStarting(true);
