@@ -417,9 +417,23 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .header-inner nav{flex-shrink:0;gap:24px}
 .header-inner nav a{display:inline-flex;align-items:center;min-height:42px;white-space:nowrap}
 .account-identity{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem;font-weight:700;color:var(--contrast-78)}
-.profile-page{max-width:860px;margin:0 auto}
-.profile-page h1{margin:10px 0 6px}
-.profile-intro{margin:0 0 24px;font-size:.92rem;color:var(--contrast-70)}
+.profile-page,.orders-history-page,.store-page{width:100%;min-width:0;margin-inline:0}
+.profile-card{max-width:920px}
+.page-heading{min-height:110px;margin:0 0 24px;align-items:end}
+.page-heading-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px}
+.page-heading h1{font-size:clamp(2rem,4vw,3.4rem);line-height:1.08;margin:0}
+.page-heading .eyebrow{display:block;margin:0;line-height:1.3}
+.page-heading p{margin:0;font-size:.92rem;line-height:1.5;color:var(--contrast-70)}
+.store-page .catalog-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
+.store-page .catalog-heading .search{flex-shrink:0;margin-bottom:3px}
+@media(max-width:760px){
+  .page-heading{min-height:0;margin-bottom:24px}
+  .store-page .catalog-heading{align-items:stretch;flex-direction:column}
+  .store-page .catalog-heading .search{width:100%;margin-bottom:0}
+}
+
+
+.profile-intro{font-size:.92rem;color:var(--contrast-70)}
 .profile-card{overflow:hidden;border:1px solid var(--contrast-25);border-radius:12px;background:var(--panel)}
 .profile-identity{display:flex;align-items:center;gap:17px;padding:26px 28px;border-bottom:1px solid var(--contrast-25)}
 .profile-avatar{display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border:1px solid var(--primary-33);border-radius:16px;background:var(--surface-inset);color:var(--primary);font-size:1.7rem;font-weight:800}
