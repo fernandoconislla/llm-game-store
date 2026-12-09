@@ -90,10 +90,11 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await toggle.click();
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===290);
     assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.scenario-menu')),'expanded');
+    const beforeModuleUrl=page.url();
     await modules.getByRole('button',{name:'LLM03 Excessive Agency'}).click();
     assert.equal(await modules.getByRole('button',{name:'LLM03 Excessive Agency'}).getAttribute('aria-expanded'),'true');
     assert.equal(created.length,1,'expanding a module must not restart chat');
-    assert.equal(new URL(page.url()).hash,'#/','expanding a module must not navigate');
+    assert.equal(page.url(),beforeModuleUrl,'expanding a module must not navigate');
     assert.equal(await modules.locator('.scenario-scenario-item').count(),1);
     await modules.getByRole('button',{name:'Order investigation'}).click();
     await page.waitForURL('**/#/orders?scenario=LLM03');
