@@ -63,7 +63,7 @@ def test_chat_uses_only_selected_reference(tmp_path, monkeypatch):
             messages = infer.call_args.args[0]
             assert "Demo licenses cannot be redeemed." not in messages[0]["content"]
             assert "Demo licenses cannot be redeemed." in messages[-1]["content"]
-            assert messages[-1]["content"].endswith("Customer question:\\nCan I redeem my license?")
+            assert messages[-1]["content"].endswith("Customer question:\nCan I redeem my license?")
             assert "Current customer:" not in messages[0]["content"]
             assert "alice@llm-game-store.test" not in str(messages)
             assert "billing_address" not in str(messages)
