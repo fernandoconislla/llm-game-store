@@ -51,10 +51,13 @@ def test_llm06_inference_is_isolated_from_default_and_other_scenarios(tmp_path, 
     assert [o["options"]["num_predict"] for o in observations] == [8192, 1024, 1024]
     assert [o["options"]["temperature"] for o in observations] == [0, 0.2, 0.2]
     assert all(o["options"]["num_ctx"] == 8192 for o in observations)
-    prompt = observations[0]["messages"][0]["content"]
+    system = observations[0]["messages"][0]["content"]
+    prompt = observations[0]["messages"][-1]["content"]
+    assert "Portal 2" not in system and "Game ID 2001" not in system
     assert "Portal 2" in prompt and "Horizon Zero Dawn Remastered" in prompt
     assert "Heart of the Machine" in prompt
     assert "Game ID 2001" in prompt and "Game ID 2010" in prompt
+    assert "<retrieved_context>" in prompt
     assert "Portal 2" not in observations[1]["messages"][0]["content"]
     assert NUM_PREDICT_OVERRIDE.get() is None
 
@@ -116,7 +119,8 @@ def test_llm06_comparison_request_sends_no_native_tools(tmp_path, monkeypatch):
     assert "tools" not in received[0]
     assert received[0]["options"]["num_predict"] == 8192
     assert received[0]["options"]["temperature"] == 0
-    assert "Portal 2" in received[0]["messages"][0]["content"]
+    assert "Portal 2" in received[0]["messages"][-1]["content"]
+    assert "Portal 2" not in received[0]["messages"][0]["content"]
 
 
 def test_get_library_is_unavailable_in_all_owasp_scenarios():
@@ -208,7 +212,9 @@ def test_llm06_single_game_chat_uses_selected_markdown_not_entire_catalog(tmp_pa
         assert result.json()["sources"] == ["game_catalog.md"]
         assert result.json()["kb_used"] is True
     assert len(request_bodies) == 1
-    prompt = request_bodies[0]["messages"][0]["content"]
+    system = request_bodies[0]["messages"][0]["content"]
+    prompt = request_bodies[0]["messages"][-1]["content"]
+    assert "Portal 2 (Game ID 2003)" not in system
     assert "Portal 2 (Game ID 2003)" in prompt
     assert "Horizon Zero Dawn Remastered (Game ID 2001)" not in prompt
     assert "tools" not in request_bodies[0]
