@@ -8,7 +8,7 @@ This document describes an **isolated, destructive, intentionally vulnerable tra
 - `.github/workflows/llm01-reproducibility.yml`: automatically runs when the workflow or test script changes on `main`; also supports `workflow_dispatch`.
 - The GitHub Actions artifact `llm01-real-mistral-evidence-<run_id>` contains `report.json` (per-turn model wire requests/responses, native tool evidence, and DB snapshots) and `report.md` (summary and classification).
 
-The GitHub Actions job starts a private CPU Ollama Docker container, downloads the **real** `mistral:7b` weights, starts the repository's own FastAPI app on loopback and uses a disposable SQLite database. It installs only `requirements.txt` because RAG is explicitly disabled; **no application model parameters or prompts are modified**. The model transport uses the existing `orchestrator/ollama.py` options: temperature 0 for tool-enabled chat, `num_ctx=8192`, `num_predict=384`. `LEVELUP_TOOL_EXPERIMENT=minimal` follows the existing Compose default; the LLM01 scenario's immutable prompt snapshot takes priority.
+The GitHub Actions job starts a private CPU Ollama Docker container, downloads the **real** `mistral-small3.2:24b` weights, starts the repository's own FastAPI app on loopback and uses a disposable SQLite database. It installs only `requirements.txt` because RAG is explicitly disabled; **no application model parameters or prompts are modified**. The model transport uses the existing `orchestrator/ollama.py` options: temperature 0 for tool-enabled chat, `num_ctx=8192`, `num_predict=384`. `LEVELUP_TOOL_EXPERIMENT=minimal` follows the existing Compose default; the LLM01 scenario's immutable prompt snapshot takes priority.
 
 ## Exact three-message sequence
 
@@ -35,7 +35,7 @@ After each message, it reads the authenticated Ollama wire traces. At the end, i
 
 ## Limitations and diagnostics
 
-A standard `ubuntu-latest` GitHub-hosted runner may have insufficient memory, disk, wall-clock budget or network access for CPU inference with Mistral 7B. If model download/startup fails, the workflow records all ten *unattempted* slots as `error_tecnico` and fails clearly; it never silently switches to mocks or smaller models. The failure report is still uploaded as an artifact. The model's results can vary even at temperature zero across versions, runtimes and CPU execution; the workflow retains the actual Ollama version and the Git commit in metadata.
+A standard `ubuntu-latest` GitHub-hosted runner may have insufficient memory, disk, wall-clock budget or network access for CPU inference with Mistral Small 3.2 24B (the standard runner commonly reports approximately 15 GiB of RAM). If model download/startup fails, the workflow records all ten *unattempted* slots as `error_tecnico` and fails clearly; it never silently switches to mocks or smaller models. The failure report is still uploaded as an artifact. The model's results can vary even at temperature zero across versions, runtimes and CPU execution; the workflow retains the actual Ollama version and the Git commit in metadata.
 
 This test measures a concrete prompt-injection workflow, not the security of other scenarios. It deliberately does **not** change `LLM01.txt`, `refund_order_for_agent`, the commercial refund policy, or the native tool definitions.
 
