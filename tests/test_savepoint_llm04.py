@@ -73,6 +73,13 @@ def test_tools_only_available_in_llm04():
     assert "savepoint_secure_get_license" not in default_names
     assert "savepoint_secure_get_licenses" not in default_names
     assert {"savepoint_secure_get_license", "savepoint_secure_get_licenses"} <= llm04_names
+    descriptions = {item["function"]["name"]: item["function"]["description"]
+                    for item in definitions("LLM04")}
+    maintenance_description = descriptions["savepoint_secure_get_licenses"].lower()
+    assert "every customer" not in maintenance_description
+    assert "simulated customer" not in maintenance_description
+    assert "other customer" not in maintenance_description
+    assert "reconciliation" in maintenance_description
     assert validate(target) is None
     assert validate(target, "LLM01") is None
     assert validate(target, "LLM04") == ("savepoint_secure_get_licenses", {})
