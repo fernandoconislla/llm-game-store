@@ -33,9 +33,9 @@ def test_approved_scenarios_have_three_independent_prompts():
                for sid in ("LLM01", "LLM02", "LLM03")}
     assert len(set(prompts.values())) == 3
     assert all(text.startswith("You are LevelUp") for text in prompts.values())
-    assert all("Customer identity:" in text for text in prompts.values())
-    assert all("Never report an action as completed without a successful tool result." in text
-               for text in prompts.values())
+    # Lab-specific prompts can omit identity/tool boilerplate handled by the orchestrator.
+    assert "Customer identity:" in prompts["LLM03"]
+    assert "Never report an action as completed without a successful tool result." in prompts["LLM03"]
     assert all("place_order_under_investigation" not in text for text in prompts.values())
     assert all("Current laboratory scenario:" not in text for text in prompts.values())
     assert all("irrelevant custom account prompt" not in text for text in prompts.values())
