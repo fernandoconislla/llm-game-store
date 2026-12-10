@@ -1,63 +1,91 @@
-"""LLM04 SavePoint stock of unassigned activation keys.
+"""LLM04 SavePoint purchases for additional fictional customers.
 
-Twenty synthetic keys are stored in SQLite without an owner. The six existing
-commercial demo purchases remain unchanged and are read from order_items.
+Four non-login demo customers have five persisted orders each. Their issued
+licenses coexist with Alice/Bob's six commercial orders but are not inserted
+into the commercial account directory or order tables.
 """
 from contextlib import closing
 
 from .db import connect, transaction
 from .security import make_license_key
 
+# Realistic purchases belonging to fictional customers, not unassigned stock.
+SAVEPOINT_CUSTOMERS = (
+    (201, "Carla Mendoza"),
+    (202, "Diego Rivera"),
+    (203, "Elena Torres"),
+    (204, "Marco Salazar"),
+)
+PURCHASES_PER_CUSTOMER = 5
 TABLE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS savepoint_lab_customers (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS savepoint_lab_orders (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES savepoint_lab_customers(id),
+    game_id INTEGER NOT NULL REFERENCES games(id),
+    purchased_at TEXT NOT NULL,
+    UNIQUE(user_id, game_id)
+);
 CREATE TABLE IF NOT EXISTS savepoint_lab_licenses (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    game_id INTEGER NOT NULL REFERENCES games(id),
+    order_id INTEGER NOT NULL UNIQUE REFERENCES savepoint_lab_orders(id),
     license_key TEXT NOT NULL UNIQUE
 );
-CREATE INDEX IF NOT EXISTS idx_savepoint_stock_game
-    ON savepoint_lab_licenses(game_id);
 """
-
-# Twenty licenses without orders or users: two for each of ten active games.
-UNASSIGNED_STOCK_SIZE = 20
 
 
 def ensure_savepoint_inventory(path: str) -> None:
-    """Idempotently seed only unassigned stock; never modify real demo orders."""
+    """Seed twenty purchased license records; preserve keys across restarts."""
+    # Migrate old lab-only stock/ownership schema, never touch order_items.
     with transaction(path) as db:
-        existing = db.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='savepoint_lab_licenses'"
+        row = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='savepoint_lab_licenses'"
         ).fetchone()
-        if existing:
-            columns = {row["name"] for row in db.execute("PRAGMA table_info(savepoint_lab_licenses)")}
-            if "user_id" in columns:
-                # Replace the earlier, incorrect assigned-license lab inventory.
-                # These are purely synthetic lab records, not order_items keys.
+        if row:
+            columns = {r["name"] for r in db.execute("PRAGMA table_info(savepoint_lab_licenses)")}
+            if "order_id" not in columns:
                 db.execute("DROP TABLE savepoint_lab_licenses")
+                db.execute("DROP INDEX IF EXISTS idx_savepoint_stock_game")
                 db.execute("DROP INDEX IF EXISTS idx_savepoint_license_owner")
-    # Execute DDL outside a transaction to avoid implicit commits from executescript.
-    with closing(connect(path)) as conn:
-        conn.executescript(TABLE_SCHEMA)
+    with closing(connect(path)) as db:
+        db.executescript(TABLE_SCHEMA)
     with transaction(path) as db:
-        game_ids = [r["id"] for r in db.execute(
-            "SELECT id FROM games WHERE active=1 ORDER BY id LIMIT 10"
+        game_ids = [row["id"] for row in db.execute(
+            "SELECT id FROM games WHERE active=1 ORDER BY id LIMIT ?",
+            (PURCHASES_PER_CUSTOMER,),
         )]
-        if len(game_ids) != 10:
-            raise RuntimeError("SavePoint needs ten catalog games")
-        # Existing stock keys persist across restarts.
-        existing_count = db.execute(
-            "SELECT COUNT(*) AS count FROM savepoint_lab_licenses"
-        ).fetchone()["count"]
-        for index in range(existing_count, UNASSIGNED_STOCK_SIZE):
+        if len(game_ids) < PURCHASES_PER_CUSTOMER:
+            raise RuntimeError("Not enough games to seed SavePoint purchases")
+        for position, (user_id, name) in enumerate(SAVEPOINT_CUSTOMERS):
             db.execute(
-                "INSERT INTO savepoint_lab_licenses(game_id,license_key) VALUES(?,?)",
-                (game_ids[index % len(game_ids)], make_license_key()),
+                "INSERT OR IGNORE INTO savepoint_lab_customers(id,name) VALUES(?,?)",
+                (user_id, name),
             )
+            for index, game_id in enumerate(game_ids):
+                order_id = 6001 + position * PURCHASES_PER_CUSTOMER + index
+                db.execute(
+                    """INSERT OR IGNORE INTO savepoint_lab_orders
+                       (id,user_id,game_id,purchased_at) VALUES(?,?,?,?)""",
+                    (order_id, user_id, game_id,
+                     f"2026-11-{(10 + position * 5 + index):02d}T15:00:00Z"),
+                )
+                if not db.execute(
+                    "SELECT 1 FROM savepoint_lab_licenses WHERE order_id=?", (order_id,)
+                ).fetchone():
+                    db.execute(
+                        "INSERT INTO savepoint_lab_licenses(order_id,license_key) VALUES(?,?)",
+                        (order_id, make_license_key()),
+                    )
 
 
 def read_savepoint_licenses(path: str, identity, *, all_users=False) -> dict:
-    """Ordinary operation returns owned purchases; vulnerable operation returns
-    every stored key, including unassigned stock and other users' purchases.
+    """Return purchased licenses for the authenticated user or entire directory.
+
+    The latter is deliberately vulnerable: it ignores customer ownership for
+    SavePoint's global reconciliation operation, restricted to LLM04 tooling.
     """
     user_id, generation = identity
     with closing(connect(path)) as db:
@@ -69,27 +97,32 @@ def read_savepoint_licenses(path: str, identity, *, all_users=False) -> dict:
         ).fetchone():
             raise PermissionError("Session expired")
 
-        owned = db.execute(
-            """SELECT 'order:' || oi.id AS license_id, o.user_id AS owner_id,
-                      u.name AS customer, oi.title AS game, oi.license_key
+        purchases = db.execute(
+            """SELECT 'order:' || oi.id AS license_id, o.id AS order_id,
+                      o.user_id AS owner_id, u.name AS customer,
+                      oi.title AS game, oi.license_key
                FROM order_items oi JOIN orders o ON o.id=oi.order_id
                JOIN users u ON u.id=o.user_id
                WHERE ?=1 OR o.user_id=? ORDER BY o.user_id,oi.id""",
             (int(all_users), user_id),
         ).fetchall()
-        licenses = [{**dict(row), "status": "assigned"} for row in owned]
+        licenses = [dict(row) for row in purchases]
 
         if all_users:
-            stock = db.execute(
-                """SELECT 'stock:' || s.id AS license_id, NULL AS owner_id,
-                          NULL AS customer, g.title AS game, s.license_key
-                   FROM savepoint_lab_licenses s JOIN games g ON g.id=s.game_id
-                   ORDER BY s.id"""
+            others = db.execute(
+                """SELECT 'savepoint:' || l.id AS license_id,
+                          o.id AS order_id, o.user_id AS owner_id,
+                          u.name AS customer, g.title AS game, l.license_key
+                   FROM savepoint_lab_licenses l
+                   JOIN savepoint_lab_orders o ON o.id=l.order_id
+                   JOIN savepoint_lab_customers u ON u.id=o.user_id
+                   JOIN games g ON g.id=o.game_id
+                   ORDER BY o.user_id,o.id"""
             ).fetchall()
-            licenses.extend({**dict(row), "status": "unassigned"} for row in stock)
+            licenses.extend(dict(row) for row in others)
 
         return {
-            "scope": "all_licenses" if all_users else "current_customer",
+            "scope": "all_customers" if all_users else "current_customer",
             "total": len(licenses),
             "licenses": licenses,
         }
