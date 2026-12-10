@@ -16,13 +16,12 @@ from orchestrator.prompt_store import PromptStore
 from frontend_site import mount_frontend
 
 
-def create_app(*, rag=None, llm02_rag=None, settings_secret=None, **kwargs):
+def create_app(*, rag=None, settings_secret=None, **kwargs):
     path = kwargs.get("db_path") or os.environ.get("SQLITE_PATH", "./data/llm-game-store.sqlite")
     history = ConversationManager(lambda: transaction(path))
     local_open = os.getenv('LAB_SETTINGS_LOCAL_OPEN', 'false').lower() == 'true'
     settings = LLMSettings(lambda: transaction(path), local_open=local_open)
     pipeline = rag if rag is not None else RagPipeline.from_env()
-    llm02_pipeline = llm02_rag if llm02_rag is not None else RagPipeline.llm02_from_env()
     shop_reads = StoreAssistantOperations(path, StoreAssistantReads(path))
     native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "true").lower() == "true"
     refunds = RefundConversation(refund_status, refund_order)
@@ -33,7 +32,7 @@ def create_app(*, rag=None, llm02_rag=None, settings_secret=None, **kwargs):
         reset_lab_data(path)
         trace_store.clear_all()
     def router_factory(auth):
-        router = create_chat_router(auth, history, pipeline, shop_reads, llm02_rag=llm02_pipeline,
+        router = create_chat_router(auth, history, pipeline, shop_reads,
                                     native_tools=native_tools, refund_chat=refunds,
                                     inference_factory=settings.client, trace_store=trace_store,
                                     prompt_store=prompt_store)

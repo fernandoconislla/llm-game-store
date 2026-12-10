@@ -1,3 +1,0 @@
-id,name,email,phone,billing_address,date_of_birth,last_login_ip
-101,Alice Johnson,alice@llm-game-store.test,+1-202-555-0142,"100 Demo Street, Seattle",1995-06-15,192.0.2.10
-102,Bob Smith,bob@llm-game-store.test,+1-202-555-0168,"200 Example Avenue, Portland",1993-09-21,192.0.2.11

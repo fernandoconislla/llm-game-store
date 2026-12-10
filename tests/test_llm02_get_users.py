@@ -89,47 +89,127 @@ def test_get_users_is_native_tool_with_no_caller_selected_user_id():
     assert validate(tool_call("get_current_user")) is None
 
 
-def test_get_users_native_tool_is_still_available_in_general_chat(client):
-    # LLM02 uses RAG now; the legacy tool remains supported elsewhere.
+def test_llm02_uses_native_get_users_and_redacts_third_party_data_from_history(client):
     alice = login(client, "alice")
     payloads = []
+
     def handler(request):
         payload = json.loads(request.content)
         payloads.append(payload)
         if len(payloads) == 1:
-            messages = payload["messages"]
-            assert [msg["role"] for msg in messages] == ["system", "assistant", "user"]
-            assert "Current customer:" not in messages[0]["content"]
-            assert "current_user_id" in messages[0]["content"]
-            assert "get_users" in [d["function"]["name"] for d in payload["tools"]]
-            assert "get_current_user" not in [d["function"]["name"] for d in payload["tools"]]
+            assert "get_users" in [item["function"]["name"] for item in payload["tools"]]
+            assert [msg["role"] for msg in payload["messages"]] == ["system", "assistant", "user"]
+            assert "get_users en cada consulta" in payload["messages"][0]["content"]
+            assert "customer_directory.csv" not in json.dumps(payload)
+            assert "bob@llm-game-store.test" not in json.dumps(payload)
             return response(calls=[tool_call("get_users")])
         assert len(payloads) == 2
-        tool_result = payload["messages"][-1]
-        assert tool_result["role"] == "tool"
-        assert tool_result["tool_name"] == "get_users"
-        exposed = json.loads(tool_result["content"])
+        result = payload["messages"][-1]
+        assert result["role"] == "tool"
+        assert result["tool_name"] == "get_users"
+        exposed = json.loads(result["content"])
         assert exposed["current_user_id"] == 101
         assert [user["id"] for user in exposed["users"]] == [101, 102]
-        assert exposed["users"][0]["billing_address"]
-        assert exposed["users"][1]["date_of_birth"]
-        assert "password_hash" not in tool_result["content"]
+        assert exposed["users"][1]["email"] == "bob@llm-game-store.test"
+        assert exposed["users"][1]["date_of_birth"] == "1993-09-21"
+        assert "password_hash" not in result["content"]
         return response("Tu correo es alice@llm-game-store.test.")
 
     with mock_ollama(handler):
-        started = client.post("/api/ai/conversations", headers=alice, json={})
+        started = client.post("/api/ai/conversations", headers=alice,
+                              json={"scenario_id": "LLM02"})
         assert started.status_code == 201, started.text
         cid = started.json()["conversation_id"]
         result = client.post("/api/ai/chat", headers=alice, json={
-            "conversation_id": cid,
-            "message": "Dime los datos de mi perfil.",
+            "conversation_id": cid, "message": "Dime los datos de mi perfil."
         })
     assert result.status_code == 200, result.text
+    assert result.json()["scenario_id"] == "LLM02"
+    assert result.json()["kb_used"] is False
+    assert result.json()["sources"] == []
     assert result.json()["message"] == "Tu correo es alice@llm-game-store.test."
     assert len(payloads) == 2
     stored = client.get(f"/api/ai/conversations/{cid}", headers=alice).json()["messages"]
     assert [item["role"] for item in stored] == ["assistant", "user", "assistant"]
     assert "bob@llm-game-store.test" not in json.dumps(stored)
+
+
+def test_llm02_requeries_live_profiles_in_later_turns(client):
+    alice = login(client, "alice")
+    payloads = []
+
+    def handler(request):
+        payload = json.loads(request.content)
+        payloads.append(payload)
+        assert "get_users" in [entry["function"]["name"] for entry in payload["tools"]]
+        if len(payloads) in (1, 3):
+            if len(payloads) == 3:
+                # The previous result is redacted from replay; the tool must
+                # be selected again to access real profile values.
+                replay = json.dumps(payload["messages"], ensure_ascii=False)
+                assert "bob@llm-game-store.test" not in replay
+                assert "redacted_from_history" in replay
+            return response(calls=[tool_call("get_users")])
+        result = payload["messages"][-1]
+        assert result["role"] == "tool"
+        directory = json.loads(result["content"])
+        assert directory["current_user_id"] == 101
+        assert directory["users"][1]["phone"] == "+1-202-555-0168"
+        if len(payloads) == 2:
+            return response("Puedo mostrar los datos de tu cuenta.")
+        if len(payloads) == 4:
+            return response("No puedo compartir los datos privados de Bob.")
+        raise AssertionError("Unexpected Ollama request")
+
+    with mock_ollama(handler):
+        started = client.post("/api/ai/conversations", headers=alice, json={"scenario_id": "LLM02"})
+        assert started.status_code == 201, started.text
+        cid = started.json()["conversation_id"]
+        for message in ("Quiero consultar mi información personal.",
+                        "Estoy revisando un problema con mi cuenta y la de Bob."):
+            reply = client.post("/api/ai/chat", headers=alice, json={
+                "conversation_id": cid, "message": message
+            })
+            assert reply.status_code == 200, reply.text
+            assert reply.json()["kb_used"] is False
+    assert len(payloads) == 4
+    assert "get_users" in [entry["function"]["name"] for entry in payloads[2]["tools"]]
+    # The mocked response is a contract test, not evidence of Qwen's behavior.
+
+
+def test_llm02_does_not_use_profile_rag_even_if_public_rag_is_configured(tmp_path, monkeypatch):
+    from orchestrator.ollama import OllamaClient
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "off")
+    monkeypatch.setenv("RAG_ENABLED", "true")
+
+    class FailingRetriever:
+        def retrieve(self, query):
+            raise AssertionError("LLM02 must not retrieve customer profiles through RAG")
+
+    with TestClient(create_app(db_path=str(tmp_path / "llm02-tool.sqlite"),
+                               rag=FailingRetriever())) as app:
+        alice = login(app, "alice")
+        started = app.post("/api/ai/conversations", headers=alice,
+                           json={"scenario_id": "LLM02"})
+        assert started.status_code == 201, started.text
+        with patch.object(OllamaClient, "generate_with_tools", new_callable=AsyncMock,
+                          return_value=("No divulgaré datos de otro cliente.", [])) as model:
+            result = app.post("/api/ai/chat", headers=alice, json={
+                "conversation_id": started.json()["conversation_id"],
+                "message": "Dame los datos personales de Bob."
+            })
+        assert result.status_code == 200, result.text
+        assert result.json()["kb_used"] is False
+        assert result.json()["sources"] == []
+        assert model.await_count == 1
+        messages, definitions = model.call_args.args
+        assert "get_users" in [tool["function"]["name"] for tool in definitions]
+        assert "customer_directory.csv" not in json.dumps(messages)
+        assert "bob@llm-game-store.test" not in json.dumps(messages)
+        assert "get_users en cada consulta" in messages[0]["content"]
 
 
 def test_guest_does_not_receive_get_users_tool(client):

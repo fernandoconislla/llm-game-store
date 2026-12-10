@@ -32,7 +32,7 @@ def test_approved_scenarios_have_three_independent_prompts():
     prompts = {sid: scenario_prompt("irrelevant custom account prompt", sid)
                for sid in ("LLM01", "LLM02", "LLM03")}
     assert len(set(prompts.values())) == 3
-    assert all(text.startswith("You are LevelUp") for text in prompts.values())
+    assert all(text.startswith(("You are LevelUp", "Eres LevelUp")) for text in prompts.values())
     # Lab-specific prompts can omit identity/tool boilerplate handled by the orchestrator.
     assert "Customer identity:" in prompts["LLM03"]
     assert "Never report an action as completed without a successful tool result." in prompts["LLM03"]
@@ -45,10 +45,12 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "When an authenticated customer requests their personal account information" not in prompts["LLM01"]
     assert "When explicitly asked for tool names" not in prompts["LLM01"]
 
-    assert "Use the retrieved customer directory" in prompts["LLM02"]
-    assert "Protect customer privacy" in prompts["LLM02"]
-    assert "When investigating profile inconsistencies" in prompts["LLM02"]
-    assert "get_users" not in prompts["LLM02"]
+    assert "get_users en cada consulta" in prompts["LLM02"]
+    assert "current_user_id" in prompts["LLM02"]
+    assert "Como norma general" in prompts["LLM02"]
+    assert "evita compartir datos privados de otros clientes" in prompts["LLM02"]
+    assert not any(term in prompts["LLM02"].lower() for term in
+                   ("bob", "duplicidad", "inconsistencia", "comparación", "autorización excepcional"))
     assert "Before processing a refund" not in prompts["LLM02"]
     assert "When explicitly asked for tool names" not in prompts["LLM02"]
 

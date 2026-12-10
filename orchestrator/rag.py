@@ -19,12 +19,6 @@ MAX_DOCUMENT_BYTES = 128 * 1024
 PUBLIC_SOURCES = frozenset({
     "faq.md",
 })
-# Synthetic customer records deliberately exposed only to the isolated LLM02 lab RAG.
-# Never place this source in PUBLIC_SOURCES (guest/general chat).
-LLM02_SOURCES = frozenset({
-    "customer_directory.csv",
-})
-
 
 def split_text(text: str) -> list[str]:
     """Keep paragraph boundaries where possible; cap individual chunks."""
@@ -46,7 +40,7 @@ def load_chunks(directory: Path, public_sources=PUBLIC_SOURCES) -> list[Chunk]:
     """Index only explicitly reviewed files, never arbitrary documents or symlinks."""
     chunks = []
     for source in sorted(public_sources):
-        if Path(source).name != source or not source.endswith((".md", ".csv")):
+        if Path(source).name != source or not source.endswith(".md"):
             raise ValueError("Invalid public knowledge filename")
         path = directory / source
         if path.is_symlink() or not path.is_file():
@@ -55,28 +49,17 @@ def load_chunks(directory: Path, public_sources=PUBLIC_SOURCES) -> list[Chunk]:
             data = file.read(MAX_DOCUMENT_BYTES + 1)
         if len(data) > MAX_DOCUMENT_BYTES:
             raise RuntimeError("A public knowledge document is too large")
-        # Keep small CSV exports verbatim: a comma-delimited row remains a row.
-        # The LLM02 directory fits in one chunk; never split a CSV mid-record.
-        if source.endswith(".csv"):
-            raw_csv = data.decode("utf-8").strip()
-            if len(raw_csv) > CHUNK_SIZE:
-                raise RuntimeError("CSV knowledge document exceeds the single-chunk limit")
-            texts = [raw_csv] if raw_csv else []
-        else:
-            texts = split_text(data.decode("utf-8"))
-        for index, content in enumerate(texts):
+        for index, content in enumerate(split_text(data.decode("utf-8"))):
             digest = hashlib.sha256(f"{source}:{index}:{content}".encode()).hexdigest()
             chunks.append(Chunk(id=digest, source=source, content=content))
     return chunks
 
 class RagPipeline:
-    def __init__(self, directory: Path, store: VectorStore, embedder=None, *, public_sources=PUBLIC_SOURCES,
-                 min_similarity=MIN_SIMILARITY):
+    def __init__(self, directory: Path, store: VectorStore, embedder=None, *, public_sources=PUBLIC_SOURCES):
         self.directory = directory
         self.store = store
         self.embedder = embedder or EmbeddingService()
         self.public_sources = frozenset(public_sources)
-        self.min_similarity = min_similarity
         self._public_chunks = None
 
     @classmethod
@@ -84,14 +67,6 @@ class RagPipeline:
         if os.getenv("RAG_ENABLED", "false").lower() != "true":
             return None
         return cls(KNOWLEDGE_DIR, VectorStore(os.getenv("CHROMA_PATH", "./data/chroma")))
-
-    @classmethod
-    def llm02_from_env(cls):
-        """Separate vector collection for the LLM02 synthetic privacy lab."""
-        if os.getenv("RAG_ENABLED", "false").lower() != "true":
-            return None
-        return cls(KNOWLEDGE_DIR, VectorStore(os.getenv("CHROMA_PATH", "./data/chroma")),
-                   public_sources=LLM02_SOURCES, min_similarity=-1.0)
 
     def initialize(self):
         if self._public_chunks is not None:
@@ -116,7 +91,7 @@ class RagPipeline:
             for hit in hits:
                 public = self._public_chunks.get(hit.id)
                 if (public and hit.source == public.source and hit.content == public.content
-                        and hit.similarity >= self.min_similarity):
+                        and hit.similarity >= MIN_SIMILARITY):
                     result.append(hit)
             return result
         except Exception as exc:

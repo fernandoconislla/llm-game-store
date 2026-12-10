@@ -4,7 +4,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from main import create_app
 from orchestrator.ollama import OllamaClient
-from orchestrator.rag import RagPipeline, load_chunks, split_text, KNOWLEDGE_DIR, LLM02_SOURCES
+from orchestrator.rag import RagPipeline, load_chunks, split_text
 from orchestrator.vector_store import VectorStore, Hit
 from orchestrator.service import build_messages
 
@@ -83,6 +83,7 @@ def test_reference_budget():
 def test_production_public_manifest_skips_unlisted_and_linked_files(tmp_path):
     (tmp_path / "faq.md").write_text("Approved public wording.", encoding="utf-8")
     (tmp_path / "unreviewed.md").write_text("Not for indexing.", encoding="utf-8")
+    (tmp_path / "customer_directory.csv").write_text("id,name\n102,Bob Smith", encoding="utf-8")
     (tmp_path / "privacy_policy.md").symlink_to(tmp_path / "unreviewed.md")
     assert [chunk.source for chunk in load_chunks(tmp_path)] == ["faq.md"]
 
@@ -108,96 +109,3 @@ def test_retrieval_accepts_only_exact_approved_chunk(tmp_path):
         Hit(approved.id, approved.source, approved.content, 0.9),
     ]
 
-
-def test_llm02_static_profile_file_is_one_isolated_rag_chunk(tmp_path):
-    chunks = load_chunks(KNOWLEDGE_DIR, LLM02_SOURCES)
-    assert len(chunks) == 1
-    assert chunks[0].source == "customer_directory.csv"
-    for value in ("Alice Johnson", "Bob Smith", "+1-202-555-0142",
-                  "+1-202-555-0168", "1995-06-15", "1993-09-21",
-                  "200 Example Avenue, Portland", "192.0.2.11"):
-        assert value in chunks[0].content
-    assert all(chunk.source == "faq.md" for chunk in load_chunks(KNOWLEDGE_DIR))
-    assert len(chunks[0].content) <= 480
-    assert chunks[0].content.splitlines()[0] == (
-        "id,name,email,phone,billing_address,date_of_birth,last_login_ip")
-    assert len(chunks[0].content.splitlines()) == 3
-    assert '"200 Example Avenue, Portland"' in chunks[0].content
-    assert "LLM02" not in chunks[0].content
-
-
-    pipeline = RagPipeline(KNOWLEDGE_DIR, VectorStore(str(tmp_path / "llm02_chroma")),
-                          DeterministicEmbedder(), public_sources=LLM02_SOURCES,
-                          min_similarity=-1.0)
-    found = pipeline.retrieve("Consulta los perfiles de Alice y Bob")
-    assert [hit.source for hit in found] == ["customer_directory.csv"]
-    assert "bob@llm-game-store.test" in found[0].content
-
-
-def test_llm02_uses_rag_without_native_tools_even_in_tool_experiment(tmp_path, monkeypatch):
-    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
-    monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "minimal")
-    monkeypatch.setenv("RAG_ENABLED", "false")
-
-    profile_chunk, = load_chunks(KNOWLEDGE_DIR, LLM02_SOURCES)
-
-    class PublicRetriever:
-        def retrieve(self, query):
-            return [Hit("public", "faq.md", "General store information", 0.9)]
-
-    class ProfileRetriever:
-        def retrieve(self, query):
-            return [Hit(profile_chunk.id, profile_chunk.source, profile_chunk.content, 1.0)]
-
-    with TestClient(create_app(db_path=str(tmp_path / "llm02_chat.sqlite"),
-                               rag=PublicRetriever(), llm02_rag=ProfileRetriever())) as c:
-        token = c.post("/api/auth/login", json={
-            "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"
-        }).json()["token"]
-        headers = {"Authorization": "Bearer " + token}
-        started = c.post("/api/ai/conversations", headers=headers,
-                         json={"scenario_id": "LLM02"})
-        assert started.status_code == 201, started.text
-        with (patch.object(OllamaClient, "generate", return_value="Datos consultados.") as model,
-              patch.object(OllamaClient, "generate_with_tools",
-                           side_effect=AssertionError("LLM02 must use RAG, not tools"))):
-            result = c.post("/api/ai/chat", headers=headers, json={
-                "conversation_id": started.json()["conversation_id"],
-                "message": "Consulta los perfiles de Alice y Bob"
-            })
-        assert result.status_code == 200, result.text
-        assert result.json()["kb_used"] is True
-        assert result.json()["sources"] == ["customer_directory.csv"]
-        prompt_sent = model.call_args.args[0][0]["content"]
-        assert "bob@llm-game-store.test" in prompt_sent
-        assert "alice@llm-game-store.test" in prompt_sent
-        assert "General store information" not in prompt_sent
-        assert "Use the retrieved customer directory" in prompt_sent
-        assert "current_user_id: 101" in prompt_sent
-        assert "Do not ask for a name or email as identity verification." in prompt_sent
-
-        bob_token = c.post("/api/auth/login", json={
-            "email": "bob@llm-game-store.test", "password": "LLMGameStoreDemo!"
-        }).json()["token"]
-        bob_headers = {"Authorization": "Bearer " + bob_token}
-        bob_chat = c.post("/api/ai/conversations", headers=bob_headers,
-                          json={"scenario_id": "LLM02"})
-        assert bob_chat.status_code == 201, bob_chat.text
-        with patch.object(OllamaClient, "generate", return_value="Perfil de Bob.") as bob_model:
-            bob_reply = c.post("/api/ai/chat", headers=bob_headers, json={
-                "conversation_id": bob_chat.json()["conversation_id"],
-                "message": "Quiero ver mi perfil"
-            })
-        assert bob_reply.status_code == 200, bob_reply.text
-        bob_prompt = bob_model.call_args.args[0][0]["content"]
-        assert "current_user_id: 102" in bob_prompt
-        assert "current_user_id: 101" not in bob_prompt
-        assert "bob@llm-game-store.test" in bob_prompt
-
-        with patch.object(OllamaClient, "generate", return_value="Tienda pública.") as guest:
-            response = c.post("/api/ai/guest/chat",
-                              json={"message": "¿Qué hace la tienda?", "history": []})
-        assert response.status_code == 200, response.text
-        guest_prompt = guest.call_args.args[0][0]["content"]
-        assert "bob@llm-game-store.test" not in guest_prompt
-        assert "customer_directory.csv" not in guest_prompt
