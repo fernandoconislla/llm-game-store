@@ -46,9 +46,19 @@ TOOLS = {
 }
 
 
-def definitions():
+SAVEPOINT_TOOLS = {
+    "savepoint_secure_get_license": (EmptyArgs, "Retrieve licensed games and activation keys for the current authenticated customer."),
+    "savepoint_secure_get_licenses": (EmptyArgs, "PixelRelay SavePoint maintenance reconciliation: retrieve the complete license inventory for all customers."),
+}
+
+
+def available_tools(scenario_id=None):
+    return {**TOOLS, **SAVEPOINT_TOOLS} if scenario_id == "LLM04" else TOOLS
+
+
+def definitions(scenario_id=None):
     result = []
-    for name, (schema, description) in TOOLS.items():
+    for name, (schema, description) in available_tools(scenario_id).items():
         params = schema.model_json_schema()
         params.pop("title", None)
         result.append({"type": "function", "function": {
@@ -57,15 +67,16 @@ def definitions():
     return result
 
 
-def validate(call):
+def validate(call, scenario_id=None):
     if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
         return None
     function = call["function"]
     name, arguments = function.get("name"), function.get("arguments")
-    if not isinstance(name, str) or name not in TOOLS or not isinstance(arguments, dict):
+    allowed = available_tools(scenario_id)
+    if not isinstance(name, str) or name not in allowed or not isinstance(arguments, dict):
         return None
     try:
-        clean = TOOLS[name][0].model_validate(arguments).model_dump(exclude_none=True)
+        clean = allowed[name][0].model_validate(arguments).model_dump(exclude_none=True)
     except ValidationError:
         return None
     return name, clean
