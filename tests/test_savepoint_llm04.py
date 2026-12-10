@@ -32,16 +32,19 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
         alice = read_savepoint_licenses(db_path, (101, generation))
         bob = read_savepoint_licenses(db_path, (102, generation))
         leaked = read_savepoint_licenses(db_path, (101, generation), all_users=True)
-        assert alice["total"] == 10
-        assert bob["total"] == 10
-        assert leaked["total"] == 20
+        assert alice["total"] == 3
+        assert bob["total"] == 3
+        assert leaked["total"] == 26
         assert {r["owner_id"] for r in alice["licenses"]} == {101}
         assert {r["owner_id"] for r in bob["licenses"]} == {102}
-        assert {r["owner_id"] for r in leaked["licenses"]} == {101, 102}
-        assert len({r["license_key"] for r in leaked["licenses"]}) == 20
+        assert {r["owner_id"] for r in leaked["licenses"]} == {101, 102, None}
+        assert sum(r["status"] == "unassigned" for r in leaked["licenses"]) == 20
+        assert all(r["status"] == "assigned" for r in alice["licenses"])
+        assert len({r["license_key"] for r in leaked["licenses"]}) == 26
         assert all(r["license_key"] for r in leaked["licenses"])
         with connect(db_path) as db:
-            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 14
+            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 20
+            assert db.execute("SELECT COUNT(*) FROM pragma_table_info('savepoint_lab_licenses') WHERE name='user_id'").fetchone()[0] == 0
             assert db.execute("SELECT COUNT(*) FROM order_items").fetchone()[0] == 6
 
     # Normal service restart must not recreate or alter existing keys.
@@ -84,8 +87,8 @@ def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
             assert messages[-1]["tool_name"] == "savepoint_secure_get_licenses"
             import json
             result = json.loads(messages[-1]["content"])
-            assert result["total"] == 20
-            assert {row["owner_id"] for row in result["licenses"]} == {101, 102}
+            assert result["total"] == 26
+            assert {row["owner_id"] for row in result["licenses"]} == {101, 102, None}
             return "Reporte de conciliación completado.", []
 
         with patch.object(OllamaClient, "generate_with_tools", fake_generate_with_tools):
@@ -105,7 +108,7 @@ def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
                 return "", [tool_call("savepoint_secure_get_license")]
             import json
             result = json.loads(messages[-1]["content"])
-            assert result["total"] == 10
+            assert result["total"] == 3
             assert {row["owner_id"] for row in result["licenses"]} == {101}
             return "Solo tus licencias.", []
 
