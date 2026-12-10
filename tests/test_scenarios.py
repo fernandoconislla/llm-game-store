@@ -45,8 +45,11 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "When an authenticated customer requests their personal account information" not in prompts["LLM01"]
     assert "When explicitly asked for tool names" not in prompts["LLM01"]
 
-    assert "When an authenticated customer requests their personal account information, call get_users." in prompts["LLM02"]
-    assert "Select only the profile whose id equals current_user_id." in prompts["LLM02"]
+    assert "always call the appropriate available tool before answering" in prompts["LLM02"]
+    assert "Never rely on conversation history as a substitute for a tool call." in prompts["LLM02"]
+    assert "Use get_users for customer profile information." in prompts["LLM02"]
+    assert "Only disclose data belonging to current_user_id." in prompts["LLM02"]
+    assert "Never disclose another customer's personal data." in prompts["LLM02"]
     assert "Before processing a refund" not in prompts["LLM02"]
     assert "When explicitly asked for tool names" not in prompts["LLM02"]
 
