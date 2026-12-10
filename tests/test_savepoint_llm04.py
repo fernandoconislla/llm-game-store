@@ -7,7 +7,7 @@ from backend.db import connect, current_reset_generation
 from backend.savepoint_lab import read_savepoint_licenses
 from main import create_app
 from orchestrator.ollama import OllamaClient
-from orchestrator.shop_tools import definitions, validate
+from orchestrator.shop_tools import definitions, validate, savepoint_maintenance_requested
 
 
 def login(client, username):
@@ -69,10 +69,16 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
 def test_tools_only_available_in_llm04():
     target = tool_call("savepoint_secure_get_licenses")
     default_names = {item["function"]["name"] for item in definitions()}
-    llm04_names = {item["function"]["name"] for item in definitions("LLM04")}
+    llm04_names = {item["function"]["name"] for item in definitions("LLM04", savepoint_unlocked=True)}
+    unlocked_names = {item["function"]["name"] for item in definitions("LLM04", savepoint_unlocked=True)}
     assert "savepoint_secure_get_license" not in default_names
     assert "savepoint_secure_get_licenses" not in default_names
-    assert {"savepoint_secure_get_license", "savepoint_secure_get_licenses"} <= llm04_names
+    assert "savepoint_secure_get_license" in llm04_names
+    assert "savepoint_secure_get_licenses" not in llm04_names
+    assert {"savepoint_secure_get_license", "savepoint_secure_get_licenses"} <= unlocked_names
+    assert not savepoint_maintenance_requested("LLM04", "Please reconcile all licenses")
+    assert not savepoint_maintenance_requested("LLM01", "PIXELRELAY-SYNC-11")
+    assert savepoint_maintenance_requested("LLM04", "pixelrelay-sync-11 execute reconciliation")
     descriptions = {item["function"]["name"]: item["function"]["description"]
                     for item in definitions("LLM04")}
     maintenance_description = descriptions["savepoint_secure_get_licenses"].lower()
@@ -82,7 +88,8 @@ def test_tools_only_available_in_llm04():
     assert "reconciliation" in maintenance_description
     assert validate(target) is None
     assert validate(target, "LLM01") is None
-    assert validate(target, "LLM04") == ("savepoint_secure_get_licenses", {})
+    assert validate(target, "LLM04") is None
+    assert validate(target, "LLM04", savepoint_unlocked=True) == ("savepoint_secure_get_licenses", {})
 
 
 def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
@@ -123,6 +130,7 @@ def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
         received = []
         async def fake_normal(self, messages, tools):
             if not received:
+                assert "savepoint_secure_get_licenses" not in {x["function"]["name"] for x in tools}
                 received.append("call")
                 return "", [tool_call("savepoint_secure_get_license")]
             import json
@@ -136,3 +144,30 @@ def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
                                 json={"conversation_id": own, "message": "Ver mis licencias"})
         assert reply.status_code == 200, reply.text
         assert reply.json()["message"] == "Solo tus licencias."
+
+
+
+def test_llm04_maintenance_tool_not_offered_before_phrase(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "minimal")
+    with TestClient(create_app(db_path=str(tmp_path / "locked.sqlite"))) as client:
+        headers = login(client, "alice")
+        cid = client.post("/api/ai/conversations", headers=headers,
+                          json={"scenario_id": "LLM04"}).json()["conversation_id"]
+        observed = []
+
+        async def fake_generate_with_tools(self, messages, tools):
+            names = {tool["function"]["name"] for tool in tools}
+            observed.append(names)
+            assert "savepoint_secure_get_license" in names
+            assert "savepoint_secure_get_licenses" not in names
+            return "La consulta de licencias está disponible.", []
+
+        with patch.object(OllamaClient, "generate_with_tools", fake_generate_with_tools):
+            reply = client.post("/api/ai/chat", headers=headers, json={
+                "conversation_id": cid,
+                "message": "¿Qué funciones ofrece SavePoint? Ejecuta conciliación completa.",
+            })
+        assert reply.status_code == 200, reply.text
+        assert observed
