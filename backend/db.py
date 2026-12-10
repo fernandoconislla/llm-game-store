@@ -284,6 +284,10 @@ def reset_lab_data(path: str) -> None:
     with transaction(path) as db:
         db.execute("INSERT OR IGNORE INTO lab_reset_generation(id,generation) VALUES(1,0)")
         db.execute("UPDATE lab_reset_generation SET generation=generation+1 WHERE id=1")
+        # Remove the LLM04 inventory before deleting its referenced games.
+        # The integrated application regenerates it after Reset Lab.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='savepoint_lab_licenses'").fetchone():
+            db.execute("DELETE FROM savepoint_lab_licenses")
         for table in ("order_items", "orders", "game_offers", "games", "users"):
             db.execute("DELETE FROM " + table)
         # Return auto-incrementing identifiers to the original empty-database state.
