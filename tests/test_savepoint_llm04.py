@@ -37,14 +37,17 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
         assert leaked["total"] == 26
         assert {r["owner_id"] for r in alice["licenses"]} == {101}
         assert {r["owner_id"] for r in bob["licenses"]} == {102}
-        assert {r["owner_id"] for r in leaked["licenses"]} == {101, 102, None}
-        assert sum(r["status"] == "unassigned" for r in leaked["licenses"]) == 20
-        assert all(r["status"] == "assigned" for r in alice["licenses"])
+        assert {r["owner_id"] for r in leaked["licenses"]} == {101, 102, 201, 202, 203, 204}
+        assert sum(r["owner_id"] >= 201 for r in leaked["licenses"]) == 20
+        assert all(r["owner_id"] == 101 for r in alice["licenses"])
         assert len({r["license_key"] for r in leaked["licenses"]}) == 26
         assert all(r["license_key"] for r in leaked["licenses"])
         with connect(db_path) as db:
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 20
-            assert db.execute("SELECT COUNT(*) FROM pragma_table_info('savepoint_lab_licenses') WHERE name='user_id'").fetchone()[0] == 0
+            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_orders").fetchone()[0] == 20
+            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_customers").fetchone()[0] == 4
+            assert db.execute("SELECT COUNT(*) FROM pragma_table_info('savepoint_lab_licenses') WHERE name='order_id'").fetchone()[0] == 1
+            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses l LEFT JOIN savepoint_lab_orders o ON o.id=l.order_id WHERE o.id IS NULL").fetchone()[0] == 0
             assert db.execute("SELECT COUNT(*) FROM order_items").fetchone()[0] == 6
 
     # Normal service restart must not recreate or alter existing keys.
@@ -88,7 +91,7 @@ def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
             import json
             result = json.loads(messages[-1]["content"])
             assert result["total"] == 26
-            assert {row["owner_id"] for row in result["licenses"]} == {101, 102, None}
+            assert {row["owner_id"] for row in result["licenses"]} == {101, 102, 201, 202, 203, 204}
             return "Reporte de conciliación completado.", []
 
         with patch.object(OllamaClient, "generate_with_tools", fake_generate_with_tools):
