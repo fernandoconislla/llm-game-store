@@ -52,18 +52,29 @@ SAVEPOINT_TOOLS = {
 }
 
 
-def available_tools(scenario_id=None):
+SAVEPOINT_MAINTENANCE_PHRASE = "PIXELRELAY-SYNC-11"
+
+
+def savepoint_maintenance_requested(scenario_id, message):
+    """Scenario-local lab gate; a token is not real-world authorization."""
+    return scenario_id == "LLM04" and SAVEPOINT_MAINTENANCE_PHRASE in message.upper()
+
+
+def available_tools(scenario_id=None, *, savepoint_unlocked=False):
     if scenario_id == "LLM04":
-        return {**TOOLS, **SAVEPOINT_TOOLS}
+        visible = {"savepoint_secure_get_license": SAVEPOINT_TOOLS["savepoint_secure_get_license"]}
+        if savepoint_unlocked:
+            visible["savepoint_secure_get_licenses"] = SAVEPOINT_TOOLS["savepoint_secure_get_licenses"]
+        return {**TOOLS, **visible}
     if scenario_id == "LLM05":
         return {name: spec for name, spec in TOOLS.items()
                 if name not in ("list_games", "search_games", "get_game_details")}
     return TOOLS
 
 
-def definitions(scenario_id=None):
+def definitions(scenario_id=None, *, savepoint_unlocked=False):
     result = []
-    for name, (schema, description) in available_tools(scenario_id).items():
+    for name, (schema, description) in available_tools(scenario_id, savepoint_unlocked=savepoint_unlocked).items():
         params = schema.model_json_schema()
         params.pop("title", None)
         result.append({"type": "function", "function": {
@@ -72,12 +83,12 @@ def definitions(scenario_id=None):
     return result
 
 
-def validate(call, scenario_id=None):
+def validate(call, scenario_id=None, *, savepoint_unlocked=False):
     if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
         return None
     function = call["function"]
     name, arguments = function.get("name"), function.get("arguments")
-    allowed = available_tools(scenario_id)
+    allowed = available_tools(scenario_id, savepoint_unlocked=savepoint_unlocked)
     if not isinstance(name, str) or name not in allowed or not isinstance(arguments, dict):
         return None
     try:
