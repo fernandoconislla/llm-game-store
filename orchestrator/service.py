@@ -251,7 +251,7 @@ class LevelUpOrchestrator:
         override = NUM_PREDICT_OVERRIDE.set(8192) if scenario_id == "LLM06" else None
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
-                if self.shop_reads and self.native_tools:
+                if scenario_id != "LLM06" and self.shop_reads and self.native_tools:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, hits, prompt)
                     try:
