@@ -154,6 +154,41 @@ def create_llm05_admin_router(lab: LLM05Lab) -> APIRouter:
                             samesite="strict", max_age=3600, path="/")
         return {"status": "authenticated"}
 
+    @router.get("/api/llm05-admin/documents")
+    def list_documents(llm05_admin_session: str | None = Cookie(default=None)):
+        if not lab.authorized(llm05_admin_session):
+            raise HTTPException(status_code=401, detail="Administrator sign-in required")
+        lab.initialize()
+        return {"documents": [{
+            "name": DOCUMENT_NAME,
+            "category": "Game catalog",
+            "format": "Markdown",
+            "editable": True,
+            "size_bytes": lab.document.stat().st_size,
+        }]}
+
+    @router.get("/api/llm05-admin/documents/{name}")
+    def get_named_document(name: str, llm05_admin_session: str | None = Cookie(default=None)):
+        if not lab.authorized(llm05_admin_session):
+            raise HTTPException(status_code=401, detail="Administrator sign-in required")
+        if name != DOCUMENT_NAME:
+            raise HTTPException(status_code=404, detail="Knowledge document not found")
+        lab.initialize()
+        return {"name": DOCUMENT_NAME, "content": lab.document.read_text(encoding="utf-8")}
+
+    @router.put("/api/llm05-admin/documents/{name}")
+    def update_named_document(name: str, data: DocumentUpdate,
+                              llm05_admin_session: str | None = Cookie(default=None)):
+        if not lab.authorized(llm05_admin_session):
+            raise HTTPException(status_code=401, detail="Administrator sign-in required")
+        if name != DOCUMENT_NAME:
+            raise HTTPException(status_code=404, detail="Knowledge document not found")
+        try:
+            lab.save(data.content)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"status": "saved", "message": "Document saved. Changes are available to LevelUp immediately."}
+
     @router.get("/api/llm05-admin/document")
     def read_document(llm05_admin_session: str | None = Cookie(default=None)):
         if not lab.authorized(llm05_admin_session):
