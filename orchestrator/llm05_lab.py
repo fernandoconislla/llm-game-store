@@ -97,7 +97,7 @@ class FlatCatalogReader:
             encoded = line.encode("utf-8")
             if len(encoded) > available:
                 # Include the matching region of a long line, not a fixed prefix.
-                words = list(re.finditer(r"[^\\W_]+", line, flags=re.UNICODE))
+                words = list(re.finditer(r"[^\W_]+", line, flags=re.UNICODE))
                 first_match = next((m.start() for m in words
                                     if cls.terms(m.group()) & query_terms), 0)
                 start = max(0, first_match - 120)
@@ -112,11 +112,11 @@ class FlatCatalogReader:
     def retrieve(self, query: str):
         with self.lock:
             text = self.document.read_text(encoding="utf-8")
-        sections = re.split(r"(?=^## .+\\(Game ID \\d+\\)\\s*$)", text, flags=re.MULTILINE)
+        sections = re.split(r"(?=^## .+\(Game ID \d+\)\s*$)", text, flags=re.MULTILINE)
         query_terms = self.terms(query)
         ranked = []
         for index, section in enumerate(sections):
-            if not re.match(r"^## .+\\(Game ID \\d+\\)", section):
+            if not re.match(r"^## .+\(Game ID \d+\)", section):
                 continue
             matches = query_terms & self.terms(section)
             if matches:
