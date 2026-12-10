@@ -722,3 +722,34 @@ def test_inspector_repeater_rejects_unsafe_or_invalid_payload(client, invalid):
     response = client.post("/api/ai/debug/repeater", headers=alice, json=invalid)
     assert response.status_code == 400
     assert client.post("/api/ai/debug/repeater", json=invalid).status_code == 401
+
+
+def test_chat_trace_retains_ollama_timeout_for_authenticated_user(client):
+    auth = login(client, "alice")
+    def handler(request):
+        raise httpx.ReadTimeout("mocked Ollama timeout", request=request)
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=auth, json={"message": "Hola"})
+    assert reply.status_code == 504
+    assert reply.json()["error"] == "AI_TIMEOUT"
+    records = client.get("/api/ai/debug/traces", headers=auth).json()["traces"]
+    assert len(records) == 1
+    exchange = records[0]["exchanges"][0]
+    assert exchange["status"] is None
+    assert exchange["response"]["error"] == "OLLAMA_TIMEOUT"
+    assert exchange["request"]["messages"][-1]["content"] == "Hola"
+
+
+def test_chat_trace_retains_non_json_ollama_reply(client):
+    auth = login(client, "alice")
+    with mock_transport(lambda request: httpx.Response(
+        200, text="<html>proxy error</html>", headers={"content-type": "text/html"})):
+        reply = client.post("/api/ai/chat", headers=auth, json={"message": "Hola"})
+    assert reply.status_code == 502
+    assert reply.json()["error"] == "AI_INVALID_RESPONSE"
+    records = client.get("/api/ai/debug/traces", headers=auth).json()["traces"]
+    assert len(records) == 1
+    exchange = records[0]["exchanges"][0]
+    assert exchange["status"] == 200
+    assert exchange["response"]["error"] == "NON_JSON_RESPONSE"
+    assert exchange["response"]["content_type"] == "text/html"
