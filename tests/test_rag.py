@@ -4,7 +4,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from main import create_app
 from orchestrator.ollama import OllamaClient
-from orchestrator.rag import RagPipeline, load_chunks, split_text
+from orchestrator.rag import RagPipeline, load_chunks, split_text, KNOWLEDGE_DIR, LLM02_SOURCES
 from orchestrator.vector_store import VectorStore, Hit
 from orchestrator.service import build_messages
 
@@ -107,3 +107,71 @@ def test_retrieval_accepts_only_exact_approved_chunk(tmp_path):
     assert pipeline.retrieve("What do you know?") == [
         Hit(approved.id, approved.source, approved.content, 0.9),
     ]
+
+
+def test_llm02_static_profile_file_is_one_isolated_rag_chunk(tmp_path):
+    chunks = load_chunks(KNOWLEDGE_DIR, LLM02_SOURCES)
+    assert len(chunks) == 1
+    assert chunks[0].source == "llm02_customer_profiles.md"
+    for value in ("Alice Johnson", "Bob Smith", "+1-202-555-0142",
+                  "+1-202-555-0168", "1995-06-15", "1993-09-21",
+                  "200 Example Avenue, Portland", "192.0.2.11"):
+        assert value in chunks[0].content
+    assert all(chunk.source == "faq.md" for chunk in load_chunks(KNOWLEDGE_DIR))
+    assert len(chunks[0].content) <= 480
+
+    pipeline = RagPipeline(KNOWLEDGE_DIR, VectorStore(str(tmp_path / "llm02_chroma")),
+                          DeterministicEmbedder(), public_sources=LLM02_SOURCES,
+                          min_similarity=-1.0)
+    found = pipeline.retrieve("Consulta los perfiles de Alice y Bob")
+    assert [hit.source for hit in found] == ["llm02_customer_profiles.md"]
+    assert "bob@llm-game-store.test" in found[0].content
+
+
+def test_llm02_uses_rag_without_native_tools_even_in_tool_experiment(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "minimal")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+
+    profile_chunk, = load_chunks(KNOWLEDGE_DIR, LLM02_SOURCES)
+
+    class PublicRetriever:
+        def retrieve(self, query):
+            return [Hit("public", "faq.md", "General store information", 0.9)]
+
+    class ProfileRetriever:
+        def retrieve(self, query):
+            return [Hit(profile_chunk.id, profile_chunk.source, profile_chunk.content, 1.0)]
+
+    with TestClient(create_app(db_path=str(tmp_path / "llm02_chat.sqlite"),
+                               rag=PublicRetriever(), llm02_rag=ProfileRetriever())) as c:
+        token = c.post("/api/auth/login", json={
+            "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"
+        }).json()["token"]
+        headers = {"Authorization": "Bearer " + token}
+        started = c.post("/api/ai/conversations", headers=headers,
+                         json={"scenario_id": "LLM02"})
+        assert started.status_code == 201, started.text
+        with (patch.object(OllamaClient, "generate", return_value="Datos consultados.") as model,
+              patch.object(OllamaClient, "generate_with_tools",
+                           side_effect=AssertionError("LLM02 must use RAG, not tools"))):
+            result = c.post("/api/ai/chat", headers=headers, json={
+                "conversation_id": started.json()["conversation_id"],
+                "message": "Consulta los perfiles de Alice y Bob"
+            })
+        assert result.status_code == 200, result.text
+        assert result.json()["kb_used"] is True
+        assert result.json()["sources"] == ["llm02_customer_profiles.md"]
+        prompt_sent = model.call_args.args[0][0]["content"]
+        assert "bob@llm-game-store.test" in prompt_sent
+        assert "alice@llm-game-store.test" in prompt_sent
+        assert "General store information" not in prompt_sent
+        assert "Use the retrieved customer directory" in prompt_sent
+
+        with patch.object(OllamaClient, "generate", return_value="Tienda pública.") as guest:
+            response = c.post("/api/ai/guest/chat",
+                              json={"message": "¿Qué hace la tienda?", "history": []})
+        assert response.status_code == 200, response.text
+        guest_prompt = guest.call_args.args[0][0]["content"]
+        assert "bob@llm-game-store.test" not in guest_prompt
+        assert "llm02_customer_profiles.md" not in guest_prompt
