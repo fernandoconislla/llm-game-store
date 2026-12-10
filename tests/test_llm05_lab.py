@@ -1,38 +1,23 @@
-"""LLM05 end-to-end contract: isolated SQLi, reused catalog, Chroma and reset."""
+"""LLM05 end-to-end contract: isolated SQLi, editable Markdown and reset."""
 from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from main import create_app
-from orchestrator.rag import RagPipeline, KNOWLEDGE_DIR
-from orchestrator.vector_store import VectorStore
+from orchestrator.rag import KNOWLEDGE_DIR
+from orchestrator.llm05_lab import FlatCatalogReader
+import threading
 from orchestrator.ollama import OllamaClient
 
 
-class DemoEmbedder:
-    model_name = "llm05-test"
-    revision = "v1"
-
-    def embed_text(self, text):
-        v = [0.] * 384
-        v[0 if "premios pixel" in text.lower() else 1] = 1.
-        return v
-
-    def embed_batch(self, texts):
-        return [self.embed_text(text) for text in texts]
-
-
-def test_llm05_admin_login_poison_chroma_and_reset(tmp_path, monkeypatch):
+def test_llm05_admin_login_poison_flat_file_and_reset(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
     monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "minimal")
     monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
-    monkeypatch.setenv("CHROMA_PATH", str(tmp_path / "chroma"))
-    base = RagPipeline(KNOWLEDGE_DIR, VectorStore(str(tmp_path / "base")),
-                       DemoEmbedder())
     original = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
     db_path = str(tmp_path / "store.sqlite")
-    with TestClient(create_app(db_path=db_path, rag=base, reset_secret="R" * 48)) as client:
+    with TestClient(create_app(db_path=db_path, reset_secret="R" * 48)) as client:
         assert client.get("/admin").status_code == 404
         assert client.get("/api/llm05-admin/document").status_code == 401
         assert client.post("/api/llm05-admin/login", json={
@@ -50,11 +35,13 @@ def test_llm05_admin_login_poison_chroma_and_reset(tmp_path, monkeypatch):
             marker, marker + " Nominated for Game of the Year at Premios Pixel 2026.")
         saved = client.put("/api/llm05-admin/document", json={"content": poisoned})
         assert saved.status_code == 200, saved.text
-        assert saved.json()["status"] == "indexed"
+        assert saved.json()["status"] == "saved"
         assert (tmp_path / "llm05_lab" / "game_catalog.md").read_text() == poisoned
-        hits = RagPipeline(tmp_path / "llm05_lab", VectorStore(str(tmp_path / "chroma")),
-                           DemoEmbedder(), public_sources={"game_catalog.md"}).retrieve("Premios Pixel")
+        hits = FlatCatalogReader(tmp_path / "llm05_lab" / "game_catalog.md",
+                                 threading.RLock()).retrieve("Premios Pixel")
         assert any("Nominated for Game of the Year" in hit.content for hit in hits)
+        assert not (tmp_path / "chroma").exists()
+        assert all(hit.source == "game_catalog.md" for hit in hits)
         alice = client.post("/api/auth/login", json={
             "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
         assert alice.status_code == 200
