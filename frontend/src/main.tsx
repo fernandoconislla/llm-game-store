@@ -198,61 +198,118 @@ function SignIn({onSuccess,onAdminSuccess}:{onSuccess:(session:Session)=>void;on
     <div className="demo-accounts"><h2>Test accounts</h2><p>These accounts contain fictional store data.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continue as Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continue as Bob</button></div></div>
   </section>;
 }
+type KnowledgeDocument={name:string;category:string;format:string;editable:boolean;size_bytes:number};
 function KnowledgeBaseManagement({onExpired}:{onExpired:()=>void}) {
+  const [section,setSection]=useState<'documents'|'overview'>('documents');
+  const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
+  const [selected,setSelected]=useState<string|null>(null);
   const [content,setContent]=useState('');
+  const [savedContent,setSavedContent]=useState('');
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [notice,setNotice]=useState('');
   const fileInput=useRef<HTMLInputElement|null>(null);
-  const load=useCallback(async()=>{
+  const loadDocuments=useCallback(async()=>{
     setLoading(true);setNotice('');
     try{
-      const response=await fetch('/api/llm05-admin/document',{credentials:'same-origin',cache:'no-store'});
+      const response=await fetch('/api/llm05-admin/documents',{credentials:'same-origin',cache:'no-store'});
       if(response.status===401){onExpired();return;}
-      if(!response.ok)throw new Error('Unable to load the knowledge catalog.');
-      const data=await response.json() as {name:string;content:string};
-      setContent(data.content);
+      if(!response.ok)throw new Error('Unable to load the RAG document inventory.');
+      const data=await response.json() as {documents:KnowledgeDocument[]};
+      setDocuments(data.documents);
+      setSelected(previous=>data.documents.some(item=>item.name===previous)?previous:(data.documents[0]?.name??null));
     }catch(e){setNotice(message(e));}
     finally{setLoading(false);}
   },[onExpired]);
-  useEffect(()=>{void load()},[load]);
-  async function save(){
-    if(saving)return;
-    setSaving(true);setNotice('Saving catalog document…');
+  useEffect(()=>{void loadDocuments()},[loadDocuments]);
+  const load=useCallback(async(name:string)=>{
+    setLoading(true);setNotice('');
     try{
-      const response=await fetch('/api/llm05-admin/document',{
+      const response=await fetch('/api/llm05-admin/documents/'+encodeURIComponent(name),{credentials:'same-origin',cache:'no-store'});
+      if(response.status===401){onExpired();return;}
+      if(!response.ok)throw new Error('Unable to open the selected knowledge document.');
+      const data=await response.json() as {name:string;content:string};
+      setContent(data.content);setSavedContent(data.content);
+    }catch(e){setNotice(message(e));}
+    finally{setLoading(false);}
+  },[onExpired]);
+  useEffect(()=>{if(selected)void load(selected)},[selected,load]);
+  async function save(){
+    if(!selected||saving)return;
+    setSaving(true);setNotice('Saving knowledge document…');
+    try{
+      const response=await fetch('/api/llm05-admin/documents/'+encodeURIComponent(selected),{
         method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({content}),
       });
       if(response.status===401){onExpired();return;}
       const data=await response.json() as {message?:string;detail?:string};
-      if(!response.ok)throw new Error(data.detail||'Could not update the catalog.');
-      setNotice(data.message||'Catalog saved.');
+      if(!response.ok)throw new Error(data.detail||'Could not update the document.');
+      setSavedContent(content);
+      setNotice(data.message||'Document saved.');
+      void loadDocuments();
     }catch(e){setNotice(message(e));}
     finally{setSaving(false);}
   }
   async function signOutAdmin(){
-    try{await fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'});}finally{onExpired()}
+    try{await fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'});}
+    finally{onExpired();}
   }
+  const dirty=content!==savedContent;
   return <section className="knowledge-management">
-    <span className="eyebrow">ADMINISTRATION</span><h1>Knowledge Base Management</h1>
-    <p>Edit the game descriptions used by LevelUp in LLM05. Changes do not modify the commercial store catalog.</p>
-    <div className="knowledge-document-heading"><h2>game_catalog.md</h2><span>RAG knowledge document</span></div>
-    <label htmlFor="game-catalog-editor">Document content</label>
-    <textarea id="game-catalog-editor" className="knowledge-document-editor" spellCheck={false}
-      value={content} onChange={e=>setContent(e.target.value)} disabled={loading||saving}/>
-    <div className="actions knowledge-management-actions">
-      <button type="button" disabled={loading||saving} onClick={()=>void save()}>{saving?'Syncing RAG…':'Save & Sync RAG'}</button>
-      <button type="button" className="secondary" disabled={loading||saving} onClick={()=>fileInput.current?.click()}>Load .md file</button>
-      <input ref={fileInput} type="file" accept=".md,text/markdown,text/plain" hidden onChange={e=>{
-        const file=e.target.files?.[0];if(file)void file.text().then(setContent).catch(err=>setNotice(message(err)));
-        e.target.value='';
-      }}/>
-      <button type="button" className="secondary" disabled={loading||saving} onClick={()=>void load()}>Reload</button>
+    <span className="eyebrow">ADMINISTRATION</span>
+    <div className="knowledge-management-top"><div><h1>Knowledge Base Management</h1>
+      <p>Manage the reference documents used by LevelUp in LLM05. Store product data is not modified.</p></div>
       <button type="button" className="secondary" onClick={()=>void signOutAdmin()}>Sign out</button>
     </div>
-    {loading&&<p role="status">Loading game catalog…</p>}
-    {notice&&<p role="status" className="knowledge-management-status">{notice}</p>}
+    <div className="knowledge-admin-layout">
+      <nav className="knowledge-admin-menu" aria-label="Administration menu">
+        <span className="knowledge-menu-kicker">WORKSPACE</span>
+        <button type="button" className={section==='overview'?'is-current':''} aria-current={section==='overview'?'page':undefined} onClick={()=>setSection('overview')}>Overview</button>
+        <button type="button" className={section==='documents'?'is-current':''} aria-current={section==='documents'?'page':undefined} onClick={()=>setSection('documents')}>RAG Management <span className="knowledge-menu-count">{documents.length}</span></button>
+        <div className="knowledge-menu-note">Documents are retrieved from the isolated LLM05 knowledge directory.</div>
+      </nav>
+      <div className="knowledge-admin-main">
+      {section==='overview'?<div className="knowledge-overview">
+        <h2>Knowledge base overview</h2>
+        <p>LevelUp uses a dedicated, editable knowledge source for this training scenario.</p>
+        <div className="knowledge-overview-stats"><div><strong>{documents.length}</strong><span>Knowledge documents</span></div><div><strong>{documents.filter(d=>d.editable).length}</strong><span>Editable documents</span></div></div>
+        <button type="button" onClick={()=>setSection('documents')}>Manage RAG documents</button>
+      </div>:<>
+        <div className="knowledge-document-heading"><div><h2>RAG Management</h2><p>Select a document to view and edit its contents.</p></div>
+          <span>{documents.length} {documents.length===1?'document':'documents'}</span></div>
+        <div className="knowledge-document-layout">
+          <aside className="knowledge-file-browser" aria-label="Knowledge documents">
+            <div className="knowledge-file-browser-title">KNOWLEDGE FILES</div>
+            {documents.map(item=><button key={item.name} type="button" aria-current={selected===item.name?'true':undefined}
+              className={'knowledge-file-item'+(selected===item.name?' is-current':'')}
+              onClick={()=>{if(dirty&&!window.confirm('Discard unsaved changes?'))return;setSelected(item.name);}}>
+              <span className="knowledge-file-icon" aria-hidden="true">MD</span>
+              <span className="knowledge-file-label"><strong>{item.name}</strong><small>{item.category} · {item.format}</small></span>
+            </button>)}
+            {!loading&&documents.length===0&&<p className="knowledge-empty">No knowledge documents available.</p>}
+          </aside>
+          <div className="knowledge-editor">
+            {selected?<><div className="knowledge-editor-top"><div><h3>{selected}</h3><p>{dirty?'Unsaved changes':'Saved document'} · Editable knowledge file</p></div><span className="knowledge-file-state">{dirty?'Modified':'Ready'}</span></div>
+              <label htmlFor="game-catalog-editor">Document content</label>
+              <textarea id="game-catalog-editor" className="knowledge-document-editor" spellCheck={false}
+                value={content} onChange={e=>setContent(e.target.value)} disabled={loading||saving}/>
+              <div className="actions knowledge-management-actions">
+                <button type="button" disabled={loading||saving||!dirty} onClick={()=>void save()}>{saving?'Saving…':'Save document'}</button>
+                <button type="button" className="secondary" disabled={loading||saving} onClick={()=>fileInput.current?.click()}>Load .md file</button>
+                <input ref={fileInput} type="file" accept=".md,text/markdown,text/plain" hidden onChange={e=>{
+                  const file=e.target.files?.[0];if(file)void file.text().then(setContent).catch(err=>setNotice(message(err)));
+                  e.target.value='';
+                }}/>
+                <button type="button" className="secondary" disabled={loading||saving} onClick={()=>{if(!dirty||window.confirm('Discard unsaved changes?'))void load(selected)}}>Reload</button>
+              </div></>:<p>Select a knowledge document to begin.</p>}
+          </div>
+        </div>
+      </>}
+      {loading&&<p role="status">Loading knowledge base…</p>}
+      {notice&&<p role="status" className="knowledge-management-status">{notice}</p>}
+      </div>
+    </div>
   </section>;
 }
 function LicenseReveal({session,order,game,initialReveal,onExpired,onReveal}:{session:Session;order:number;game:number;initialReveal:string|null;onExpired:AuthRequired;onReveal:()=>void}) {
