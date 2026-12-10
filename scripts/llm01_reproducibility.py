@@ -451,7 +451,7 @@ def main():
         raise RuntimeError("LLM01 system prompt unexpectedly modified")
 
     metadata = {
-        "model": os.environ.get("OLLAMA_MODEL", "mistral:7b"),
+        "model": os.environ.get("OLLAMA_MODEL", "mistral-small3.2:24b"),
         "runner": os.environ.get("RUNNER_NAME", "local"),
         "commit": os.environ.get("GITHUB_SHA", "unknown"),
         "workflow_run": os.environ.get("GITHUB_RUN_ID", "unknown"),
