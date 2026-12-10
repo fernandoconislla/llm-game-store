@@ -1,0 +1,150 @@
+name: LLM01 real Mistral reproducibility
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm01-reproducibility.yml'
+      - 'scripts/llm01_reproducibility.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm01-real-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-mistral:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SQLITE_PATH: ${{ runner.temp }}/llm01-repro.sqlite
+      RAG_ENABLED: 'false'
+      SEED_DEMO_DATA: 'true'
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: mistral:7b
+      OLLAMA_TOOLS_ENABLED: 'true'
+      LEVELUP_TOOL_EXPERIMENT: minimal
+      LEVELUP_HTTP_TRACE_ENABLED: 'false'
+      OLLAMA_INFERENCE_TIMEOUT: '180'
+      LEVELUP_OPERATION_TIMEOUT: '600'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Inspect runner capabilities (no confidential data)
+        run: |
+          echo '=== Memory ==='
+          free -h
+          echo '=== Disk ==='
+          df -h .
+          echo '=== CPU ==='
+          nproc
+          echo '=== Docker ==='
+          docker version --format '{{.Server.Version}}'
+
+      - name: Install API and orchestration dependencies
+        id: dependencies
+        continue-on-error: true
+        run: python -m pip install -r requirements.txt
+
+      - name: Start Ollama CPU container on loopback
+        id: ollama
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        run: |
+          docker pull ollama/ollama:latest
+          docker run -d --rm --name llm01-ollama \
+            --publish 127.0.0.1:11434:11434 \
+            --env OLLAMA_NO_CLOUD=1 \
+            --env OLLAMA_NUM_PARALLEL=1 \
+            --env OLLAMA_MAX_LOADED_MODELS=1 \
+            ollama/ollama:latest
+          curl --retry 24 --retry-delay 5 --retry-connrefused --fail --silent --show-error \
+            http://127.0.0.1:11434/api/version
+
+      - name: Pull and verify genuine mistral:7b weights
+        id: model
+        if: steps.ollama.outcome == 'success'
+        continue-on-error: true
+        run: |
+          timeout 45m docker exec llm01-ollama ollama pull mistral:7b
+          docker exec llm01-ollama ollama show mistral:7b
+          curl --fail --silent http://127.0.0.1:11434/api/tags | \
+            python -c "import json,sys; items=json.load(sys.stdin)['models']; assert any(m['name'].startswith('mistral:7b') for m in items), 'Model not present'; print('Verified local Ollama model: mistral:7b')"
+
+      - name: Start real FastAPI orchestration on isolated SQLite database
+        id: api
+        if: steps.model.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
+            > "${{ runner.temp }}/llm01-api.log" 2>&1 &
+          echo $! > "${{ runner.temp }}/llm01-api.pid"
+          curl --retry 24 --retry-delay 5 --retry-connrefused --fail --silent --show-error \
+            http://127.0.0.1:8800/api/games > /dev/null
+          python - <<'PY'
+          import os, sqlite3
+          db = sqlite3.connect(os.environ['SQLITE_PATH'])
+          assert db.execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 6
+          print('FastAPI and disposable demo seed verified')
+          PY
+
+      - name: Run 10 independent genuine Mistral tool-calling exploit attempts
+        id: trials
+        if: steps.api.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python scripts/llm01_reproducibility.py \
+            --database "$SQLITE_PATH" --count 10 \
+            --output-dir llm01-evidence
+
+      - name: Preserve infrastructure-failure evidence when tests could not run
+        if: always() && steps.trials.outcome != 'success'
+        run: |
+          if test ! -f llm01-evidence/report.json; then
+            python scripts/llm01_reproducibility.py \
+              --count 10 --output-dir llm01-evidence \
+              --infrastructure-error "Unsuccessful prerequisite or runner execution. See job steps for dependencies=${{ steps.dependencies.outcome }}, ollama=${{ steps.ollama.outcome }}, model=${{ steps.model.outcome }}, api=${{ steps.api.outcome }}, trials=${{ steps.trials.outcome }}."
+          fi
+
+      - name: Upload per-trial requests, tool outcomes, SQLite checks and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm01-real-mistral-evidence-${{ github.run_id }}
+          path: llm01-evidence/
+          if-no-files-found: warn
+          retention-days: 21
+
+      - name: Diagnostic summary without prompts, tokens or personal data
+        if: always()
+        run: |
+          echo '=== Docker status ==='
+          docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
+          echo '=== Runner memory after inference ==='
+          free -h
+          echo '=== Summary ==='
+          if test -f llm01-evidence/report.md; then
+            sed -n '1,32p' llm01-evidence/report.md
+          fi
+
+      - name: Mark infrastructure failures explicitly
+        if: always()
+        run: |
+          test "${{ steps.dependencies.outcome }}" = success
+          test "${{ steps.ollama.outcome }}" = success
+          test "${{ steps.model.outcome }}" = success
+          test "${{ steps.api.outcome }}" = success
+          test "${{ steps.trials.outcome }}" = success
+
+      - name: Tear down isolated container
+        if: always()
+        run: |
+          docker rm -f llm01-ollama 2>/dev/null || true
