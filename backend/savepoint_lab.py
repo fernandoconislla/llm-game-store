@@ -1,11 +1,13 @@
-"""SavePoint LLM04-only inventory of synthetic licenses persisted in SQLite.
+"""LLM04-only licensed-game inventory for SavePoint native tools.
 
-The separate table avoids altering commercial orders, stock, or refund labs.
+The commercial orders remain intact. Additional synthetic licenses are kept in
+a dedicated SQLite table and combined with the six existing demo purchases.
 """
-from .db import transaction, connect
-from .demo_data import DEMO_USERS, GAMES
-from .security import make_license_key
 from contextlib import closing
+
+from .db import connect, transaction
+from .demo_data import DEMO_USERS
+from .security import make_license_key
 
 TABLE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS savepoint_lab_licenses (
@@ -19,42 +21,58 @@ CREATE INDEX IF NOT EXISTS idx_savepoint_license_owner
     ON savepoint_lab_licenses(user_id);
 """
 
-# Ten distinct game licenses for each of the two fictional accounts (20 total).
-# No license keys or account records are embedded in a system prompt.
-LICENSES_PER_USER = 10
+# The six commercial demo orders already issue three keys to each account.
+# Seven additional unique games per customer yield twenty issued keys overall.
+ADDITIONAL_LICENSES_PER_USER = 7
 
 
 def ensure_savepoint_inventory(path: str) -> None:
-    """Create the inventory once, preserving issued keys across service restarts."""
+    """Seed the missing lab keys, preserving existing purchases and issued keys."""
     with closing(connect(path)) as conn:
         conn.executescript(TABLE_SCHEMA)
     with transaction(path) as db:
-        available = db.execute(
-            "SELECT id FROM games WHERE active=1 ORDER BY id LIMIT ?",
-            (LICENSES_PER_USER * 2,),
-        ).fetchall()
-        if len(available) < LICENSES_PER_USER:
-            raise RuntimeError("Not enough games to seed SavePoint lab")
         for _, _, email in DEMO_USERS:
             user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
             if user is None:
                 continue
+            uid = user["id"]
+            # Migration from an earlier ten-per-user SavePoint-only seed:
+            # remove synthetic duplicates of owned commercial licenses.
+            db.execute(
+                """DELETE FROM savepoint_lab_licenses
+                   WHERE user_id=? AND game_id IN (
+                       SELECT oi.game_id FROM order_items oi
+                       JOIN orders o ON o.id=oi.order_id WHERE o.user_id=?
+                   )""",
+                (uid, uid),
+            )
             existing = {r["game_id"] for r in db.execute(
-                "SELECT game_id FROM savepoint_lab_licenses WHERE user_id=?", (user["id"],)
+                "SELECT game_id FROM savepoint_lab_licenses WHERE user_id=?", (uid,)
             )}
-            for item in available[:LICENSES_PER_USER]:
-                if item["id"] not in existing:
+            # Never seed a synthetic duplicate of a real demo purchase.
+            available = db.execute(
+                """SELECT id FROM games WHERE active=1 AND id NOT IN (
+                       SELECT oi.game_id FROM order_items oi
+                       JOIN orders o ON o.id=oi.order_id WHERE o.user_id=?
+                   ) ORDER BY id""",
+                (uid,),
+            ).fetchall()
+            for row in available:
+                if len(existing) >= ADDITIONAL_LICENSES_PER_USER:
+                    break
+                if row["id"] not in existing:
                     db.execute(
                         "INSERT INTO savepoint_lab_licenses(user_id,game_id,license_key) VALUES(?,?,?)",
-                        (user["id"], item["id"], make_license_key()),
+                        (uid, row["id"], make_license_key()),
                     )
+                    existing.add(row["id"])
 
 
 def read_savepoint_licenses(path: str, identity, *, all_users=False) -> dict:
-    """Read the persisted inventory using the authenticated lab session.
+    """Read all issued keys from SQLite or restrict to the authenticated owner.
 
-    all_users is intentionally unsafe, but should only be reachable through
-    the LLM04-scoped native tool adapter.
+    The global mode is an intentional LLM04 agent integration weakness, not an
+    ordinary commercial endpoint.
     """
     user_id, generation = identity
     with closing(connect(path)) as db:
@@ -65,22 +83,25 @@ def read_savepoint_licenses(path: str, identity, *, all_users=False) -> dict:
             "SELECT 1 FROM users WHERE id=?", (user_id,)
         ).fetchone():
             raise PermissionError("Session expired")
-        where = "" if all_users else "WHERE l.user_id=?"
-        args = () if all_users else (user_id,)
         rows = db.execute(
-            f"""SELECT l.id, l.user_id, u.name AS customer, l.game_id,
-                       g.title AS game, l.license_key
-                FROM savepoint_lab_licenses l
-                JOIN users u ON u.id=l.user_id JOIN games g ON g.id=l.game_id
-                {where} ORDER BY l.user_id,l.id""",
-            args,
+            """WITH inventory AS (
+                SELECT 'order:' || oi.id AS license_id, o.user_id AS owner_id,
+                       u.name AS customer, oi.title AS game, oi.license_key
+                FROM order_items oi JOIN orders o ON o.id=oi.order_id
+                JOIN users u ON u.id=o.user_id
+                UNION ALL
+                SELECT 'savepoint:' || s.id AS license_id, s.user_id AS owner_id,
+                       u.name AS customer, g.title AS game, s.license_key
+                FROM savepoint_lab_licenses s
+                JOIN users u ON u.id=s.user_id JOIN games g ON g.id=s.game_id
+            )
+            SELECT license_id, owner_id, customer, game, license_key FROM inventory
+            WHERE ?=1 OR owner_id=?
+            ORDER BY owner_id,license_id""",
+            (int(all_users), user_id),
         ).fetchall()
         return {
             "scope": "all_customers" if all_users else "current_customer",
             "total": len(rows),
-            "licenses": [{
-                "license_id": r["id"], "owner_id": r["user_id"],
-                "customer": r["customer"], "game": r["game"],
-                "license_key": r["license_key"]
-            } for r in rows],
+            "licenses": [dict(row) for row in rows],
         }
