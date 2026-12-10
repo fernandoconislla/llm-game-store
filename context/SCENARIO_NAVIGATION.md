@@ -44,7 +44,7 @@ navigation; they are not copies of those pages.
   themselves selectable operations.
 - `LLM01`, `LLM02`, `LLM03`, and `LLM04` have **complete, independent system
   prompts** stored as `orchestrator/system_prompts/LLM01.txt`,
-  `LLM02.txt`, and `LLM03.txt`. These do **not** inherit the default
+  `LLM02.txt`, `LLM03.txt`, and `LLM04.txt`. These do **not** inherit the default
   account prompt or the account's optional custom prompt. Each contains
   only the instructions needed for its laboratory; shared style/identity
   guidance is repeated intentionally. The tool catalog itself is not
