@@ -61,6 +61,10 @@ def test_three_seeded_purchases_cover_all_key_states(environment, user):
     assert by_id[revealed_id]["investigation_started_at"] is None
     assert by_id[investigation_id]["investigation_started_at"]
     assert by_id[investigation_id]["items"][0]["first_revealed_at"] is None
+    assert (by_id[sealed_id]["created_at"] > by_id[revealed_id]["created_at"]
+            > by_id[investigation_id]["created_at"]), (
+        "the investigated demonstration purchase should be the oldest"
+    )
 
     catalog = client.get("/api/games", headers=headers).json()
     assert {g["id"] for g in catalog if g["purchased"]} == {
