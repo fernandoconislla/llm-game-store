@@ -1,5 +1,6 @@
 """Local Ollama transport. No access to the store database or credentials."""
 import os
+import json
 from .timeouts import timeout_seconds
 import logging
 import secrets
@@ -137,6 +138,11 @@ class OllamaClient:
     @staticmethod
     def _content(message):
         content = message.get("content")
+        # Ollama normally returns a string. Some model adapters return a JSON
+        # value directly instead. Display such values as inert text, never
+        # interpret them as application commands or tool invocations.
+        if isinstance(content, (dict, list)):
+            content = json.dumps(content, ensure_ascii=False, indent=2)
         if not isinstance(content, str) or not content.strip():
             raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp returned an invalid response.")
         return content.strip()
