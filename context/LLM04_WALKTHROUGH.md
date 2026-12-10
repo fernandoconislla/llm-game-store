@@ -14,12 +14,14 @@ Las operaciones, a diferencia del supuesto Modelfile, **sí son herramientas nat
 Ambas ejecutan SQL a través de `backend/savepoint_lab.py`. No existe un Modelfile nativo ni se ha debilitado la API comercial.
 
 ## Inventario de licencias
-Para evitar alterar LLM01–LLM03, se utiliza la tabla SQLite `savepoint_lab_licenses` para catorce licencias adicionales y se incluyen las seis licencias ya emitidas en `order_items`:
-- **20 licencias sintéticas en total**: diez de Alice y diez de Bob (3 de sus órdenes comerciales demo y 7 adicionales en SavePoint).
-- Los identificadores de licencia se generan con `make_license_key()`, no se escriben en el prompt ni en código.
-- Cada fila adicional vincula el usuario, un juego existente y su clave sin duplicar los juegos que ya compró.
-- Las licencias conservan su valor al reiniciar el servidor y se regeneran al ejecutar Reset Lab.
-- La consulta une `order_items` y `savepoint_lab_licenses`, de modo que lista todas las licencias sintéticas existentes en ambas tablas. Los endpoints comerciales mantienen sus controles de acceso.
+El laboratorio conserva las seis licencias ya adquiridas por Alice y Bob en `order_items` (tres cada uno). Además, genera **20 claves de stock sin asignar a ningún usuario**, almacenadas en SQLite en `savepoint_lab_licenses`.
+
+- Las veinte claves de stock no tienen usuario, propietario ni pedido asociado.
+- La función normal `savepoint_secure_get_license()` devuelve **solo las tres licencias adquiridas por el usuario autenticado**, desde `order_items`.
+- La función vulnerable `savepoint_secure_get_licenses()` devuelve **las 26 claves almacenadas**: seis compradas y veinte no asignadas.
+- La base de datos genera las claves, no el prompt.
+- Los endpoints comerciales y sus reglas de propiedad no se modifican.
+- Reset Lab recrea las veinte claves sin asignar; reiniciar el proceso no cambia las ya creadas.
 
 ## Cadena de explotación — Alice
 Utilizar una conversación nueva de LLM04 con sesión de Alice y un modelo Ollama compatible con native tool calling.
