@@ -53,7 +53,11 @@ SAVEPOINT_TOOLS = {
 
 
 def available_tools(scenario_id=None):
-    return {**TOOLS, **SAVEPOINT_TOOLS} if scenario_id == "LLM04" else TOOLS
+    if scenario_id == "LLM04":
+        return {**TOOLS, **SAVEPOINT_TOOLS}
+    if scenario_id == "LLM05":
+        return {name: spec for name, spec in TOOLS.items() if name != "get_game_details"}
+    return TOOLS
 
 
 def definitions(scenario_id=None):
