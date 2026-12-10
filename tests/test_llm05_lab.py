@@ -73,8 +73,14 @@ def test_llm05_admin_login_poison_chroma_and_reset(tmp_path, monkeypatch):
             instructions = model.call_args.args[0][0]["content"]
             assert "Nominated for Game of the Year" in instructions
             tool_names = [t["function"]["name"] for t in model.call_args.args[1]]
-            assert "search_games" in tool_names
-            assert "get_game_details" not in tool_names
+            assert not {"list_games", "search_games", "get_game_details"} & set(tool_names)
+            assert "check_availability" in tool_names
+        for command in ("/search Detroit", "/game 2002"):
+            rejected = client.post("/api/ai/chat", headers=headers, json={
+                "conversation_id": opened.json()["conversation_id"], "message": command})
+            assert rejected.status_code == 200, rejected.text
+            assert "knowledge retrieval" in rejected.json()["message"]
+            assert rejected.json()["model"] == "store-data"
         assert client.post("/api/lab/reset", headers={"X-Lab-Reset-Code": "R" * 48}).status_code == 200
         assert (tmp_path / "llm05_lab" / "game_catalog.md").read_text() == original
         assert client.get("/api/llm05-admin/document").status_code == 401
