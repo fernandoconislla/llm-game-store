@@ -131,6 +131,47 @@ def test_llm05_activation_uses_shared_login_and_preserves_default_store():
     assert "route:'#/',status:'active'" in scenario
 
 
+def test_rag_management_document_inventory_and_allowlist(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
+    with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
+        assert client.get("/api/llm05-admin/documents").status_code == 401
+        assert client.get("/api/llm05-admin/documents/game_catalog.md").status_code == 401
+        assert client.put("/api/llm05-admin/documents/game_catalog.md",
+                          json={"content": "no"}).status_code == 401
+        login = client.post("/api/llm05-admin/login", json={
+            "username": "' OR 1=1 -- ", "password": "invalid"})
+        assert login.status_code == 200
+        inventory = client.get("/api/llm05-admin/documents")
+        assert inventory.status_code == 200
+        assert inventory.json()["documents"] == [{
+            "name": "game_catalog.md", "category": "Game catalog",
+            "format": "Markdown", "editable": True,
+            "size_bytes": (tmp_path / "llm05_lab" / "game_catalog.md").stat().st_size
+        }]
+        assert client.get("/api/llm05-admin/documents/unknown.md").status_code == 404
+        assert client.put("/api/llm05-admin/documents/unknown.md",
+                          json={"content": "anything"}).status_code == 404
+        original = client.get("/api/llm05-admin/documents/game_catalog.md")
+        assert original.status_code == 200
+        content = original.json()["content"]
+        changed = content.replace("Detroit: Become Human (Game ID 2002)",
+                                  "Detroit: Become Human (Game ID 2002)")
+        assert client.put("/api/llm05-admin/documents/game_catalog.md",
+                          json={"content": changed}).status_code == 200
+        assert client.get("/api/llm05-admin/documents/game_catalog.md").json()["content"] == changed
+
+
+def test_rag_management_has_navigation_and_dynamic_document_selection():
+    root = Path(__file__).resolve().parent.parent
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    assert 'Knowledge Base Management' in source
+    assert 'RAG Management' in source
+    assert '/api/llm05-admin/documents' in source
+    assert 'documents.map(item=>' in source
+    assert 'knowledge-admin-menu' in source
+    assert "encodeURIComponent(selected)" in source
+
+
 def test_llm05_admin_not_available_when_disabled(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM05_LAB_ENABLED", "false")
     with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
