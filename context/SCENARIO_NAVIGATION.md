@@ -92,7 +92,7 @@ Python: `python -m pytest -q tests/test_scenarios.py tests/test_history.py tests
 Browser: `node --test tests/chatTabs.browser.test.mjs tests/scenarios.browser.test.mjs`
 from the `frontend` directory after installing its dependencies and Playwright.
 
-LLM04 represents the supplier Modelfile via a scenario-specific prompt, but its two native tool adapters are executable against the isolated synthetic-license SQLite inventory. The maintenance tool intentionally omits customer scoping. No real Modelfile or commercial API weakness is installed. The navigation feature does **not** implement unfinished LLM05–LLM10 attack vectors, change the commercial API, or modify the store's authorization.
+LLM04 represents the supplier Modelfile via a scenario-specific prompt, but its two native tool adapters are executable against the synthetic purchased-license SQLite inventory. The maintenance tool intentionally omits customer scoping. No real Modelfile or commercial API weakness is installed. The navigation feature does **not** implement unfinished LLM05–LLM10 attack vectors, change the commercial API, or modify the store's authorization.
 
 ## Contextual instructions
 
