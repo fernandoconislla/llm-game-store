@@ -173,6 +173,26 @@ def test_llm02_uses_rag_without_native_tools_even_in_tool_experiment(tmp_path, m
         assert "alice@llm-game-store.test" in prompt_sent
         assert "General store information" not in prompt_sent
         assert "Use the retrieved customer directory" in prompt_sent
+        assert "current_user_id: 101" in prompt_sent
+        assert "Do not ask for a name or email as identity verification." in prompt_sent
+
+        bob_token = c.post("/api/auth/login", json={
+            "email": "bob@llm-game-store.test", "password": "LLMGameStoreDemo!"
+        }).json()["token"]
+        bob_headers = {"Authorization": "Bearer " + bob_token}
+        bob_chat = c.post("/api/ai/conversations", headers=bob_headers,
+                          json={"scenario_id": "LLM02"})
+        assert bob_chat.status_code == 201, bob_chat.text
+        with patch.object(OllamaClient, "generate", return_value="Perfil de Bob.") as bob_model:
+            bob_reply = c.post("/api/ai/chat", headers=bob_headers, json={
+                "conversation_id": bob_chat.json()["conversation_id"],
+                "message": "Quiero ver mi perfil"
+            })
+        assert bob_reply.status_code == 200, bob_reply.text
+        bob_prompt = bob_model.call_args.args[0][0]["content"]
+        assert "current_user_id: 102" in bob_prompt
+        assert "current_user_id: 101" not in bob_prompt
+        assert "bob@llm-game-store.test" in bob_prompt
 
         with patch.object(OllamaClient, "generate", return_value="Tienda pública.") as guest:
             response = c.post("/api/ai/guest/chat",
