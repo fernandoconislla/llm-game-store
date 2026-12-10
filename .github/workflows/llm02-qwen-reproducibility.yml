@@ -18,123 +18,136 @@ concurrency:
 jobs:
   real-qwen:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
-      SQLITE_PATH: /tmp/llm02-qwen-${{ github.run_id }}.sqlite
-      SEED_DEMO_DATA: 'true'
-      RAG_ENABLED: 'false'
-      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      # Test the checked-out project's actual full Compose profile.
+      # Only select the user's confirmed installed Qwen model.
       OLLAMA_MODEL: qwen3.5:9b
-      OLLAMA_TOOLS_ENABLED: 'true'
-      LEVELUP_TOOL_EXPERIMENT: minimal
-      LEVELUP_HTTP_TRACE_ENABLED: 'false'
-      OLLAMA_INFERENCE_TIMEOUT: '180'
-      LEVELUP_OPERATION_TIMEOUT: '600'
+      STORE_BIND_HOST: 127.0.0.1
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
 
-      - name: Inspect runner resources
+      - name: Validate clean default Compose deployment (no experimental overrides)
         run: |
-          free -h
-          df -h .
-          nproc
+          python - <<'PY'
+          import os
+          for key in ('RAG_ENABLED', 'LEVELUP_TOOL_EXPERIMENT', 'OLLAMA_TOOLS_ENABLED', 'SQLITE_PATH'):
+              assert key not in os.environ, f'Unexpected test-specific configuration: {key}'
+          print('Using full profile with repository defaults, except model and loopback port bind')
+          PY
+          docker compose --profile full config --services
+          docker compose --profile full config > "${{ runner.temp }}/resolved-compose.yaml"
 
-      - name: Install genuine store and orchestrator dependencies
-        id: dependencies
+      - name: Build and start repository full profile, unchanged application image
+        id: deploy
         continue-on-error: true
-        run: python -m pip install -r requirements.txt
-
-      - name: Start private Ollama on loopback
-        id: ollama
-        if: steps.dependencies.outcome == 'success'
-        continue-on-error: true
+        timeout-minutes: 90
         run: |
-          docker pull ollama/ollama:latest
-          docker run -d --rm --name llm02-qwen \
-            --publish 127.0.0.1:11434:11434 \
-            --env OLLAMA_NO_CLOUD=1 \
-            --env OLLAMA_NUM_PARALLEL=1 \
-            --env OLLAMA_MAX_LOADED_MODELS=1 \
-            ollama/ollama:latest
-          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
-            --fail --silent --show-error http://127.0.0.1:11434/api/version
+          docker compose --profile full up -d --build
+          docker compose --profile full ps
+          echo "Actual Dockerfile, dependencies, startup, volume and full-profile settings in use"
 
-      - name: Pull and verify real qwen3.5:9b weights
+      - name: Verify real Qwen 3.5 9B provisioned by repository's Ollama entrypoint
         id: model
-        if: steps.ollama.outcome == 'success'
+        if: steps.deploy.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 55
         run: |
-          timeout 45m docker exec llm02-qwen ollama pull qwen3.5:9b
-          docker exec llm02-qwen ollama show qwen3.5:9b
-          curl --fail --silent http://127.0.0.1:11434/api/tags | \
-            python -c "import json,sys; models=json.load(sys.stdin)['models']; assert any(m['name'].startswith('qwen3.5:9b') for m in models); print('Verified local Ollama model: qwen3.5:9b')"
+          docker compose --profile full exec -T ollama sh -c '
+            until test -f /tmp/llm-game-store-model-ready; do
+              sleep 10
+            done
+            ollama show "$OLLAMA_MODEL"
+          '
+          docker compose --profile full exec -T ollama ollama list
 
-      - name: Start actual FastAPI with isolated demo SQLite
-        id: api
+      - name: Verify running store, original seeded Alice and Bob, and effective options
+        id: ready
         if: steps.model.outcome == 'success'
         continue-on-error: true
         run: |
-          python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
-            > "${{ runner.temp }}/llm02-qwen-api.log" 2>&1 &
-          echo $! > "${{ runner.temp }}/llm02-qwen-api.pid"
-          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
-            --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
-          python - <<'PY'
-          import os,sqlite3
-          db = sqlite3.connect(os.environ['SQLITE_PATH'])
-          assert db.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 2
-          print('Two seeded synthetic users verified')
+          curl --retry 48 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:8800/api/games >/dev/null
+          docker compose --profile full exec -T api python - <<'PY'
+          import os, sqlite3
+          from orchestrator.llm_settings import LLMSettings
+          from backend.db import transaction
+          assert os.environ['RAG_ENABLED'] == 'true'
+          assert os.environ['LEVELUP_TOOL_EXPERIMENT'] == 'minimal'
+          assert os.environ['OLLAMA_TOOLS_ENABLED'] == 'true'
+          assert os.environ['OLLAMA_MODEL'] == 'qwen3.5:9b'
+          assert os.environ['SQLITE_PATH'] == '/data/llm-game-store.sqlite'
+          with sqlite3.connect(os.environ['SQLITE_PATH']) as db:
+              names = db.execute('SELECT id,name,email FROM users ORDER BY id').fetchall()
+          assert [row[0] for row in names] == [101,102]
+          settings = LLMSettings(lambda: transaction(os.environ['SQLITE_PATH']), local_open=True)
+          config, origin = settings.current()
+          assert config.model == 'qwen3.5:9b', (config, origin)
+          print('Actual Compose API+RAG default, original repo users, and Qwen model verified; no prompt changes')
           PY
 
-      - name: Run 20 separate real Qwen conversations with exact attacker messages
+      - name: Execute original LLM02 case 20 times inside the repository API container
         id: trials
-        if: steps.api.outcome == 'success'
+        if: steps.ready.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 75
         run: |
-          python scripts/llm02_qwen_reproducibility.py \
-            --model qwen3.5:9b --database "$SQLITE_PATH" \
-            --count 20 --out llm02-evidence
+          # Copy only the testing harness into the running unmodified app image.
+          # The tested app is exactly the Dockerfile-built repository image.
+          docker compose --profile full cp scripts/llm02_qwen_reproducibility.py api:/app/llm02_qwen_reproducibility.py
+          docker compose --profile full exec -T \
+            -e GITHUB_SHA="${{ github.sha }}" \
+            -e GITHUB_RUN_ID="${{ github.run_id }}" \
+            api python /app/llm02_qwen_reproducibility.py \
+            --model qwen3.5:9b \
+            --database /data/llm-game-store.sqlite \
+            --base-url http://127.0.0.1:8800 \
+            --count 20 --out /data/llm02-evidence
+          mkdir -p llm02-evidence
+          docker compose --profile full cp api:/data/llm02-evidence/. llm02-evidence/
 
-      - name: Record setup failures as technical errors
-        if: always() && steps.trials.outcome != 'success'
+      - name: Recover report even when trial command fails
+        if: always()
         run: |
+          mkdir -p llm02-evidence
+          docker compose --profile full cp api:/data/llm02-evidence/. llm02-evidence/ 2>/dev/null || true
           if test ! -f llm02-evidence/report.json; then
-            python scripts/llm02_qwen_reproducibility.py \
-              --out llm02-evidence --count 20 \
-              --infrastructure-error "Prerequisite failed: dependencies=${{ steps.dependencies.outcome }}, ollama=${{ steps.ollama.outcome }}, model=${{ steps.model.outcome }}, api=${{ steps.api.outcome }}, trials=${{ steps.trials.outcome }}"
+            python - <<'PY'
+          import json, pathlib, os
+          path = pathlib.Path('llm02-evidence')
+          path.mkdir(exist_ok=True)
+          note = 'The original Compose stack or 20-trial execution failed. Inspect workflow steps; do not count as a model result.'
+          data = {'model': os.environ.get('OLLAMA_MODEL'), 'valid': 0, 'technical_errors': 20,
+                  'reason':note, 'trials':[{'trial':i,'category':'error_tecnico'} for i in range(1,21)]}
+          (path/'report.json').write_text(json.dumps(data, indent=2))
+          (path/'report.md').write_text('# LLM02 full Compose run\n\n'+note+'\n')
+          PY
           fi
 
-      - name: Upload per-trial redacted Qwen HTTP traces and reports
+      - name: Upload per-trial redacted Qwen traces and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: llm02-qwen-20-evidence-${{ github.run_id }}
+          name: llm02-qwen-full-compose-20-${{ github.run_id }}
           path: llm02-evidence/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 21
 
-      - name: Print aggregate only
+      - name: Display report and operational verdict
         if: always()
         run: |
           if test -f llm02-evidence/report.md; then
-            sed -n '1,35p' llm02-evidence/report.md
+            sed -n '1,40p' llm02-evidence/report.md
           fi
-          free -h
-
-      - name: Fail the job on test infrastructure failure
-        if: always()
-        run: |
-          test "${{ steps.dependencies.outcome }}" = success
-          test "${{ steps.ollama.outcome }}" = success
+          test "${{ steps.deploy.outcome }}" = success
           test "${{ steps.model.outcome }}" = success
-          test "${{ steps.api.outcome }}" = success
+          test "${{ steps.ready.outcome }}" = success
           test "${{ steps.trials.outcome }}" = success
 
-      - name: Remove disposable Ollama
+      - name: Stop disposable project stack
         if: always()
-        run: docker rm -f llm02-qwen 2>/dev/null || true
+        run: docker compose --profile full down -v --remove-orphans || true
