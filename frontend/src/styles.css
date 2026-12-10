@@ -610,8 +610,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .knowledge-admin-menu{border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:5px;background:var(--panel)}
 .knowledge-menu-kicker,.knowledge-file-browser-title{color:var(--contrast-60);font-size:.7rem;font-weight:800;letter-spacing:.08em;padding:10px 12px}
 .knowledge-admin-menu>button{width:100%;text-align:left;border:1px solid transparent;background:transparent;color:var(--contrast);font-weight:650;border-radius:7px;padding:12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
-.knowledge-admin-menu>button.is-current{border-color:#39FF14;background:#151815;color:#FFFFFF}
-.knowledge-admin-menu>button:hover,.knowledge-file-item:hover{background:#151815;color:#FFFFFF}
+.knowledge-admin-menu>button.is-current{border-color:var(--primary);background:var(--secondary);color:var(--contrast)}
+.knowledge-admin-menu>button:hover,.knowledge-file-item:hover{background:var(--secondary);color:var(--contrast)}
 .knowledge-menu-count{font-size:.7rem;border-radius:99px;background:var(--border);padding:2px 7px;color:var(--contrast)}
 .knowledge-menu-note{color:var(--contrast-60);font-size:.75rem;line-height:1.5;padding:14px 12px;border-top:1px solid var(--border);margin-top:14px}
 .knowledge-admin-main{min-width:0}
@@ -621,8 +621,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .knowledge-file-browser,.knowledge-editor,.knowledge-overview{border:1px solid var(--border);border-radius:10px;background:var(--panel)}
 .knowledge-file-browser{padding:10px;min-height:240px}
 .knowledge-file-item{width:100%;display:flex;align-items:center;gap:10px;text-align:left;min-width:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--contrast);padding:12px 9px;cursor:pointer}
-.knowledge-file-item.is-current{background:#151815;border-color:#39FF14;color:#FFFFFF}
-.knowledge-file-icon{font-size:.66rem;font-weight:800;color:#FFFFFF;border:1px solid #39FF14;border-radius:5px;padding:6px 5px}
+.knowledge-file-item.is-current{background:var(--secondary);border-color:var(--primary);color:var(--contrast)}
+.knowledge-file-icon{font-size:.66rem;font-weight:800;color:var(--contrast);border:1px solid var(--primary);border-radius:5px;padding:6px 5px}
 .knowledge-file-label{min-width:0;display:flex;flex-direction:column;gap:5px}
 .knowledge-file-label strong{font-size:.81rem;overflow-wrap:anywhere}
 .knowledge-file-label small{font-size:.72rem;color:var(--contrast-60)}
@@ -631,7 +631,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .knowledge-editor-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 0 20px}
 .knowledge-editor-top h3{margin:0;font-size:1rem}
 .knowledge-editor-top p{color:var(--contrast-60);font-size:.75rem;margin:6px 0 0}
-.knowledge-file-state{color:#FFFFFF;font-size:.73rem;font-weight:700}
+.knowledge-file-state{color:var(--contrast);font-size:.73rem;font-weight:700}
 .knowledge-overview{padding:25px}
 .knowledge-overview p{color:var(--contrast-78)}
 .knowledge-overview-stats{display:flex;gap:15px;flex-wrap:wrap;margin:22px 0}
@@ -641,6 +641,6 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 @media(max-width:900px){.knowledge-admin-layout{grid-template-columns:1fr}.knowledge-admin-menu{flex-direction:row;flex-wrap:wrap}.knowledge-menu-kicker,.knowledge-menu-note{display:none}.knowledge-admin-menu>button{width:auto}}
 @media(max-width:620px){.knowledge-document-layout{grid-template-columns:1fr}.knowledge-management-top{flex-direction:column}.knowledge-file-browser{min-height:0}.knowledge-editor{padding:14px}}
 
-/* LLM05 administration selection: brand-only black, white and neon-green. */
-.knowledge-admin-menu>button:focus-visible,.knowledge-file-item:focus-visible{outline:2px solid #39FF14;outline-offset:2px}
-.knowledge-file-item.is-current .knowledge-file-label strong{color:#FFFFFF}
+/* LLM05 administration selection uses shared Neural Azure palette tokens. */
+.knowledge-admin-menu>button:focus-visible,.knowledge-file-item:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.knowledge-file-item.is-current .knowledge-file-label strong{color:var(--contrast)}
