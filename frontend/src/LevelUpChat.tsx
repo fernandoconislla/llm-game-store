@@ -429,8 +429,14 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     if(!scenarioActivation||!ready||!session||!isOpen||isRunning||isRestoring||isStarting||
        runningRef.current||remoteBusy.current||restoringRef.current)return;
     if(activationHandled.current===scenarioActivation.seq)return;
+    // Do not consume a scenario activation until a new conversation can start.
+    // Otherwise a selection made during another chat operation may silently
+    // leave the old scenario's conversation and messages visible.
+    if(!scenarioActivation.force&&currentScenarioRef.current===scenarioActivation.id){
+      activationHandled.current=scenarioActivation.seq;
+      return;
+    }
     activationHandled.current=scenarioActivation.seq;
-    if(!scenarioActivation.force&&currentScenarioRef.current===scenarioActivation.id)return;
     newChat(scenarioActivation.id);
   },[scenarioActivation,ready,session?.token,isOpen,isRunning,isRestoring,isStarting]);
 
