@@ -29,16 +29,29 @@ def finish_http_capture(token):
     return exchanges
 
 
-def capture_http_exchange(payload, response):
+def capture_http_exchange(payload, response=None, *, error=None):
+    """Keep failed Ollama requests inspectable without logging sensitive payloads."""
     exchanges = HTTP_CAPTURE.get()
-    if exchanges is not None:
-        exchanges.append({
-            "method": "POST",
-            "path": "/api/chat",
-            "request": deepcopy(payload),
-            "status": response.status_code,
-            "response": deepcopy(response.json()),
-        })
+    if exchanges is None:
+        return
+    if response is None:
+        result = {"error": error or "TRANSPORT_ERROR", "detail": "No HTTP response received"}
+        status = None
+    else:
+        status = response.status_code
+        try:
+            result = deepcopy(response.json())
+        except ValueError:
+            result = {"error": "NON_JSON_RESPONSE",
+                      "content_type": response.headers.get("content-type", ""),
+                      "body_size": len(response.content)}
+    exchanges.append({
+        "method": "POST",
+        "path": "/api/chat",
+        "request": deepcopy(payload),
+        "status": status,
+        "response": result,
+    })
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -100,11 +113,7 @@ class OllamaClient:
                 trace("ollama_http_response", status=response.status_code)
                 # Record the exact wire-level JSON only in this authenticated
                 # request's isolated capture; do not emit it to Docker logs.
-                if HTTP_CAPTURE.get() is not None:
-                    try:
-                        capture_http_exchange(payload, response)
-                    except ValueError:
-                        pass  # The standard inference validator handles malformed JSON.
+                capture_http_exchange(payload, response)
 
                 if tools and response.status_code == 400:
                     try:
@@ -115,9 +124,12 @@ class OllamaClient:
                         raise ToolsUnsupported
                 response.raise_for_status()
         except httpx.TimeoutException as exc:
+            capture_http_exchange(payload, error="OLLAMA_TIMEOUT")
             trace("ollama_transport_error", reason="timeout")
             raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
         except httpx.HTTPError as exc:
+            if not isinstance(exc, httpx.HTTPStatusError):
+                capture_http_exchange(payload, error=type(exc).__name__)
             trace("ollama_transport_error", reason=type(exc).__name__)
             raise InferenceError(503, "AI_UNAVAILABLE", "LevelUp is temporarily unavailable. Verify that the local model is running.") from exc
 
