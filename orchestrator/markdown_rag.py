@@ -15,7 +15,7 @@ CATALOG = "game_catalog.md"
 FAQ = "faq.md"
 DOCUMENTS = (CATALOG, FAQ)
 HEADER = re.compile(r"^## (.+)$", re.MULTILINE)
-IDENTIFIER = re.compile(r"\\(Game ID (\\d+)\\)")
+IDENTIFIER = re.compile(r"\(Game ID (\d+)\)")
 STOPWORDS = frozenset({
     "a", "al", "and", "are", "cual", "cuales", "con", "de", "del", "el", "en",
     "es", "for", "from", "game", "games", "hay", "in", "juego", "juegos",
@@ -76,7 +76,7 @@ class MarkdownKnowledgeRetriever:
         broad = bool(query_terms & WHOLE_CATALOG) or "catalogo completo" in q_normal
         # Exact title matches take precedence over general thematic overlap.
         selected_titles = [entry for entry in catalog if normalize(entry[0]) in q_normal
-                           or str(entry[2]) in re.findall(r"\\b\\d{4}\\b", q_normal)]
+                           or str(entry[2]) in re.findall(r"\b\d{4}\b", q_normal)]
         if broad:
             chosen = catalog
         elif selected_titles:
