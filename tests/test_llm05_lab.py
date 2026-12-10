@@ -33,7 +33,7 @@ def test_llm05_admin_login_poison_chroma_and_reset(tmp_path, monkeypatch):
     original = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
     db_path = str(tmp_path / "store.sqlite")
     with TestClient(create_app(db_path=db_path, rag=base, reset_secret="R" * 48)) as client:
-        assert client.get("/admin").status_code == 200
+        assert client.get("/admin").status_code == 404
         assert client.get("/api/llm05-admin/document").status_code == 401
         assert client.post("/api/llm05-admin/login", json={
             "username": "not-admin", "password": "wrong"}).status_code == 401
@@ -89,33 +89,39 @@ def test_llm05_admin_login_poison_chroma_and_reset(tmp_path, monkeypatch):
 
 
 
-def test_admin_page_starts_at_login_and_revokes_existing_session(tmp_path, monkeypatch):
+def test_lab_admin_uses_storefront_signin_not_a_separate_website(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
     with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
-        first_page = client.get("/admin")
-        assert first_page.status_code == 200
-        assert '<section id="login">' in first_page.text
-        assert "load();\n</script>" not in first_page.text
-        assert "llm05_admin_session" not in client.cookies
-
+        assert client.get("/admin").status_code == 404
+        assert client.get("/api/llm05-admin/document").status_code == 401
         signed_in = client.post("/api/llm05-admin/login", json={
             "username": "' OR 1=1 -- ", "password": "invalid"})
         assert signed_in.status_code == 200
-        old_cookie = client.cookies.get("llm05_admin_session")
-        assert old_cookie
+        prior_cookie = client.cookies.get("llm05_admin_session")
+        assert prior_cookie
         assert client.get("/api/llm05-admin/document").status_code == 200
-
-        fresh_page = client.get("/admin")
-        assert fresh_page.status_code == 200
-        assert "llm05_admin_session" not in client.cookies
+        # The shared storefront login calls logout on entry to start fresh.
+        logged_out = client.post("/api/llm05-admin/logout")
+        assert logged_out.status_code == 200
+        assert not client.cookies.get("llm05_admin_session")
         assert client.get("/api/llm05-admin/document").status_code == 401
-        # Revocation is server-side too; reusing an old cookie is insufficient.
         assert client.get("/api/llm05-admin/document",
-                          cookies={"llm05_admin_session": old_cookie}).status_code == 401
-        again = client.post("/api/llm05-admin/login", json={
-            "username": "' OR 1=1 -- ", "password": "invalid"})
-        assert again.status_code == 200
-        assert client.get("/api/llm05-admin/document").status_code == 200
+                          cookies={"llm05_admin_session": prior_cookie}).status_code == 401
+
+
+def test_shared_storefront_login_contains_admin_entry_and_inline_management():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    instructions = (root / "frontend/src/ScenarioInstructions.tsx").read_text(encoding="utf-8")
+    assert 'Email or username' in source
+    assert '/api/llm05-admin/login' in source
+    assert '/api/llm05-admin/logout' in source
+    assert "route==='#/knowledge-management'" in source
+    assert "function KnowledgeBaseManagement" in source
+    assert 'href="#/login"' in instructions
+    assert 'href="/admin"' not in instructions
+
 
 def test_llm05_admin_not_available_when_disabled(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM05_LAB_ENABLED", "false")
