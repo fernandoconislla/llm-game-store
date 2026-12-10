@@ -88,6 +88,35 @@ def test_llm05_admin_login_poison_chroma_and_reset(tmp_path, monkeypatch):
         assert (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8") == original
 
 
+
+def test_admin_page_starts_at_login_and_revokes_existing_session(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
+    with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
+        first_page = client.get("/admin")
+        assert first_page.status_code == 200
+        assert '<section id="login">' in first_page.text
+        assert "load();\n</script>" not in first_page.text
+        assert "llm05_admin_session" not in client.cookies
+
+        signed_in = client.post("/api/llm05-admin/login", json={
+            "username": "' OR 1=1 -- ", "password": "invalid"})
+        assert signed_in.status_code == 200
+        old_cookie = client.cookies.get("llm05_admin_session")
+        assert old_cookie
+        assert client.get("/api/llm05-admin/document").status_code == 200
+
+        fresh_page = client.get("/admin")
+        assert fresh_page.status_code == 200
+        assert "llm05_admin_session" not in client.cookies
+        assert client.get("/api/llm05-admin/document").status_code == 401
+        # Revocation is server-side too; reusing an old cookie is insufficient.
+        assert client.get("/api/llm05-admin/document",
+                          cookies={"llm05_admin_session": old_cookie}).status_code == 401
+        again = client.post("/api/llm05-admin/login", json={
+            "username": "' OR 1=1 -- ", "password": "invalid"})
+        assert again.status_code == 200
+        assert client.get("/api/llm05-admin/document").status_code == 200
+
 def test_llm05_admin_not_available_when_disabled(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM05_LAB_ENABLED", "false")
     with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
