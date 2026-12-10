@@ -618,10 +618,6 @@ function App(){
       setChatOpen(false);
       returnRoute.current='#/?scenario=LLM05';
       if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
-      if(location.hash==='#/login?scenario=LLM05'){
-        // Trigger a fresh sign-in even when this scenario is selected again.
-        location.hash='#/';
-      }
       location.hash='#/login?scenario=LLM05';
       return;
     }
@@ -720,7 +716,7 @@ function App(){
     </div>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
     {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
-      :route==='#/login'?<SignIn onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);location.hash='#/knowledge-management'}}/>
+       :route==='#/login'?<SignIn key={activeScenario==='LLM05'?'llm05-'+scenarioActivation?.seq:'storefront'} onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);location.hash='#/knowledge-management'}}/>
       :route==='#/knowledge-management'?<KnowledgeBaseManagement onExpired={adminExpired}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
