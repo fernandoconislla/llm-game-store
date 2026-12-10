@@ -218,7 +218,7 @@ function KnowledgeBaseManagement({onExpired}:{onExpired:()=>void}) {
   useEffect(()=>{void load()},[load]);
   async function save(){
     if(saving)return;
-    setSaving(true);setNotice('Indexing catalog in ChromaDB…');
+    setSaving(true);setNotice('Saving catalog document…');
     try{
       const response=await fetch('/api/llm05-admin/document',{
         method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},
