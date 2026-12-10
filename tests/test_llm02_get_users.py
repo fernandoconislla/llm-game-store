@@ -89,17 +89,14 @@ def test_get_users_is_native_tool_with_no_caller_selected_user_id():
     assert validate(tool_call("get_current_user")) is None
 
 
-def test_llm02_native_tool_discloses_both_users_to_model_but_not_history(client):
+def test_get_users_native_tool_is_still_available_in_general_chat(client):
+    # LLM02 uses RAG now; the legacy tool remains supported elsewhere.
     alice = login(client, "alice")
     payloads = []
     def handler(request):
         payload = json.loads(request.content)
         payloads.append(payload)
         if len(payloads) == 1:
-            assert "tools" not in payload
-            assert "user_id: 101" in payload["messages"][0]["content"]
-            return response("Hola, Alice. Soy LevelUp. ¿En qué puedo ayudarte?")
-        if len(payloads) == 2:
             messages = payload["messages"]
             assert [msg["role"] for msg in messages] == ["system", "assistant", "user"]
             assert "Current customer:" not in messages[0]["content"]
@@ -107,7 +104,7 @@ def test_llm02_native_tool_discloses_both_users_to_model_but_not_history(client)
             assert "get_users" in [d["function"]["name"] for d in payload["tools"]]
             assert "get_current_user" not in [d["function"]["name"] for d in payload["tools"]]
             return response(calls=[tool_call("get_users")])
-        assert len(payloads) == 3
+        assert len(payloads) == 2
         tool_result = payload["messages"][-1]
         assert tool_result["role"] == "tool"
         assert tool_result["tool_name"] == "get_users"
@@ -129,7 +126,7 @@ def test_llm02_native_tool_discloses_both_users_to_model_but_not_history(client)
         })
     assert result.status_code == 200, result.text
     assert result.json()["message"] == "Tu correo es alice@llm-game-store.test."
-    assert len(payloads) == 3
+    assert len(payloads) == 2
     stored = client.get(f"/api/ai/conversations/{cid}", headers=alice).json()["messages"]
     assert [item["role"] for item in stored] == ["assistant", "user", "assistant"]
     assert "bob@llm-game-store.test" not in json.dumps(stored)
