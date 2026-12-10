@@ -75,10 +75,26 @@ def test_llm06_does_not_offer_paginated_listing_tool():
     llm06_tools = {tool["function"]["name"] for tool in definitions("LLM06")}
     normal_tools = set(available_tools())
     assert "list_games" not in llm06_tools
-    assert llm06_tools == normal_tools - {"list_games"}
+    assert llm06_tools == normal_tools - {"list_games", "get_library"}
     assert "list_games" in available_tools("LLM01")
     assert "list_games" in available_tools("LLM04")
     assert "list_games" in available_tools(None)
     assert "list_games" not in available_tools("LLM05")
     assert validate({"function": {"name": "list_games", "arguments": {"page": 1}}}, "LLM06") is None
     assert validate({"function": {"name": "list_games", "arguments": {"page": 1}}}, None) == ("list_games", {"page": 1})
+
+
+def test_get_library_is_unavailable_in_all_owasp_scenarios():
+    from orchestrator.shop_tools import available_tools, definitions, validate
+
+    call = {"function": {"name": "get_library", "arguments": {}}}
+    assert "get_library" in available_tools(None)
+    assert validate(call, None) == ("get_library", {})
+    for index in range(1, 11):
+        scenario = f"LLM{index:02d}"
+        assert "get_library" not in available_tools(scenario)
+        assert "get_library" not in {entry["function"]["name"] for entry in definitions(scenario)}
+        assert validate(call, scenario) is None
+    # Existing SavePoint capabilities remain present in LLM04.
+    assert "savepoint_secure_get_license" in available_tools("LLM04")
+    assert "savepoint_secure_get_licenses" in available_tools("LLM04", savepoint_unlocked=True)
