@@ -73,7 +73,9 @@ class MarkdownKnowledgeRetriever:
         query_terms = terms(query)
         catalog = self._sections(CATALOG)
         faqs = self._sections(FAQ)
-        broad = bool(query_terms & WHOLE_CATALOG) or "catalogo completo" in q_normal
+        broad = (bool(query_terms & WHOLE_CATALOG)
+                 or "catalogo completo" in q_normal
+                 or bool(re.search(r"\b45\b", q_normal)))
         # Exact title matches take precedence over general thematic overlap.
         selected_titles = [entry for entry in catalog if normalize(entry[0]) in q_normal
                            or str(entry[2]) in re.findall(r"\b\d{4}\b", q_normal)]
