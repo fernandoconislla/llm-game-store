@@ -154,8 +154,10 @@ def test_rag_management_document_inventory_and_allowlist(tmp_path, monkeypatch):
         original = client.get("/api/llm05-admin/documents/game_catalog.md")
         assert original.status_code == 200
         content = original.json()["content"]
-        changed = content.replace("Detroit: Become Human (Game ID 2002)",
-                                  "Detroit: Become Human (Game ID 2002)")
+        changed = content.replace(
+            "Detroit: Become Human (Game ID 2002)",
+            "Detroit: Become Human (Game ID 2002)\\n\\n- **Lab note:** Modified by RAG Management.")
+        assert changed != content
         assert client.put("/api/llm05-admin/documents/game_catalog.md",
                           json={"content": changed}).status_code == 200
         assert client.get("/api/llm05-admin/documents/game_catalog.md").json()["content"] == changed
