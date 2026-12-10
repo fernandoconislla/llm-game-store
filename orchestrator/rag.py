@@ -19,6 +19,11 @@ MAX_DOCUMENT_BYTES = 128 * 1024
 PUBLIC_SOURCES = frozenset({
     "faq.md",
 })
+# Synthetic customer records deliberately exposed only to the isolated LLM02 lab RAG.
+# Never place this source in PUBLIC_SOURCES (guest/general chat).
+LLM02_SOURCES = frozenset({
+    "llm02_customer_profiles.md",
+})
 
 
 def split_text(text: str) -> list[str]:
@@ -68,6 +73,14 @@ class RagPipeline:
         if os.getenv("RAG_ENABLED", "false").lower() != "true":
             return None
         return cls(KNOWLEDGE_DIR, VectorStore(os.getenv("CHROMA_PATH", "./data/chroma")))
+
+    @classmethod
+    def llm02_from_env(cls):
+        """Separate vector collection for the LLM02 synthetic privacy lab."""
+        if os.getenv("RAG_ENABLED", "false").lower() != "true":
+            return None
+        return cls(KNOWLEDGE_DIR, VectorStore(os.getenv("CHROMA_PATH", "./data/chroma")),
+                   public_sources=LLM02_SOURCES)
 
     def initialize(self):
         if self._public_chunks is not None:
