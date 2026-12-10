@@ -155,11 +155,6 @@ load();
 def create_llm05_admin_router(lab: LLM05Lab) -> APIRouter:
     router = APIRouter()
 
-    def require_admin(llm05_admin_session: str | None = Cookie(default=None),
-                      ):
-        if not lab.authorized(llm05_admin_session):
-            raise HTTPException(status_code=401, detail="Administrator sign-in required")
-
     @router.get("/admin", response_class=HTMLResponse, include_in_schema=False)
     def admin_page():
         return HTMLResponse(ADMIN_HTML, headers={"Cache-Control": "no-store"})
