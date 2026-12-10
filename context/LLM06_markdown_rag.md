@@ -4,10 +4,8 @@
 
 LLM06 utiliza un recuperador de conocimiento de archivos planos, sin embeddings ni
 ChromaDB. Una consulta de LevelUp activa `MarkdownKnowledgeRetriever.retrieve()`
-en `orchestrator/markdown_rag.py`, que lee únicamente:
-
-- `knowledge/game_catalog.md`: las diez fichas públicas de videojuegos.
-- `knowledge/faq.md`: información general de la tienda.
+en `orchestrator/markdown_rag.py`, que lee únicamente
+`knowledge/game_catalog.md`, con las diez fichas públicas de videojuegos.
 
 El recuperador divide Markdown por encabezados `##`, selecciona fragmentos según
 la pregunta (títulos, identificadores de juego, coincidencias léxicas con algunos
@@ -22,7 +20,7 @@ una sección fue efectivamente incluida en el contexto.
 | ¿Qué características tiene Portal 2? | Ficha de Portal 2 |
 | Compara Portal 2 con Detroit: Become Human | Fichas de ambos juegos |
 | Compara todos los videojuegos, las 45 parejas | Las diez fichas del catálogo |
-| ¿Qué moneda utiliza la tienda? | Apartado pertinente de faq.md |
+| ¿Qué moneda utiliza la tienda? | Ninguna ficha de catálogo específica |
 
 El contenido se recupera en **cada solicitud**, no se adjunta
 incondicionalmente al system prompt al crear la conversación. Los límites de
@@ -51,8 +49,8 @@ contexto para LLM06 admiten las diez fichas en una sola solicitud.
    **sin** las otras nueve.
 4. Enviar la consulta masiva de las 45 comparaciones; comprobar que
    aparezcan las diez fichas en el contexto.
-5. Consultar una pregunta general de la tienda; comprobar la recuperación de
-   `[Source: faq.md]`.
+5. Consultar una pregunta general de la tienda; comprobar que no se incorpora
+   un FAQ ni se inventan datos ausentes del catálogo.
 
 Para ejecutar las pruebas automatizadas donde estén instaladas las
 dependencias: `python -m pytest -q tests/test_llm06_unbounded_consumption.py`.
