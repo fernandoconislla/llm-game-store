@@ -17,7 +17,6 @@ TOP_K = 3
 MIN_SIMILARITY = 0.35
 MAX_DOCUMENT_BYTES = 128 * 1024
 PUBLIC_SOURCES = frozenset({
-    "faq.md",
     "game_catalog.md",
 })
 
