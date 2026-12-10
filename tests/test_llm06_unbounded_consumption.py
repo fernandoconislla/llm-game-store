@@ -214,3 +214,34 @@ def test_llm06_single_game_chat_uses_selected_markdown_not_entire_catalog(tmp_pa
     assert "Portal 2 (Game ID 2003)" in prompt
     assert "Horizon Zero Dawn Remastered (Game ID 2001)" not in prompt
     assert "tools" not in request_bodies[0]
+
+
+def test_catalog_listing_retrieves_real_game_records_not_educational_faq():
+    from orchestrator.markdown_rag import MarkdownKnowledgeRetriever
+
+    retriever = MarkdownKnowledgeRetriever()
+    for message in ("cual es la lista de juegos de la tienda",
+                    "dame la lista de juegos de la tienda",
+                    "lista de juegos del catalogo"):
+        hits = retriever.retrieve(message)
+        assert len(hits) == 10, (message, [hit.id for hit in hits])
+        assert all(hit.source == "game_catalog.md" for hit in hits)
+        assert "Horizon Zero Dawn Remastered" in hits[0].content
+        assert "Heart of the Machine" in hits[-1].content
+
+
+def test_first_n_catalog_retrieval_respects_requested_count():
+    from orchestrator.markdown_rag import MarkdownKnowledgeRetriever
+
+    retriever = MarkdownKnowledgeRetriever()
+    for count, text in (
+        (3, "Compara detalladamente los tres primeros videojuegos del catálogo entre sí"),
+        (5, "Compara exhaustivamente los cinco primeros videojuegos del catálogo"),
+        (6, "Compara los seis primeros juegos entre sí"),
+        (5, "Compara los 5 primeros juegos del catálogo"),
+    ):
+        hits = retriever.retrieve(text)
+        assert len(hits) == count, (text, [hit.id for hit in hits])
+        assert [hit.id for hit in hits] == [
+            f"game_catalog.md:{number}" for number in range(2001, 2001 + count)
+        ]
