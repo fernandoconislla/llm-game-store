@@ -242,6 +242,10 @@ function RefundControls({session,order,keyRevealed,onExpired,onRefund}:{session:
     } finally {requestRef.current=null;if(!controller.signal.aborted)setPending(false);}
   }
   if(order.refunded_at||result?.status==='REFUNDED')return <div className="order-refund-state" role="status">Refund completed <strong>{price(order.total)} credit</strong></div>;
+  if(order.investigation_started_at)return <div className="refund-controls order-refund-controls order-refund-blocked">
+    <button type="button" className="secondary order-refund-button" disabled aria-describedby={'refund-investigation-'+order.id}>Request refund</button>
+    <span id={'refund-investigation-'+order.id} className="order-refund-blocked-reason" role="status">Unavailable while under investigation.</span>
+  </div>;
   if(keyRevealed)return <p className="order-refund-unavailable" role="status">Refund unavailable — activation key already revealed.</p>;
   return <div className="refund-controls order-refund-controls">
     {result?.status==='ELIGIBLE'?<div className="order-inline-confirm" aria-label="Confirm refund">
@@ -264,7 +268,11 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
       {!selectedOrderId&&<p>Review purchases, activation keys and refunds.</p>}
     </div>
     <Resource resource={resource} label="orders">{orders=>{
-      const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):orders;
+      // Keep investigated purchases at the bottom regardless of their order
+      // IDs. Within each group, show the most recent purchase first.
+      const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):
+        [...orders].sort((a,b)=>Number(Boolean(a.investigation_started_at))-Number(Boolean(b.investigation_started_at))
+          || Date.parse(b.created_at)-Date.parse(a.created_at) || b.id-a.id);
       return visible.length?<div className="list-stack">{visible.map(order=>{
         const keyRevealed=order.items.some(item=>Boolean(item.first_revealed_at))||Boolean(revealedOrders[order.id]);
         return <article className="list-card order-card" key={order.id}>
