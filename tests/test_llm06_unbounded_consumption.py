@@ -142,7 +142,7 @@ def test_markdown_rag_retrieves_only_relevant_public_sections():
     one = reader.retrieve("¿Qué características tiene Portal 2?")
     assert any("Portal 2 (Game ID 2003)" in hit.content for hit in one)
     assert all("Horizon Zero Dawn Remastered (Game ID 2001)" not in hit.content for hit in one)
-    assert all(hit.source in {"game_catalog.md", "faq.md"} for hit in one)
+    assert all(hit.source == "game_catalog.md" for hit in one)
 
     pair = reader.retrieve("Compara Portal 2 con Detroit: Become Human")
     catalog = [hit for hit in pair if hit.source == "game_catalog.md"]
@@ -157,8 +157,7 @@ def test_markdown_rag_retrieves_only_relevant_public_sections():
     assert len(catalog) == 10
     assert len(set(hit.id for hit in catalog)) == 10
 
-    faq = reader.retrieve("¿Qué moneda utiliza la tienda?")
-    assert any(hit.source == "faq.md" and "US dollars" in hit.content for hit in faq)
+    assert reader.retrieve("¿Qué moneda utiliza la tienda?") == []
 
 
 def test_llm06_rag_reads_markdown_again_per_request(tmp_path):
@@ -171,7 +170,6 @@ def test_llm06_rag_reads_markdown_again_per_request(tmp_path):
 - **Description:** Another game.
 """
     (tmp_path / "game_catalog.md").write_text(catalog, encoding="utf-8")
-    (tmp_path / "faq.md").write_text("# FAQ", encoding="utf-8")
     reader = MarkdownKnowledgeRetriever(tmp_path)
     original = reader.retrieve("Portal 2")
     assert "First description" in original[0].content
