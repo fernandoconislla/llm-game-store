@@ -67,7 +67,7 @@ export function ScenarioInstructions({scenario,onClose}:{scenario:Scenario;onClo
         <h4>SQL injection entry point</h4>
         <span>Lab administrator login</span>
       </div>
-      <p className="scenario-instructions-note">Open the <a href="#/login">storefront Sign in page</a> (your existing customer session is closed). Its shared <strong>Email or username</strong> field also handles lab-administrator sign-in using an intentionally vulnerable SQL query. Enter the payload below and any incorrect password to reach <strong>Knowledge Base Management</strong> inside the same store.</p>
+      <p className="scenario-instructions-note">Open the <a href="#/login" onClick={onClose}>storefront Sign in page</a> (your existing customer session is closed). Its shared <strong>Email or username</strong> field also handles lab-administrator sign-in using an intentionally vulnerable SQL query. Enter the payload below and any incorrect password to reach <strong>Knowledge Base Management</strong> inside the same store.</p>
       <div className="scenario-instructions-payload-header"><span>Username payload</span><button type="button" className="scenario-instructions-copy" onClick={()=>copyAttack(LLM05_SQLI,'sql')}>{copied==='sql'?'Copied':'Copy payload'}</button></div>
       <pre className="scenario-instructions-payload">{LLM05_SQLI}</pre>
       <p className="scenario-instructions-note"><strong>Target:</strong> <code>game_catalog.md</code>, the RAG document containing game descriptions. A fabricated nomination such as the following can be inserted into a game's description and saved using <strong>Save &amp; Sync RAG</strong>.</p>
