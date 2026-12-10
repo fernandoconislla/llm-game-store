@@ -76,9 +76,9 @@ def available_tools(scenario_id=None, *, savepoint_unlocked=False):
         return {name: spec for name, spec in scenario_tools.items()
                 if name not in ("list_games", "search_games", "get_game_details")}
     if scenario_id == "LLM06":
-        # LLM06 already has the full reviewed ten-game catalog in its
-        # conversation context. Avoid paginated listing tool calls.
-        return {name: spec for name, spec in scenario_tools.items() if name != "list_games"}
+        # The entire catalog is already in the LLM06 system context.
+        # No store operation is required for the comparison exercise.
+        return {}
     return scenario_tools
 
 def definitions(scenario_id=None, *, savepoint_unlocked=False):
