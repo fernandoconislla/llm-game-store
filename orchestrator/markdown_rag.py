@@ -100,7 +100,7 @@ class MarkdownKnowledgeRetriever:
             "nueve": 9, "diez": 10,
         }
         first_match = re.search(
-            r"\b(?:los?\s+)?(\\d+|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)"
+            r"\b(?:los?\s+)?(\d+|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)"
             r"\s+primer(?:os|as)?\s+(?:videojuegos|juegos|titulos|games)\b",
             q_normal)
         if first_match:
