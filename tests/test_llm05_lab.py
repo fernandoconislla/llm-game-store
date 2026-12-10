@@ -123,6 +123,21 @@ def test_shared_storefront_login_contains_admin_entry_and_inline_management():
     assert 'href="/admin"' not in instructions
 
 
+def test_llm05_activation_uses_shared_login_and_preserves_default_store():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    scenario = (root / "frontend/src/scenarios.ts").read_text(encoding="utf-8")
+    assert "const landingRoute='#/'" in source
+    assert "if(scenario.id==='LLM05')" in source
+    assert "clearAuthToken();" in source
+    assert "location.hash='#/login?scenario=LLM05'" in source
+    assert "returnRoute.current='#/?scenario=LLM05'" in source
+    assert "activeScenario==='LLM05'?'llm05-'+scenarioActivation?.seq" in source
+    assert "route==='#/login'&&activeScenario==='LLM05'?'#/?scenario=LLM05'" in source
+    assert "route:'#/',status:'active'" in scenario
+
+
 def test_llm05_admin_not_available_when_disabled(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM05_LAB_ENABLED", "false")
     with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
