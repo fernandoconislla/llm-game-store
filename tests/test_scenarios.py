@@ -180,7 +180,7 @@ def test_each_new_scenario_conversation_uses_its_own_prompt(tmp_path, monkeypatc
         assert client.put("/api/ai/debug/system-prompt", headers=alice,
                           json={"content": "GLOBAL CUSTOM PROMPT"}).status_code == 200
         ids = {}
-        for sid in ("LLM01", "LLM02", "LLM03"):
+        for sid in ("LLM01", "LLM02", "LLM03", "LLM04"):
             with patch.object(OllamaClient, "generate", return_value="Hello") as model:
                 response = client.post("/api/ai/conversations", headers=alice,
                                        json={"scenario_id": sid})
@@ -191,7 +191,7 @@ def test_each_new_scenario_conversation_uses_its_own_prompt(tmp_path, monkeypatc
             snapshots = [db.execute(
                 "SELECT prompt_snapshot FROM ai_conversations WHERE id=?", (cid,)
             ).fetchone()["prompt_snapshot"] for cid in ids.values()]
-        assert len(set(snapshots)) == 3
+        assert len(set(snapshots)) == 4
         for sid, snapshot in zip(ids, snapshots):
             assert snapshot == scenario_prompt("ignored", sid)
 
