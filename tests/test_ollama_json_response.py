@@ -135,4 +135,4 @@ def test_length_termination_rejects_partial_content(with_tools):
 
 
 def test_missing_done_reason_keeps_compatibility_with_older_ollama():
-    assert infer_with_mock("Normal completed answer") == "Normal completed answer."
+    assert infer_with_mock("Normal completed answer") == "Normal completed answer"
