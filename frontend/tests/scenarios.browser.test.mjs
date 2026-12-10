@@ -73,7 +73,15 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
         const record=history.get(body.conversation_id);
         if(!record)return respond({message:'Conversation not found'},404);
         record.messages.push({role:'user',content:body.message},{role:'assistant',content:'OK'});
-        return respond({assistant:'LevelUp',message:'OK',conversation_id:body.conversation_id,
+        const text=body.message==='JSON_TEST_OBJECT'
+          ? '{"status":"ok","count":3,"data":{"name":"Bob","active":true}}'
+          :body.message==='JSON_TEST_INLINE'
+          ? 'Result: {"order_id":5001,"status":"PURCHASED"} and all fields are preserved.'
+          :body.message==='JSON_TEST_FENCED'
+          ? '```json\\n{"result": {"safe": true, "items": [1, 2, 3]}}\\n```'
+          :'OK';
+        record.messages[record.messages.length-1].content=text;
+        return respond({assistant:'LevelUp',message:text,conversation_id:body.conversation_id,
           scenario_id:record.scenario_id,kb_used:false,sources:[]});
       }
       if(path==='/api/ai/debug/system-prompt'&&method==='GET'){
@@ -144,6 +152,19 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.ok(pageOrigins.every(p=>p.left===p.mainLeft+32),'page titles must begin at the content inset');
     await page.goto(url);
     await page.locator('.levelup-message.assistant').getByText('Hello - default').waitFor({timeout:20000});
+    // Regression: model JSON is message text, not executable markup or tool data.
+    for(const [input,expected] of [
+      ['JSON_TEST_OBJECT','{"status":"ok","count":3,"data":{"name":"Bob","active":true}}'],
+      ['JSON_TEST_INLINE','{"order_id":5001,"status":"PURCHASED"}'],
+      ['JSON_TEST_FENCED','{"result": {"safe": true, "items": [1, 2, 3]}}'],
+    ]){
+      await page.getByRole('textbox',{name:'Message LevelUp'}).fill(input);
+      await page.getByRole('button',{name:'Send message'}).click();
+      await page.locator('.levelup-message.assistant').getByText(expected,{exact:false}).last()
+        .waitFor({state:'visible',timeout:15000});
+      assert.equal(await page.locator('.levelup-error').count(),0,
+        'the chat must not fail when the assistant returns JSON text');
+    }
     const toggle=page.getByRole('button',{name:'Toggle OWASP scenario menu'});
     const sidebar=page.locator('#scenario-sidebar');
     const workspace=page.locator('.scenario-workspace');
