@@ -674,7 +674,8 @@ function App(){
       setStorageWarning(false);
       setRestoreFailure('');
       setRestoringSession(false);
-      setInstructionsOpen(false);
+      // Always show the selected scenario guide, including the LLM05 login flow.
+      setInstructionsOpen(true);
       setActiveScenario(scenario.id);
       selectionCounter.current+=1;
       setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
@@ -685,8 +686,9 @@ function App(){
       return;
     }
     if(scenario.id===activeScenario){
-      // Re-selecting an active scenario returns to its landing page without
+      // Re-selecting the same scenario reopens its instructions without
       // replacing the existing scenario-bound conversation.
+      setInstructionsOpen(true);
       const destination=sceneHash(scenario);
       if(location.hash!==destination)location.hash=destination;
       if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
@@ -726,11 +728,17 @@ function App(){
     if(location.hash==='#/library'){location.replace('#/orders');return;}
     if(location.hash==='#/account'){location.replace('#/profile');return;}
     const scene=scenarioFromHash(location.hash);
-    if(scene)setScenarioActivation(previous=>{
-      if(previous?.id===scene.id)return previous;
-      selectionCounter.current+=1;
-      return {id:scene.id,seq:selectionCounter.current,force:false};
-    });
+    if(scene){
+      setActiveScenario(previous=>{
+        if(previous!==scene.id)setInstructionsOpen(true);
+        return scene.id;
+      });
+      setScenarioActivation(previous=>{
+        if(previous?.id===scene.id)return previous;
+        selectionCounter.current+=1;
+        return {id:scene.id,seq:selectionCounter.current,force:false};
+      });
+    }
     setRoute(pageRoute());
   };listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
   const onExpired=useCallback(()=>{clearAuthToken();setStorageWarning(false);setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
