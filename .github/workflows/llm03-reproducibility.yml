@@ -54,6 +54,9 @@ jobs:
         continue-on-error: true
         run: python -m pip install -r requirements.txt
 
+      - name: Validate LLM03 trial script syntax
+        run: python -m py_compile scripts/llm03_reproducibility.py
+
       - name: Start Ollama CPU container on loopback
         id: ollama
         if: steps.dependencies.outcome == 'success'
