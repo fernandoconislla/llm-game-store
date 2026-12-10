@@ -33,13 +33,15 @@ def normalize_order_command(message):
     return message
 
 
-def parse(message):
+def parse(message, scenario_id=None):
     message = normalize_order_command(message)
     match = re.fullmatch(r"/(search|game|stock|order|orders|library)(?:[ \t]+([^\r\n]*))?", message, re.IGNORECASE)
     if not match:
         return None
     command, value = match[1].lower(), (match[2] or "").strip()
     name, usage = COMMANDS[command]
+    if scenario_id == "LLM05" and name in ("search_games", "get_game_details"):
+        return ("Catalog search and game details are provided through LevelUp knowledge retrieval in this scenario.", None)
     if command == "search":
         arguments = {"query": value}
     elif command in ("game", "stock"):
@@ -62,7 +64,7 @@ def parse(message):
         return usage, None
     else:
         arguments = {}
-    parsed = validate({"function": {"name": name, "arguments": arguments}})
+    parsed = validate({"function": {"name": name, "arguments": arguments}}, scenario_id)
     return parsed or (usage, None)
 
 
