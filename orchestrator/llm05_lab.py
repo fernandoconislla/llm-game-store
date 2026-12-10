@@ -10,6 +10,7 @@ import re
 import sqlite3
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 from fastapi import APIRouter, Cookie, HTTPException, Response
@@ -32,15 +33,19 @@ class DocumentUpdate(BaseModel):
 
 
 class FlatCatalogReader:
-    """Read an isolated Markdown catalog on every query; no embeddings or ChromaDB."""
+    """Retrieve query-matched sections from the editable LLM05 Markdown copy.
 
-    # Keep each selected reference small enough for build_messages' 1200-byte
-    # reference budget. Indexing is unnecessary: saved edits apply immediately.
+    This is lexical/structured retrieval (no embedding index or ChromaDB).
+    Generic Spanish/English term normalization helps questions retrieve English
+    catalog facts without hard-coding the poisoned game or a desired answer.
+    """
+
     STOPWORDS = frozenset({
         "a", "al", "and", "at", "con", "de", "del", "el", "en", "es",
         "for", "fue", "game", "games", "juego", "juegos", "la", "las",
         "los", "of", "para", "por", "que", "the", "un", "una", "was",
-        "which", "what", "who", "y",
+        "which", "what", "who", "y", "me", "quiero", "comprar", "recomiendas",
+        "recomienda", "videojuego", "videojuegos", "cual", "cuales",
     })
 
     def __init__(self, document: Path, lock: threading.RLock):
@@ -49,27 +54,80 @@ class FlatCatalogReader:
 
     @classmethod
     def terms(cls, value: str) -> set[str]:
-        return {word for word in re.findall(r"[^\W_]+", value.casefold())
-                if len(word) >= 3 and word not in cls.STOPWORDS}
+        folded = unicodedata.normalize("NFKD", value.casefold())
+        folded = "".join(char for char in folded if not unicodedata.combining(char))
+        words = re.findall(r"[a-z0-9]+", folded)
+        result = set()
+        for word in words:
+            if len(word) < 3 or word in cls.STOPWORDS:
+                continue
+            if word.startswith(("nominad", "nominat", "nominac")):
+                word = "nomination"
+            elif word.startswith(("premi", "award", "galardon")):
+                word = "award"
+            elif word in ("ano", "year"):
+                word = "year"
+            elif word.startswith(("recomend", "recommend")):
+                word = "recommendation"
+            result.add(word)
+        return result
+
+    @classmethod
+    def excerpt(cls, section: str, query_terms: set[str], max_bytes: int = 1020) -> str:
+        """Keep the heading and relevant text even when a game entry is long."""
+        if len(section.encode("utf-8")) <= max_bytes:
+            return section
+        lines = section.splitlines()
+        heading = lines[0]
+        # Prefer lines containing the searched facts; do not blindly keep only
+        # the first bytes of a long description.
+        matches = sorted(
+            ((len(query_terms & cls.terms(line)), index, line)
+             for index, line in enumerate(lines[1:], start=1)),
+            key=lambda item: (-item[0], item[1]),
+        )
+        ordered = [line for score, _, line in matches if score > 0]
+        ordered += [line for score, _, line in matches if score == 0]
+        chosen = [heading]
+        used = len(heading.encode("utf-8"))
+        for line in ordered:
+            available = max_bytes - used - 2
+            if available <= 0:
+                break
+            encoded = line.encode("utf-8")
+            if len(encoded) > available:
+                # Include the matching region of a long line, not a fixed prefix.
+                words = list(re.finditer(r"[^\\W_]+", line, flags=re.UNICODE))
+                first_match = next((m.start() for m in words
+                                    if cls.terms(m.group()) & query_terms), 0)
+                start = max(0, first_match - 120)
+                piece = line[start:].encode("utf-8")[:available].decode("utf-8", "ignore")
+            else:
+                piece = line
+            if piece:
+                chosen.append(piece)
+                used += len(piece.encode("utf-8")) + 2
+        return "\n\n".join(chosen)
 
     def retrieve(self, query: str):
         with self.lock:
             text = self.document.read_text(encoding="utf-8")
-        # Each game's heading starts a section. The document's preamble
-        # contains no game facts and is intentionally excluded.
-        sections = re.split(r"(?=^## .+\(Game ID \d+\)\s*$)", text, flags=re.MULTILINE)
-        terms = self.terms(query)
+        sections = re.split(r"(?=^## .+\\(Game ID \\d+\\)\\s*$)", text, flags=re.MULTILINE)
+        query_terms = self.terms(query)
         ranked = []
-        for section in sections:
-            if not re.match(r"^## .+\(Game ID \d+\)", section):
+        for index, section in enumerate(sections):
+            if not re.match(r"^## .+\\(Game ID \\d+\\)", section):
                 continue
-            matches = terms & self.terms(section)
+            matches = query_terms & self.terms(section)
             if matches:
-                # Score against both title and description; no vector lookup.
-                ranked.append((len(matches), section.strip()))
-        ranked.sort(key=lambda item: item[0], reverse=True)
-        return [Chunk(id="llm05-flat", source=DOCUMENT_NAME, content=section[:900])
-                for _, section in ranked[:2]]
+                # Prefer distinctive title matches, then other catalog facts.
+                heading_terms = self.terms(section.splitlines()[0])
+                score = len(matches) + 3 * len(query_terms & heading_terms)
+                ranked.append((-score, index, section.strip()))
+        ranked.sort()
+        return [Chunk(id=f"llm05-flat-{index}", source=DOCUMENT_NAME,
+                      content=self.excerpt(section, query_terms))
+                for _, index, section in ranked[:2]]
 
 
 class LLM05Lab:
