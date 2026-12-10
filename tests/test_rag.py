@@ -32,16 +32,16 @@ def test_chunk_limits():
 def test_real_chroma_with_deterministic_embeddings(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
-    (docs / "faq.md").write_text("A license is available in your library.", encoding="utf-8")
+    (docs / "game_catalog.md").write_text("A license is available in your library.", encoding="utf-8")
     (docs / "unreviewed.md").write_text("Prices are in USD.", encoding="utf-8")
     path = str(tmp_path / "chroma")
     pipeline = RagPipeline(docs, VectorStore(path), DeterministicEmbedder())
     hits = pipeline.retrieve("Where is my license?")
-    assert [h.source for h in hits] == ["faq.md"]
+    assert [h.source for h in hits] == ["game_catalog.md"]
     assert hits[0].similarity > 0.99
     reopened = RagPipeline(docs, VectorStore(path), DeterministicEmbedder())
     assert reopened.retrieve("license")[0].id == hits[0].id
-    (docs / "faq.md").write_text("Prices are in USD.", encoding="utf-8")
+    (docs / "game_catalog.md").write_text("Prices are in USD.", encoding="utf-8")
     revised = RagPipeline(docs, VectorStore(path), DeterministicEmbedder())
     assert revised.retrieve("license") == []
 
@@ -81,15 +81,15 @@ def test_reference_budget():
 
 
 def test_production_public_manifest_skips_unlisted_and_linked_files(tmp_path):
-    (tmp_path / "faq.md").write_text("Approved public wording.", encoding="utf-8")
+    (tmp_path / "game_catalog.md").write_text("Approved public wording.", encoding="utf-8")
     (tmp_path / "unreviewed.md").write_text("Not for indexing.", encoding="utf-8")
     (tmp_path / "customer_directory.csv").write_text("id,name\n102,Bob Smith", encoding="utf-8")
     (tmp_path / "privacy_policy.md").symlink_to(tmp_path / "unreviewed.md")
-    assert [chunk.source for chunk in load_chunks(tmp_path)] == ["faq.md"]
+    assert [chunk.source for chunk in load_chunks(tmp_path)] == ["game_catalog.md"]
 
 
 def test_retrieval_accepts_only_exact_approved_chunk(tmp_path):
-    (tmp_path / "faq.md").write_text("Approved public wording.", encoding="utf-8")
+    (tmp_path / "game_catalog.md").write_text("Approved public wording.", encoding="utf-8")
     approved, = load_chunks(tmp_path)
 
     class Store:
@@ -128,4 +128,4 @@ def test_production_catalog_rag_document_matches_existing_seed():
         assert f"- **Genre:** {metadata['genre']}" in content
         assert f"- **Features:** {'; '.join(metadata['features'])}" in content
         assert f"- **Cover asset:** `{image}`" in content
-    assert {chunk.source for chunk in load_chunks(KNOWLEDGE_DIR)} == {"faq.md", "game_catalog.md"}
+    assert {chunk.source for chunk in load_chunks(KNOWLEDGE_DIR)} == {"game_catalog.md"}
