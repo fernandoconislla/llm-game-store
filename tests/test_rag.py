@@ -61,8 +61,9 @@ def test_chat_uses_only_selected_reference(tmp_path, monkeypatch):
             assert result.json()["kb_used"] is True
             assert result.json()["sources"] == ["license_policy.md"]
             messages = infer.call_args.args[0]
-            assert "Demo licenses cannot be redeemed." in messages[0]["content"]
-            assert messages[-1]["content"] == "Can I redeem my license?"
+            assert "Demo licenses cannot be redeemed." not in messages[0]["content"]
+            assert "Demo licenses cannot be redeemed." in messages[-1]["content"]
+            assert messages[-1]["content"].endswith("Customer question:\\nCan I redeem my license?")
             assert "Current customer:" not in messages[0]["content"]
             assert "alice@llm-game-store.test" not in str(messages)
             assert "billing_address" not in str(messages)
@@ -76,8 +77,9 @@ def test_reference_budget():
     messages, sources = build_messages([], "Question", [
         Hit("1","oversize.md","x"*2000,0.9), Hit("2","short.md","Useful reference",0.8)])
     assert sources == ["short.md"]
-    assert "Useful reference" in messages[0]["content"]
-    assert "oversize.md" not in messages[0]["content"]
+    assert "Useful reference" not in messages[0]["content"]
+    assert "Useful reference" in messages[-1]["content"]
+    assert "oversize.md" not in messages[-1]["content"]
 
 
 def test_production_public_manifest_skips_unlisted_and_linked_files(tmp_path):
