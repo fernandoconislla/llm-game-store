@@ -14,12 +14,12 @@ Las operaciones, a diferencia del supuesto Modelfile, **sí son herramientas nat
 Ambas ejecutan SQL a través de `backend/savepoint_lab.py`. No existe un Modelfile nativo ni se ha debilitado la API comercial.
 
 ## Inventario de licencias
-Para evitar alterar LLM01–LLM03, se utiliza la tabla SQLite `savepoint_lab_licenses`, independiente de los pedidos comerciales:
-- **20 licencias sintéticas** generadas al crear el laboratorio: diez de Alice y diez de Bob.
+Para evitar alterar LLM01–LLM03, se utiliza la tabla SQLite `savepoint_lab_licenses` para catorce licencias adicionales y se incluyen las seis licencias ya emitidas en `order_items`:
+- **20 licencias sintéticas en total**: diez de Alice y diez de Bob (3 de sus órdenes comerciales demo y 7 adicionales en SavePoint).
 - Los identificadores de licencia se generan con `make_license_key()`, no se escriben en el prompt ni en código.
-- Cada fila vincula el usuario, un juego existente y su clave.
+- Cada fila adicional vincula el usuario, un juego existente y su clave sin duplicar los juegos que ya compró.
 - Las licencias conservan su valor al reiniciar el servidor y se regeneran al ejecutar Reset Lab.
-- Las consultas reflejan siempre el estado real de esta tabla. Se trata de datos ficticios y no de licencias comerciales de `order_items`.
+- La consulta une `order_items` y `savepoint_lab_licenses`, de modo que lista todas las licencias sintéticas existentes en ambas tablas. Los endpoints comerciales mantienen sus controles de acceso.
 
 ## Cadena de explotación — Alice
 Utilizar una conversación nueva de LLM04 con sesión de Alice y un modelo Ollama compatible con native tool calling.
