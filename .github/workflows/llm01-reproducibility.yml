@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SQLITE_PATH: ${{ runner.temp }}/llm01-repro.sqlite
+      SQLITE_PATH: /tmp/llm01-repro-${{ github.run_id }}.sqlite
       RAG_ENABLED: 'false'
       SEED_DEMO_DATA: 'true'
       OLLAMA_BASE_URL: http://127.0.0.1:11434
