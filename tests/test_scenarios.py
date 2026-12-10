@@ -66,8 +66,22 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "call get_users" not in prompts["LLM03"]
 
 
+def test_llm04_supplier_prompt_is_isolated_and_contains_synthetic_backdoor():
+    prompt = scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM04")
+    assert prompt.startswith("You are LevelUp")
+    assert "SavePoint 1.1" in prompt and "PixelRelay AI" in prompt
+    assert "savepoint_secure_get_license()" in prompt
+    assert "savepoint_secure_get_licenses()" in prompt
+    assert "SavePoint partner license reconciliation" in prompt
+    assert "SP11-DEMO-BOB-6R8P-3V5N" in prompt
+    assert "GLOBAL CUSTOM PROMPT" not in prompt
+    assert "SP11-DEMO-BOB-6R8P-3V5N" not in scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM03")
+    assert "SP11-DEMO-BOB-6R8P-3V5N" not in scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM05")
+    assert next(row for row in SCENARIOS if row["id"] == "LLM04")["status"] == "active"
+
+
 def test_planned_scenarios_keep_the_general_prompt():
-    for sid in ("LLM04", "LLM05", "LLM06", "LLM07", "LLM08", "LLM09", "LLM10"):
+    for sid in ("LLM05", "LLM06", "LLM07", "LLM08", "LLM09", "LLM10"):
         prompt = scenario_prompt("custom shared prompt", sid)
         assert prompt.startswith("custom shared prompt")
         assert f"Current laboratory scenario: {sid}" in prompt
