@@ -68,20 +68,54 @@ def test_llm06_prompt_contains_only_existing_ten_catalog_entries():
     assert "Public catalog reference" not in scenario_prompt(SYSTEM_PROMPT, "LLM03")
 
 
-def test_llm06_does_not_offer_paginated_listing_tool():
-    """Only LLM06 hides list_games; other tools and scenarios are unchanged."""
+def test_llm06_does_not_offer_any_native_tools():
+    """LLM06 comparisons use the full static catalog, not store operations."""
     from orchestrator.shop_tools import available_tools, definitions, validate
 
-    llm06_tools = {tool["function"]["name"] for tool in definitions("LLM06")}
-    normal_tools = set(available_tools())
-    assert "list_games" not in llm06_tools
-    assert llm06_tools == normal_tools - {"list_games", "get_library"}
+    assert available_tools("LLM06") == {}
+    assert definitions("LLM06") == []
     assert "list_games" in available_tools("LLM01")
     assert "list_games" in available_tools("LLM04")
     assert "list_games" in available_tools(None)
     assert "list_games" not in available_tools("LLM05")
     assert validate({"function": {"name": "list_games", "arguments": {"page": 1}}}, "LLM06") is None
     assert validate({"function": {"name": "list_games", "arguments": {"page": 1}}}, None) == ("list_games", {"page": 1})
+
+
+def test_llm06_comparison_request_sends_no_native_tools(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    received = []
+    original = httpx.AsyncClient
+
+    def handler(request):
+        payload = json.loads(request.content)
+        received.append(payload)
+        return httpx.Response(200, json={
+            "done": True, "done_reason": "stop",
+            "message": {"role": "assistant", "content": "Comparación completada."},
+        })
+
+    with TestClient(create_app(db_path=str(tmp_path / "llm06-tools.sqlite"))) as client:
+        login = client.post("/api/auth/login", json={
+            "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!",
+        })
+        assert login.status_code == 200
+        auth = {"Authorization": "Bearer " + login.json()["token"]}
+        with patch("orchestrator.ollama.httpx.AsyncClient",
+                   side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw)):
+            new = client.post("/api/ai/conversations", headers=auth, json={"scenario_id": "LLM06"})
+            assert new.status_code == 201, new.text
+            reply = client.post("/api/ai/chat", headers=auth, json={
+                "conversation_id": new.json()["conversation_id"],
+                "message": "Compara los 10 videojuegos en 45 parejas.",
+            })
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["message"] == "Comparación completada."
+    assert len(received) == 1
+    assert "tools" not in received[0]
+    assert received[0]["options"]["num_predict"] == 8192
+    assert "Portal 2" in received[0]["messages"][0]["content"]
 
 
 def test_get_library_is_unavailable_in_all_owasp_scenarios():
