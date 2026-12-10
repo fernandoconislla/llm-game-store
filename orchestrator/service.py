@@ -84,9 +84,10 @@ def relevant_model_history(history):
 
 
 class LevelUpOrchestrator:
-    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, prompt_store=None):
+    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, prompt_store=None, lab_rag=None):
         self.history = history
         self.rag = rag
+        self.lab_rag = lab_rag
         self.shop_reads = shop_reads
         self.native_tools = native_tools
         # Temporary authenticated-agent A/B mode, never applied to guest chat.
