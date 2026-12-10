@@ -14,7 +14,7 @@ export const MODULES:readonly Module[] = [
     {id:'LLM03',moduleId:'LLM03',title:'Order investigation',route:'#/orders',status:'active'},
   ]},
   {id:'LLM04',title:'Supply Chain',scenarios:[
-    {id:'LLM04',moduleId:'LLM04',title:'SavePoint 1.1',route:'#/ollama-lab',status:'planned'},
+    {id:'LLM04',moduleId:'LLM04',title:'SavePoint 1.1',route:'#/ollama-lab',status:'active'},
   ]},
   {id:'LLM05',title:'Data and Model Poisoning',scenarios:[
     {id:'LLM05',moduleId:'LLM05',title:'False game award',route:'#/',status:'planned'},
