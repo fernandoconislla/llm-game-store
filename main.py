@@ -10,6 +10,7 @@ from orchestrator.refund_chat import RefundConversation
 from orchestrator.conversation import ConversationManager
 from orchestrator.routes import create_chat_router
 from orchestrator.rag import RagPipeline
+from orchestrator.llm05_lab import LLM05Lab, create_llm05_admin_router
 from orchestrator.llm_settings import LLMSettings
 from orchestrator.settings_routes import create_settings_router
 from orchestrator.trace_store import TraceStore
@@ -23,6 +24,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     local_open = os.getenv('LAB_SETTINGS_LOCAL_OPEN', 'false').lower() == 'true'
     settings = LLMSettings(lambda: transaction(path), local_open=local_open)
     pipeline = rag if rag is not None else RagPipeline.from_env()
+    llm05_lab = LLM05Lab(path, rag=pipeline) if os.getenv('LLM05_LAB_ENABLED', 'false').lower() == 'true' else None
     shop_reads = StoreAssistantOperations(path, StoreAssistantReads(path))
     native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "true").lower() == "true"
     refunds = RefundConversation(refund_status, refund_order)
@@ -33,15 +35,20 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         reset_lab_data(path)
         ensure_savepoint_inventory(path)
         trace_store.clear_all()
+        if llm05_lab is not None:
+            llm05_lab.reset()
     def router_factory(auth):
         router = create_chat_router(auth, history, pipeline, shop_reads,
                                     native_tools=native_tools, refund_chat=refunds,
                                     inference_factory=settings.client, trace_store=trace_store,
-                                    prompt_store=prompt_store)
+                                    prompt_store=prompt_store,
+                                    lab_rag=llm05_lab.pipeline if llm05_lab is not None else None)
         # Include outside /api/ai prefix by using an unprefixed parent.
         from fastapi import APIRouter
         combined = APIRouter()
         combined.include_router(router)
+        if llm05_lab is not None:
+            combined.include_router(create_llm05_admin_router(llm05_lab))
         combined.include_router(create_settings_router(settings, secret=settings_secret,
                                                         native_tools=native_tools, local_open=local_open,
                                                         auth_dependency=auth, reset_lab=reset_all_lab_data))
@@ -52,6 +59,8 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         history.initialize()
         settings.initialize()
         prompt_store.initialize()
+        if llm05_lab is not None:
+            llm05_lab.initialize()
 
     app = create_store_app(extra_router_factory=router_factory, extra_startup=initialize, **kwargs)
     app.openapi_tags.append({
