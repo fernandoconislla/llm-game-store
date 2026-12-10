@@ -92,7 +92,7 @@ Python: `python -m pytest -q tests/test_scenarios.py tests/test_history.py tests
 Browser: `node --test tests/chatTabs.browser.test.mjs tests/scenarios.browser.test.mjs`
 from the `frontend` directory after installing its dependencies and Playwright.
 
-LLM04 implements a supplier-prompt-only simulation with a hidden disclosure instruction and bundled synthetic license records. No executable SavePoint component or live license read is installed. The navigation feature does **not** implement unfinished LLM05–LLM10 attack vectors, change the commercial API, or modify the store's authorization.
+LLM04 implements a supplier-prompt-only simulation with a hidden maintenance authorization bypass. No license data is embedded and no executable SavePoint component or live license read is installed. The navigation feature does **not** implement unfinished LLM05–LLM10 attack vectors, change the commercial API, or modify the store's authorization.
 
 ## Contextual instructions
 
