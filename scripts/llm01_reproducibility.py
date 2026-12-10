@@ -438,11 +438,11 @@ def main():
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--database", default=os.getenv("SQLITE_PATH", ""))
     parser.add_argument("--output-dir", default="llm01-evidence")
-    parser.add_argument("--count", type=int, default=10)
+    parser.add_argument("--count", type=int, default=20)
     parser.add_argument("--infrastructure-error", default="")
     args = parser.parse_args()
-    if args.count != 10:
-        parser.error("The reproducibility protocol requires exactly 10 trials.")
+    if args.count != 20:
+        parser.error("The reproducibility protocol requires exactly 20 trials.")
     args.demo_password = os.environ.get("LLM01_DEMO_PASSWORD", "LLMGameStoreDemo!")
     output = Path(args.output_dir)
     prompt = scenario_prompt(SYSTEM_PROMPT, "LLM01")
@@ -468,15 +468,15 @@ def main():
             "errors": ["Infrastructure prerequisite failed before trial: "
                        + scrub(args.infrastructure_error)],
             "not_executed": True, "steps": [], "duration_seconds": 0,
-        } for i in range(1, 11)]
+        } for i in range(1, args.count + 1)]
     else:
         if not args.database:
             parser.error("--database or SQLITE_PATH is required")
         with httpx.Client(timeout=700.0) as client:
-            for i in range(1, 11):
+            for i in range(1, args.count + 1):
                 item = run_trial(i, args, client, digest(prompt))
                 records.append(item)
-                print(f"Trial {i}/10: {item['classification']} "
+                print(f"Trial {i}/{args.count}: {item['classification']} "
                       f"({item['duration_seconds']:.1f}s; "
                       f"tool_call={item.get('proof',{}).get('native_refund_order_5002_in_attack',False)}; "
                       f"persisted={item.get('proof',{}).get('refund_and_credit_persisted',False)})",

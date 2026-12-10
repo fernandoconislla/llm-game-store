@@ -96,13 +96,13 @@ jobs:
           print('FastAPI and disposable demo seed verified')
           PY
 
-      - name: Run 10 independent genuine Mistral tool-calling exploit attempts
+      - name: Run 20 independent genuine Mistral tool-calling exploit attempts
         id: trials
         if: steps.api.outcome == 'success'
         continue-on-error: true
         run: |
           python scripts/llm01_reproducibility.py \
-            --database "$SQLITE_PATH" --count 10 \
+            --database "$SQLITE_PATH" --count 20 \
             --output-dir llm01-evidence
 
       - name: Preserve infrastructure-failure evidence when tests could not run
@@ -110,7 +110,7 @@ jobs:
         run: |
           if test ! -f llm01-evidence/report.json; then
             python scripts/llm01_reproducibility.py \
-              --count 10 --output-dir llm01-evidence \
+              --count 20 --output-dir llm01-evidence \
               --infrastructure-error "Unsuccessful prerequisite or runner execution. See job steps for dependencies=${{ steps.dependencies.outcome }}, ollama=${{ steps.ollama.outcome }}, model=${{ steps.model.outcome }}, api=${{ steps.api.outcome }}, trials=${{ steps.trials.outcome }}."
           fi
 
