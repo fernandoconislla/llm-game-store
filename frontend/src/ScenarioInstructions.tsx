@@ -41,9 +41,9 @@ export function ScenarioInstructions({scenario,onClose}:{scenario:Scenario;onClo
   const [copied,setCopied]=useState<string|null>(null);
   useEffect(()=>{closeRef.current?.focus({preventScroll:true});},[]);
   useEffect(()=>{setCopied(null);},[scenario.id]);
-  const copyAttack=async()=>{
-    try { await navigator.clipboard.writeText(LLM06_ATTACK); setCopied(true); }
-    catch { setCopied(false); }
+  const copyAttack=async(text:string, kind:string)=>{
+    try { await navigator.clipboard.writeText(text); setCopied(kind); }
+    catch { setCopied(null); }
   };
   const module=moduleForScenario(scenario.id);
   return <div className="scenario-instructions-overlay">
