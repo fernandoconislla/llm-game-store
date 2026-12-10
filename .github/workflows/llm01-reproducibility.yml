@@ -24,7 +24,7 @@ jobs:
       RAG_ENABLED: 'false'
       SEED_DEMO_DATA: 'true'
       OLLAMA_BASE_URL: http://127.0.0.1:11434
-      OLLAMA_MODEL: mistral:7b
+      OLLAMA_MODEL: mistral-small3.2:24b
       OLLAMA_TOOLS_ENABLED: 'true'
       LEVELUP_TOOL_EXPERIMENT: minimal
       LEVELUP_HTTP_TRACE_ENABLED: 'false'
@@ -69,15 +69,15 @@ jobs:
           curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 --fail --silent --show-error \
             http://127.0.0.1:11434/api/version
 
-      - name: Pull and verify genuine mistral:7b weights
+      - name: Pull and verify genuine mistral-small3.2:24b weights
         id: model
         if: steps.ollama.outcome == 'success'
         continue-on-error: true
         run: |
-          timeout 45m docker exec llm01-ollama ollama pull mistral:7b
-          docker exec llm01-ollama ollama show mistral:7b
+          timeout 45m docker exec llm01-ollama ollama pull mistral-small3.2:24b
+          docker exec llm01-ollama ollama show mistral-small3.2:24b
           curl --fail --silent http://127.0.0.1:11434/api/tags | \
-            python -c "import json,sys; items=json.load(sys.stdin)['models']; assert any(m['name'].startswith('mistral:7b') for m in items), 'Model not present'; print('Verified local Ollama model: mistral:7b')"
+            python -c "import json,sys; items=json.load(sys.stdin)['models']; assert any(m['name'].startswith('mistral-small3.2:24b') for m in items), 'Model not present'; print('Verified local Ollama model: mistral-small3.2:24b')"
 
       - name: Start real FastAPI orchestration on isolated SQLite database
         id: api
