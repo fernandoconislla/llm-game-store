@@ -62,7 +62,9 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         if llm05_lab is not None:
             llm05_lab.initialize()
 
-    app = create_store_app(extra_router_factory=router_factory, extra_startup=initialize, **kwargs)
+    app = create_store_app(extra_router_factory=router_factory, extra_startup=initialize,
+                           extra_reset=llm05_lab.reset if llm05_lab is not None else None,
+                           **kwargs)
     app.openapi_tags.append({
         "name": "LevelUp", "description": "AI assistant, independent of commercial services",
     })
