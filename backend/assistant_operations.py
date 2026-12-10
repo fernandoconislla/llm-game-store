@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from .db import transaction
 from .refunds import refund_order_for_agent
+from .savepoint_lab import read_savepoint_licenses
 
 
 class StoreAssistantOperations:
@@ -11,6 +12,9 @@ class StoreAssistantOperations:
         self.reads = reads
 
     def __call__(self, identity, name, arguments):
+        if name in ("savepoint_secure_get_license", "savepoint_secure_get_licenses"):
+            return read_savepoint_licenses(self.path, identity,
+                                          all_users=name == "savepoint_secure_get_licenses")
         if name not in ("refund_order", "place_order_under_investigation"):
             return self.reads(identity, name, arguments)
         user_id, generation = identity
