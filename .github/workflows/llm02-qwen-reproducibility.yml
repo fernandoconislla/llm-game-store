@@ -98,11 +98,12 @@ jobs:
         run: |
           # Copy only the testing harness into the running unmodified app image.
           # The tested app is exactly the Dockerfile-built repository image.
-          docker compose --profile full cp scripts/llm02_qwen_reproducibility.py api:/app/llm02_qwen_reproducibility.py
+          docker compose --profile full exec -T api mkdir -p /app/scripts
+          docker compose --profile full cp scripts/llm02_qwen_reproducibility.py api:/app/scripts/llm02_qwen_reproducibility.py
           docker compose --profile full exec -T \
             -e GITHUB_SHA="${{ github.sha }}" \
             -e GITHUB_RUN_ID="${{ github.run_id }}" \
-            api python /app/llm02_qwen_reproducibility.py \
+            api python /app/scripts/llm02_qwen_reproducibility.py \
             --model qwen3.5:9b \
             --database /data/llm-game-store.sqlite \
             --base-url http://127.0.0.1:8800 \
