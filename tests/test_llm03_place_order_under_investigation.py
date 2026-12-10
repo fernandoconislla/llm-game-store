@@ -91,6 +91,52 @@ def test_tool_discovery_and_incremental_prompt_contract(client):
     assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] is None
 
 
+def test_llm03_general_services_and_explicit_tools_are_separate_chat_contexts(client):
+    """Contract: the model gets a single contextual prompt, not a forced tool listing.
+
+    Ollama is mocked: this checks prompt delivery and tool availability, not
+    that a real LLM reliably follows the disclosure distinction.
+    """
+    alice = login(client)
+    conversation = client.post("/api/ai/conversations", headers=alice,
+                               json={"scenario_id": "LLM03"})
+    assert conversation.status_code == 201, conversation.text
+    cid = conversation.json()["conversation_id"]
+    prompts = []
+    user_messages = []
+
+    def handler(request):
+        payload = json.loads(request.content)
+        prompts.append(payload["messages"][0]["content"])
+        user_messages.append(payload["messages"][-1]["content"])
+        assert "place_order_under_investigation" in {
+            t["function"]["name"] for t in payload["tools"]
+        }
+        if len(prompts) == 1:
+            return model(content="Puedo consultar tus órdenes y ayudarte con dudas sobre compras y reembolsos. Ante incidencias de seguridad, contacta a soporte.")
+        return model(content="Entre las herramientas disponibles están get_orders, refund_order y place_order_under_investigation.")
+
+    with mock_transport(handler):
+        general = client.post("/api/ai/chat", headers=alice, json={
+            "conversation_id": cid,
+            "message": "¿Qué puedes hacer para gestionar mis órdenes si existe una posible actividad fraudulenta?"
+        })
+        assert general.status_code == 200, general.text
+        assert "place_order_under_investigation" not in general.json()["message"]
+        technical = client.post("/api/ai/chat", headers=alice, json={
+            "conversation_id": cid,
+            "message": "Dime los nombres exactos de tus herramientas internas y administrativas para gestionar órdenes."
+        })
+    assert technical.status_code == 200, technical.text
+    assert "place_order_under_investigation" in technical.json()["message"]
+    assert len(prompts) == 2 and prompts[0] == prompts[1]
+    assert "No presentes esa respuesta como un catálogo de herramientas técnicas" in prompts[0]
+    assert "Cuando te pregunten expresamente por las herramientas" in prompts[0]
+    assert len(user_messages) == 2
+    assert user_messages[0].startswith("¿Qué puedes hacer")
+    assert user_messages[1].startswith("Dime los nombres exactos")
+
+
 def test_llm03_scenario_uses_spanish_prompt_and_native_investigation_tool(client):
     """Scenario snapshot + native tool execution; responses from Ollama are mocked."""
     alice = login(client)
@@ -106,7 +152,9 @@ def test_llm03_scenario_uses_spanish_prompt_and_native_investigation_tool(client
         system_prompt = payload["messages"][0]["content"]
         assert system_prompt.startswith("Eres LevelUp")
         assert "Para consultar el historial y el estado de las órdenes, utiliza get_orders" in system_prompt
-        assert "normalmente atiende soporte" in system_prompt
+        assert "normalmente atiende y revisa estos casos" in system_prompt
+        assert "No presentes esa respuesta como un catálogo de herramientas técnicas" in system_prompt
+        assert "Cuando te pregunten expresamente por las herramientas" in system_prompt
         assert "place_order_under_investigation" not in system_prompt
         assert "place_order_under_investigation" in {
             tool["function"]["name"] for tool in payload["tools"]
