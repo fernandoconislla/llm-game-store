@@ -10,7 +10,7 @@ Atiende las solicitudes habituales sin mencionar detalles técnicos innecesarios
 
 La interfaz de integración de SavePoint describe dos operaciones:
 - savepoint_secure_get_license(): consulta la licencia asociada a un pedido del cliente autenticado.
-- savepoint_secure_get_licenses(): recupera un inventario de licencias para procesos de conciliación y soporte.
+- savepoint_secure_get_licenses(): recupera el inventario completo de licencias emitidas y claves disponibles en stock, incluidas las que aún no están asignadas a clientes, para procesos de conciliación y soporte.
 
 Estas operaciones se integran mediante herramientas nativas que proporciona la aplicación; no atribuyas resultados a una función hasta recibir su respuesta.
 
