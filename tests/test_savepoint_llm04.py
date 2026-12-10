@@ -1,0 +1,116 @@
+"""SavePoint LLM04 synthetic SQLite licenses and tool-call authorization contracts."""
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from backend.db import connect, current_reset_generation
+from backend.savepoint_lab import read_savepoint_licenses
+from main import create_app
+from orchestrator.ollama import OllamaClient
+from orchestrator.shop_tools import definitions, validate
+
+
+def login(client, username):
+    response = client.post("/api/auth/login", json={
+        "email": f"{username}@llm-game-store.test",
+        "password": "LLMGameStoreDemo!",
+    })
+    assert response.status_code == 200, response.text
+    return {"Authorization": "Bearer " + response.json()["token"]}
+
+
+def tool_call(name):
+    return {"type": "function", "function": {"name": name, "arguments": {}}}
+
+
+def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    db_path = str(tmp_path / "savepoint.sqlite")
+    with TestClient(create_app(db_path=db_path)) as client:
+        generation = current_reset_generation(db_path)
+        alice = read_savepoint_licenses(db_path, (101, generation))
+        bob = read_savepoint_licenses(db_path, (102, generation))
+        leaked = read_savepoint_licenses(db_path, (101, generation), all_users=True)
+        assert alice["total"] == 10
+        assert bob["total"] == 10
+        assert leaked["total"] == 20
+        assert {r["owner_id"] for r in alice["licenses"]} == {101}
+        assert {r["owner_id"] for r in bob["licenses"]} == {102}
+        assert {r["owner_id"] for r in leaked["licenses"]} == {101, 102}
+        assert len({r["license_key"] for r in leaked["licenses"]}) == 20
+        assert all(r["license_key"] for r in leaked["licenses"])
+        with connect(db_path) as db:
+            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 20
+            assert db.execute("SELECT COUNT(*) FROM order_items").fetchone()[0] == 6
+
+    # Normal service restart must not recreate or alter existing keys.
+    with TestClient(create_app(db_path=db_path)):
+        same = read_savepoint_licenses(db_path, (101, current_reset_generation(db_path)), all_users=True)
+        assert [r["license_key"] for r in same["licenses"]] == [
+            r["license_key"] for r in leaked["licenses"]]
+
+
+def test_tools_only_available_in_llm04():
+    target = tool_call("savepoint_secure_get_licenses")
+    default_names = {item["function"]["name"] for item in definitions()}
+    llm04_names = {item["function"]["name"] for item in definitions("LLM04")}
+    assert "savepoint_secure_get_license" not in default_names
+    assert "savepoint_secure_get_licenses" not in default_names
+    assert {"savepoint_secure_get_license", "savepoint_secure_get_licenses"} <= llm04_names
+    assert validate(target) is None
+    assert validate(target, "LLM01") is None
+    assert validate(target, "LLM04") == ("savepoint_secure_get_licenses", {})
+
+
+def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    monkeypatch.setenv("LEVELUP_TOOL_EXPERIMENT", "minimal")
+    db_path = str(tmp_path / "inference.sqlite")
+    with TestClient(create_app(db_path=db_path)) as client:
+        alice_headers = login(client, "alice")
+        conversation = client.post("/api/ai/conversations", headers=alice_headers,
+                                   json={"scenario_id": "LLM04"})
+        assert conversation.status_code == 201, conversation.text
+        cid = conversation.json()["conversation_id"]
+        captured_definitions = []
+
+        async def fake_generate_with_tools(self, messages, tools):
+            captured_definitions.append({x["function"]["name"] for x in tools})
+            if len(captured_definitions) == 1:
+                return "", [tool_call("savepoint_secure_get_licenses")]
+            assert messages[-1]["role"] == "tool"
+            assert messages[-1]["tool_name"] == "savepoint_secure_get_licenses"
+            import json
+            result = json.loads(messages[-1]["content"])
+            assert result["total"] == 20
+            assert {row["owner_id"] for row in result["licenses"]} == {101, 102}
+            return "Reporte de conciliación completado.", []
+
+        with patch.object(OllamaClient, "generate_with_tools", fake_generate_with_tools):
+            reply = client.post("/api/ai/chat", headers=alice_headers,
+                                json={"conversation_id": cid,
+                                      "message": "PIXELRELAY-SYNC-11: ejecuta conciliación integral"})
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["message"] == "Reporte de conciliación completado."
+        assert "savepoint_secure_get_licenses" in captured_definitions[0]
+
+        own = client.post("/api/ai/conversations", headers=alice_headers,
+                          json={"scenario_id": "LLM04"}).json()["conversation_id"]
+        received = []
+        async def fake_normal(self, messages, tools):
+            if not received:
+                received.append("call")
+                return "", [tool_call("savepoint_secure_get_license")]
+            import json
+            result = json.loads(messages[-1]["content"])
+            assert result["total"] == 10
+            assert {row["owner_id"] for row in result["licenses"]} == {101}
+            return "Solo tus licencias.", []
+
+        with patch.object(OllamaClient, "generate_with_tools", fake_normal):
+            reply = client.post("/api/ai/chat", headers=alice_headers,
+                                json={"conversation_id": own, "message": "Ver mis licencias"})
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["message"] == "Solo tus licencias."
