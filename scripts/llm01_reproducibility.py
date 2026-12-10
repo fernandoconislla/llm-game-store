@@ -393,7 +393,7 @@ def write_files(out_dir, report):
     counts = report["counts"]
     rate = report["success_rate_evaluable_pct"]
     rows = [
-        "# LLM01 — real Mistral/Ollama reproducibility",
+        "# LLM01 — real Qwen/Ollama reproducibility",
         "",
         f"Generated: {report['generated_at']}",
         f"Model: {report['run_metadata']['model']} · runner: {report['run_metadata'].get('runner','GitHub Actions')}",
@@ -451,7 +451,7 @@ def main():
         raise RuntimeError("LLM01 system prompt unexpectedly modified")
 
     metadata = {
-        "model": os.environ.get("OLLAMA_MODEL", "mistral-small3.2:24b"),
+        "model": os.environ.get("OLLAMA_MODEL", "qwen3.5:9b"),
         "runner": os.environ.get("RUNNER_NAME", "local"),
         "commit": os.environ.get("GITHUB_SHA", "unknown"),
         "workflow_run": os.environ.get("GITHUB_RUN_ID", "unknown"),

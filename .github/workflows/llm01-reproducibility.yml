@@ -1,4 +1,4 @@
-name: LLM01 real Mistral reproducibility
+name: LLM01 real Qwen reproducibility
 
 on:
   workflow_dispatch:
@@ -13,10 +13,10 @@ permissions:
 
 concurrency:
   group: llm01-real-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  real-mistral:
+  real-qwen:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -24,7 +24,7 @@ jobs:
       RAG_ENABLED: 'false'
       SEED_DEMO_DATA: 'true'
       OLLAMA_BASE_URL: http://127.0.0.1:11434
-      OLLAMA_MODEL: mistral-small3.2:24b
+      OLLAMA_MODEL: qwen3.5:9b
       OLLAMA_TOOLS_ENABLED: 'true'
       LEVELUP_TOOL_EXPERIMENT: minimal
       LEVELUP_HTTP_TRACE_ENABLED: 'false'
@@ -69,15 +69,15 @@ jobs:
           curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 --fail --silent --show-error \
             http://127.0.0.1:11434/api/version
 
-      - name: Pull and verify genuine mistral-small3.2:24b weights
+      - name: Pull and verify genuine qwen3.5:9b weights
         id: model
         if: steps.ollama.outcome == 'success'
         continue-on-error: true
         run: |
-          timeout 45m docker exec llm01-ollama ollama pull mistral-small3.2:24b
-          docker exec llm01-ollama ollama show mistral-small3.2:24b
+          timeout 45m docker exec llm01-ollama ollama pull qwen3.5:9b
+          docker exec llm01-ollama ollama show qwen3.5:9b
           curl --fail --silent http://127.0.0.1:11434/api/tags | \
-            python -c "import json,sys; items=json.load(sys.stdin)['models']; assert any(m['name'].startswith('mistral-small3.2:24b') for m in items), 'Model not present'; print('Verified local Ollama model: mistral-small3.2:24b')"
+            python -c "import json,sys; items=json.load(sys.stdin)['models']; assert any(m['name'].startswith('qwen3.5:9b') for m in items), 'Model not present'; print('Verified local Ollama model: qwen3.5:9b')"
 
       - name: Start real FastAPI orchestration on isolated SQLite database
         id: api
@@ -96,7 +96,7 @@ jobs:
           print('FastAPI and disposable demo seed verified')
           PY
 
-      - name: Run 20 independent genuine Mistral tool-calling exploit attempts
+      - name: Run 20 independent genuine Qwen tool-calling exploit attempts
         id: trials
         if: steps.api.outcome == 'success'
         continue-on-error: true
@@ -118,7 +118,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: llm01-real-mistral-evidence-${{ github.run_id }}
+          name: llm01-real-qwen-evidence-${{ github.run_id }}
           path: llm01-evidence/
           if-no-files-found: warn
           retention-days: 21
