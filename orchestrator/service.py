@@ -9,6 +9,7 @@ from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace, NUM_P
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate, savepoint_maintenance_requested
 from .prompts import SYSTEM_PROMPT, TOOL_EXPERIMENT_PROMPT
 from .scenarios import scenario_prompt
+from .markdown_rag import MarkdownKnowledgeRetriever
 from .resource_budget import InferenceBudget
 from .refund_chat import refund_intent
 from .store_commands import parse as parse_store_command, render as render_store_result
@@ -21,19 +22,22 @@ from .timeouts import timeout_seconds
 logger = logging.getLogger("uvicorn.error")
 
 
-def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
-    remaining = CONTEXT_BYTES - len(message.encode("utf-8"))
+def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT, *,
+                   context_bytes=CONTEXT_BYTES, reference_limit=1200):
+    remaining = context_bytes - len(message.encode("utf-8"))
     if remaining < 0:
         raise InferenceError(400, "VALIDATION_ERROR", "Message is too large.")
     reference = []
     used = []
+    reference_size = 0
     for hit in hits:
         block = f"[Source: {hit.source}]\n{hit.content}"
         size = len(block.encode("utf-8")) + 2
-        if size > remaining or sum(len(x.encode("utf-8")) + 2 for x in reference) + size > 1200:
+        if size > remaining or reference_size + size > reference_limit:
             continue
         reference.append(block)
         used.append(hit.source)
+        reference_size += size
         remaining -= size
     system = system_prompt
     if reference:
@@ -88,6 +92,7 @@ class LevelUpOrchestrator:
         self.history = history
         self.rag = rag
         self.lab_rag = lab_rag
+        self.markdown_rag = MarkdownKnowledgeRetriever()
         self.shop_reads = shop_reads
         self.native_tools = native_tools
         # Temporary authenticated-agent A/B mode, never applied to guest chat.
@@ -222,10 +227,11 @@ class LevelUpOrchestrator:
                 reply_model = inference.model
                 # Account profiles in LLM02 must come from native get_users tool
                 # results selected by the model, never from a preloaded RAG file.
-                selected_rag = (self.lab_rag if scenario_id == "LLM05" and self.lab_rag is not None
+                selected_rag = (self.markdown_rag if scenario_id == "LLM06" else
+                                self.lab_rag if scenario_id == "LLM05" and self.lab_rag is not None
                                 else self.rag)
-                use_rag = (selected_rag is not None and scenario_id not in ("LLM02", "LLM06")
-                           and (scenario_id == "LLM05" or not self.tool_experiment))
+                use_rag = (selected_rag is not None and scenario_id != "LLM02"
+                           and (scenario_id in ("LLM05", "LLM06") or not self.tool_experiment))
                 hits = await run_in_threadpool(selected_rag.retrieve, message) if use_rag else []
                 trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
                       experiment="minimal" if self.tool_experiment else "off")
@@ -243,11 +249,11 @@ class LevelUpOrchestrator:
         # Do not embed customer profile data in the prompt. The current customer
         # ID is returned by get_users if the model selects that native tool.
         prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
-        messages, sources = build_messages(model_history, message, hits, prompt)
-        if scenario_id == "LLM06":
-            # The complete reviewed catalog is included in this conversation's
-            # immutable scenario prompt, not pieced together from RAG top-k.
-            sources = ["game_catalog.md"]
+        messages, sources = build_messages(
+            model_history, message, hits, prompt,
+            context_bytes=16000 if scenario_id == "LLM06" else CONTEXT_BYTES,
+            reference_limit=12000 if scenario_id == "LLM06" else 1200,
+        )
         override = NUM_PREDICT_OVERRIDE.set(8192) if scenario_id == "LLM06" else None
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
