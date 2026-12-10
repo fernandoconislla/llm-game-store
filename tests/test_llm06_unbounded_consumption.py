@@ -59,13 +59,12 @@ def test_llm06_inference_is_isolated_from_default_and_other_scenarios(tmp_path, 
     assert NUM_PREDICT_OVERRIDE.get() is None
 
 
-def test_llm06_prompt_contains_only_existing_ten_catalog_entries():
-    from backend.demo_data import GAMES
+def test_llm06_prompt_has_no_preloaded_catalog():
     prompt = scenario_prompt(SYSTEM_PROMPT, "LLM06")
     assert prompt.startswith("Eres LevelUp")
-    assert all(f"Game ID {game[0]}" in prompt for game in GAMES)
-    assert len(GAMES) == 10
-    assert "Public catalog reference" in prompt
+    assert "Public catalog reference" not in prompt
+    assert "Game ID 2001" not in prompt
+    assert "Portal 2" not in prompt
     assert "Public catalog reference" not in scenario_prompt(SYSTEM_PROMPT, "LLM03")
 
 
@@ -134,3 +133,81 @@ def test_get_library_is_unavailable_in_all_owasp_scenarios():
     # Existing SavePoint capabilities remain present in LLM04.
     assert "savepoint_secure_get_license" in available_tools("LLM04")
     assert "savepoint_secure_get_licenses" in available_tools("LLM04", savepoint_unlocked=True)
+
+
+def test_markdown_rag_retrieves_only_relevant_public_sections():
+    from orchestrator.markdown_rag import MarkdownKnowledgeRetriever
+
+    reader = MarkdownKnowledgeRetriever()
+    one = reader.retrieve("¿Qué características tiene Portal 2?")
+    assert any("Portal 2 (Game ID 2003)" in hit.content for hit in one)
+    assert all("Horizon Zero Dawn Remastered (Game ID 2001)" not in hit.content for hit in one)
+    assert all(hit.source in {"game_catalog.md", "faq.md"} for hit in one)
+
+    pair = reader.retrieve("Compara Portal 2 con Detroit: Become Human")
+    catalog = [hit for hit in pair if hit.source == "game_catalog.md"]
+    assert len(catalog) == 2
+    assert {hit.id for hit in catalog} == {"game_catalog.md:2002", "game_catalog.md:2003"}
+
+    full = reader.retrieve("Compara todos los videojuegos entre sí, las 45 parejas")
+    catalog = [hit for hit in full if hit.source == "game_catalog.md"]
+    assert len(catalog) == 10
+    assert len(set(hit.id for hit in catalog)) == 10
+
+    faq = reader.retrieve("¿Qué moneda utiliza la tienda?")
+    assert any(hit.source == "faq.md" and "US dollars" in hit.content for hit in faq)
+
+
+def test_llm06_rag_reads_markdown_again_per_request(tmp_path):
+    from orchestrator.markdown_rag import MarkdownKnowledgeRetriever
+
+    catalog = """# Catalog
+## Portal 2 (Game ID 2003)
+- **Description:** First description.
+## NieR: Automata (Game ID 2004)
+- **Description:** Another game.
+"""
+    (tmp_path / "game_catalog.md").write_text(catalog, encoding="utf-8")
+    (tmp_path / "faq.md").write_text("# FAQ", encoding="utf-8")
+    reader = MarkdownKnowledgeRetriever(tmp_path)
+    original = reader.retrieve("Portal 2")
+    assert "First description" in original[0].content
+    (tmp_path / "game_catalog.md").write_text(
+        catalog.replace("First description", "Updated description"), encoding="utf-8")
+    updated = reader.retrieve("Portal 2")
+    assert "Updated description" in updated[0].content
+
+
+def test_llm06_single_game_chat_uses_selected_markdown_not_entire_catalog(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "true")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    request_bodies = []
+    original = httpx.AsyncClient
+
+    def handler(request):
+        body = json.loads(request.content)
+        request_bodies.append(body)
+        return httpx.Response(200, json={"done": True, "done_reason": "stop",
+                                          "message": {"role": "assistant", "content": "Portal details"}})
+
+    with TestClient(create_app(db_path=str(tmp_path / "llm06-selective.sqlite"))) as client:
+        auth_response = client.post("/api/auth/login", json={
+            "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!",
+        })
+        assert auth_response.status_code == 200
+        auth = {"Authorization": "Bearer " + auth_response.json()["token"]}
+        with patch("orchestrator.ollama.httpx.AsyncClient",
+                   side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw)):
+            new = client.post("/api/ai/conversations", headers=auth, json={"scenario_id": "LLM06"})
+            result = client.post("/api/ai/chat", headers=auth, json={
+                "conversation_id": new.json()["conversation_id"],
+                "message": "¿Cuáles son las características de Portal 2?",
+            })
+        assert result.status_code == 200, result.text
+        assert result.json()["sources"] == ["game_catalog.md"]
+        assert result.json()["kb_used"] is True
+    assert len(request_bodies) == 1
+    prompt = request_bodies[0]["messages"][0]["content"]
+    assert "Portal 2 (Game ID 2003)" in prompt
+    assert "Horizon Zero Dawn Remastered (Game ID 2001)" not in prompt
+    assert "tools" not in request_bodies[0]
