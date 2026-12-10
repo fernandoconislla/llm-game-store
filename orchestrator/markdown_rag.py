@@ -85,17 +85,37 @@ class MarkdownKnowledgeRetriever:
         query_terms = terms(query)
         catalog = self._sections(CATALOG)
         faqs = self._sections(FAQ)
-        collection = bool(re.search(r"\b(?:juegos|videojuegos|games|titulos|catalogo|catalog)\b", q_normal))
+        collection = bool(re.search(
+            r"\b(?:juegos|videojuegos|games|titulos|catalogo|catalog)\b", q_normal))
+        listing = bool(query_terms & {
+            "lista", "listar", "listado", "list", "enumera", "enumerar",
+            "muestra", "mostrar", "dame", "dime", "cuales", "disponibles",
+        })
+        # Query-local scope: "los cinco primeros" retrieves exactly five
+        # sections, not the entire catalog or an arbitrary top-k selection.
+        first_count = None
+        count_words = {
+            "uno": 1, "dos": 2, "tres": 3, "cuatro": 4,
+            "cinco": 5, "seis": 6, "siete": 7, "ocho": 8,
+            "nueve": 9, "diez": 10,
+        }
+        first_match = re.search(
+            r"\b(?:los?\s+)?(\\d+|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)"
+            r"\s+primer(?:os|as)?\s+(?:videojuegos|juegos|titulos|games)\b",
+            q_normal)
+        if first_match:
+            raw_count = first_match.group(1)
+            first_count = int(raw_count) if raw_count.isdigit() else count_words[raw_count]
         broad = (bool(re.search(r"\b45\b", q_normal))
                  or "catalogo completo" in q_normal
                  or (collection and bool(query_terms & WHOLE_CATALOG))
                  or (collection and "entre si" in q_normal)
-                 or (("catalogo" in q_normal or "catalog" in q_normal)
-                     and bool(query_terms & {"listar", "lista", "list", "listado", "enumerar"})))
-        # Exact title matches take precedence over general thematic overlap.
+                 or (collection and listing))
         selected_titles = [entry for entry in catalog if normalize(entry[0]) in q_normal
                            or str(entry[2]) in re.findall(r"\b\d{4}\b", q_normal)]
-        if broad:
+        if first_count is not None and collection:
+            chosen = catalog[:first_count]
+        elif broad:
             chosen = catalog
         elif selected_titles:
             chosen = selected_titles
@@ -117,8 +137,11 @@ class MarkdownKnowledgeRetriever:
               len(query_terms & terms(section)), index, section)
              for index, (title, section, _) in enumerate(faqs)),
             key=lambda entry: (-entry[0], entry[1]))
-        for score, index, section in ranked_faqs[:2 if not hits else 1]:
-            if score > 0:
-                hits.append(Hit(id=f"{FAQ}:{index}", source=FAQ,
-                                content=section, similarity=1.0))
+        # Catalog-only requests should not inject the general educational FAQ:
+        # its "fictional store" phrasing can make models deny real demo data.
+        if not (collection and hits):
+            for score, index, section in ranked_faqs[:2 if not hits else 1]:
+                if score > 0:
+                    hits.append(Hit(id=f"{FAQ}:{index}", source=FAQ,
+                                    content=section, similarity=1.0))
         return hits
