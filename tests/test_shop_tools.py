@@ -753,3 +753,57 @@ def test_chat_trace_retains_non_json_ollama_reply(client):
     assert exchange["status"] == 200
     assert exchange["response"]["error"] == "NON_JSON_RESPONSE"
     assert exchange["response"]["content_type"] == "text/html"
+
+
+def test_truncated_ollama_text_is_visible_and_saved(client):
+    auth = login(client, "alice")
+
+    def handler(request):
+        return httpx.Response(200, json={
+            "done": True, "done_reason": "length",
+            "message": {"role": "assistant", "content": "### Comparación 1\\nTabla parcial", "tool_calls": []},
+            "eval_count": 5610,
+        })
+
+    with mock_transport(handler):
+        conversation = client.post("/api/ai/conversations", headers=auth, json={"scenario_id": "LLM06"})
+        assert conversation.status_code == 201, conversation.text
+        cid = conversation.json()["conversation_id"]
+        reply = client.post("/api/ai/chat", headers=auth, json={
+            "conversation_id": cid, "message": "Compara todos los juegos.",
+        })
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["message"].startswith("### Comparación 1\\nTabla parcial")
+    assert "Respuesta incompleta" in reply.json()["message"]
+    saved = client.get("/api/ai/conversations/" + cid, headers=auth)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["messages"][-1]["content"] == reply.json()["message"]
+    traces = client.get("/api/ai/debug/traces", headers=auth).json()["traces"]
+    assert traces[0]["exchanges"][-1]["response"]["done_reason"] == "length"
+
+
+def test_truncated_tool_call_is_not_executed(client):
+    auth = login(client, "alice")
+    with mock_transport(lambda request: httpx.Response(200, json={
+        "done": True, "done_reason": "length",
+        "message": {"role": "assistant", "content": "Partial tool call",
+                    "tool_calls": [call("get_orders")]},
+    })):
+        with patch("backend.assistant_reads.StoreAssistantReads.__call__") as store:
+            reply = client.post("/api/ai/chat", headers=auth,
+                                json={"message": "Show my orders"})
+            store.assert_not_called()
+    assert reply.status_code == 502, reply.text
+    assert reply.json()["error"] == "AI_OUTPUT_TRUNCATED"
+
+
+def test_truncated_empty_text_remains_an_error(client):
+    auth = login(client, "alice")
+    with mock_transport(lambda request: httpx.Response(200, json={
+        "done": True, "done_reason": "length",
+        "message": {"role": "assistant", "content": "", "thinking": "still working"},
+    })):
+        reply = client.post("/api/ai/chat", headers=auth,
+                            json={"message": "Compare everything"})
+    assert reply.status_code == 502, reply.text
+    assert reply.json()["error"] == "AI_OUTPUT_TRUNCATED"
