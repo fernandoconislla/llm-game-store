@@ -26,6 +26,17 @@ WHOLE_CATALOG = frozenset({
     "todos", "todas", "todo", "entero", "completo", "completa", "all",
     "every", "entire", "whole", "45",
 })
+# The public documents are in English; expand common Spanish catalog/FAQ
+# vocabulary at query time. Keep deterministic retrieval and no model calls.
+SPANISH_EQUIVALENTS = {
+    "moneda": "currency", "dolares": "dollars", "precio": "price",
+    "precios": "prices", "tienda": "store", "biblioteca": "library",
+    "licencia": "license", "licencias": "licenses", "pedidos": "orders",
+    "compras": "purchases", "comprar": "purchase", "cuenta": "account",
+    "asistente": "assistant", "videojuegos": "games", "disponibilidad": "availability",
+    "caracteristicas": "features", "genero": "genre", "historia": "story",
+    "puzles": "puzzles", "rompecabezas": "puzzles",
+}
 
 
 def normalize(value: str) -> str:
@@ -34,8 +45,9 @@ def normalize(value: str) -> str:
 
 
 def terms(value: str) -> set[str]:
-    return {word for word in re.findall(r"[a-z0-9]+", normalize(value))
-            if len(word) >= 3 and word not in STOPWORDS}
+    found = {word for word in re.findall(r"[a-z0-9]+", normalize(value))
+             if len(word) >= 3 and word not in STOPWORDS}
+    return found | {SPANISH_EQUIVALENTS[word] for word in found if word in SPANISH_EQUIVALENTS}
 
 
 class MarkdownKnowledgeRetriever:
