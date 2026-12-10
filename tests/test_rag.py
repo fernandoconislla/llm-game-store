@@ -109,3 +109,23 @@ def test_retrieval_accepts_only_exact_approved_chunk(tmp_path):
         Hit(approved.id, approved.source, approved.content, 0.9),
     ]
 
+
+
+def test_production_catalog_rag_document_matches_existing_seed():
+    """Only existing active game metadata is indexed as a public snapshot."""
+    from backend.demo_data import GAMES, GAME_DETAILS
+    from orchestrator.rag import KNOWLEDGE_DIR, PUBLIC_SOURCES
+
+    assert "game_catalog.md" in PUBLIC_SOURCES
+    content = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
+    assert len(GAMES) == len(GAME_DETAILS) == 10
+    for game_id, title, description, platform, price_cents, image in GAMES:
+        metadata = GAME_DETAILS[game_id]
+        assert f"## {title} (Game ID {game_id})" in content
+        assert f"- **Description:** {description}" in content
+        assert f"- **Listed price:** USD {price_cents / 100:.2f}" in content
+        assert f"- **Platform:** {platform}" in content
+        assert f"- **Genre:** {metadata['genre']}" in content
+        assert f"- **Features:** {'; '.join(metadata['features'])}" in content
+        assert f"- **Cover asset:** `{image}`" in content
+    assert {chunk.source for chunk in load_chunks(KNOWLEDGE_DIR)} == {"faq.md", "game_catalog.md"}
