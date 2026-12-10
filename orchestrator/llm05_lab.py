@@ -4,6 +4,7 @@ This is a synthetic lab identity and a single allowlisted knowledge document.
 Never reuse this authentication design for the commercial API.
 """
 import os
+import hashlib
 import secrets
 import shutil
 import re
@@ -136,7 +137,7 @@ class LLM05Lab:
         self.document = self.root / DOCUMENT_NAME
         self.admin_db = self.root / "training_admin.sqlite"
         self.lock = threading.RLock()
-        self.sessions = {}
+        # Session tokens are stored as hashes in the isolated lab SQLite database.
         # Retain the pipeline interface used by LevelUp, but retrieve directly
         # from the isolated editable file instead of a ChromaDB collection.
         self.pipeline = FlatCatalogReader(self.document, self.lock)
@@ -153,6 +154,11 @@ class LLM05Lab:
                 db.execute("""INSERT OR IGNORE INTO lab_administrators
                     (id,username,password,role) VALUES (1,?,?,?)""",
                     (ADMIN_EMAIL, "lab-training-only", "admin"))
+                db.execute("""CREATE TABLE IF NOT EXISTS lab_admin_sessions(
+                    token_hash TEXT PRIMARY KEY,
+                    administrator_id INTEGER NOT NULL,
+                    expires_at INTEGER NOT NULL
+                )""")
 
     def login(self, username, password):
         # INTENTIONAL SQLi: isolated synthetic admin database, one lab row.
@@ -168,19 +174,38 @@ class LLM05Lab:
         if row is None:
             return None
         token = secrets.token_urlsafe(32)
-        with self.lock:
-            self.sessions[token] = time.monotonic() + 3600
+        expires_at = int(time.time()) + 3600
+        with self.lock, sqlite3.connect(self.admin_db) as db:
+            db.execute("DELETE FROM lab_admin_sessions WHERE expires_at<=?", (int(time.time()),))
+            db.execute("""INSERT INTO lab_admin_sessions(token_hash,administrator_id,expires_at)
+                VALUES(?,?,?)""", (self._token_hash(token), row[0], expires_at))
         return token
 
+    @staticmethod
+    def _token_hash(token):
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def identity(self, token):
+        if not token:
+            return None
+        self.initialize()
+        with self.lock, sqlite3.connect(self.admin_db) as db:
+            row = db.execute("""SELECT a.username FROM lab_admin_sessions s
+                JOIN lab_administrators a ON a.id=s.administrator_id
+                WHERE s.token_hash=? AND s.expires_at>?""",
+                (self._token_hash(token), int(time.time()))).fetchone()
+        return {"username": row[0], "role": "admin"} if row else None
+
     def authorized(self, token):
-        with self.lock:
-            expiration = self.sessions.get(token or "")
-            if expiration is None:
-                return False
-            if time.monotonic() >= expiration:
-                self.sessions.pop(token, None)
-                return False
-            return True
+        return self.identity(token) is not None
+
+    def logout(self, token):
+        if not token:
+            return
+        self.initialize()
+        with self.lock, sqlite3.connect(self.admin_db) as db:
+            db.execute("DELETE FROM lab_admin_sessions WHERE token_hash=?",
+                       (self._token_hash(token),))
 
     def save(self, content):
         if len(content.encode("utf-8")) > MAX_DOCUMENT_BYTES:
@@ -197,7 +222,8 @@ class LLM05Lab:
         with self.lock:
             self.initialize()
             shutil.copyfile(KNOWLEDGE_DIR / DOCUMENT_NAME, self.document)
-            self.sessions.clear()
+            with sqlite3.connect(self.admin_db) as db:
+                db.execute("DELETE FROM lab_admin_sessions")
 
 
 def create_llm05_admin_router(lab: LLM05Lab) -> APIRouter:
@@ -211,6 +237,13 @@ def create_llm05_admin_router(lab: LLM05Lab) -> APIRouter:
         response.set_cookie("llm05_admin_session", token, httponly=True,
                             samesite="strict", max_age=3600, path="/")
         return {"status": "authenticated"}
+
+    @router.get("/api/llm05-admin/session")
+    def session(llm05_admin_session: str | None = Cookie(default=None)):
+        identity = lab.identity(llm05_admin_session)
+        if identity is None:
+            raise HTTPException(status_code=401, detail="Administrator sign-in required")
+        return identity
 
     @router.get("/api/llm05-admin/documents")
     def list_documents(llm05_admin_session: str | None = Cookie(default=None)):
@@ -266,8 +299,7 @@ def create_llm05_admin_router(lab: LLM05Lab) -> APIRouter:
 
     @router.post("/api/llm05-admin/logout")
     def logout(response: Response, llm05_admin_session: str | None = Cookie(default=None)):
-        with lab.lock:
-            lab.sessions.pop(llm05_admin_session or "", None)
+        lab.logout(llm05_admin_session)
         response.delete_cookie("llm05_admin_session", path="/")
         return {"status": "signed_out"}
 
