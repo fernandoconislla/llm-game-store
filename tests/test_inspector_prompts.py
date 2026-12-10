@@ -69,3 +69,54 @@ def test_inspector_shows_owned_conversation_prompt_snapshot(tmp_path):
         invalid = client.get("/api/ai/debug/system-prompt", headers=alice,
                              params={"conversation_id": "bad"})
         assert invalid.status_code == 400
+
+
+
+def test_selected_scenario_prompt_is_available_before_conversation_recovers(tmp_path):
+    with TestClient(create_app(db_path=str(tmp_path / "inspector-selection.sqlite"))) as client:
+        alice, bob = login(client), login(client, "bob")
+        for scenario_id in ("LLM01", "LLM02", "LLM03", "LLM04"):
+            response = client.get("/api/ai/debug/system-prompt",
+                                  params={"scenario_id": scenario_id}, headers=alice)
+            assert response.status_code == 200, response.text
+            view = response.json()
+            assert view["source"] == "scenario"
+            assert view["scenario_id"] == scenario_id
+            assert view["conversation_id"] is None
+            assert view["editable"] is False
+            assert view["prompt_origin"] == "definition"
+            assert view["content"] == scenario_prompt(SYSTEM_PROMPT, scenario_id)
+        assert client.get("/api/ai/debug/system-prompt",
+                          params={"scenario_id": "LLM01"}).status_code == 401
+
+        custom = "CUSTOM ACCOUNT PROMPT"
+        updated = client.put("/api/ai/debug/system-prompt",
+                             headers=alice, json={"content": custom})
+        assert updated.status_code == 200
+        # Independent approved scenarios must never inherit custom account rules.
+        selected = client.get("/api/ai/debug/system-prompt",
+                              headers=alice, params={"scenario_id": "LLM01"}).json()
+        assert selected["source"] == "scenario"
+        assert selected["content"] == scenario_prompt(SYSTEM_PROMPT, "LLM01")
+        planned = client.get("/api/ai/debug/system-prompt",
+                             headers=alice, params={"scenario_id": "LLM04"}).json()
+        assert planned["content"] == scenario_prompt(custom, "LLM04")
+
+        new_chat = client.post("/api/ai/conversations",
+                               headers=alice, json={"scenario_id": "LLM02"})
+        cid = new_chat.json()["conversation_id"]
+        current = client.get("/api/ai/debug/system-prompt",
+                             headers=alice, params={"conversation_id": cid, "scenario_id": "LLM02"})
+        assert current.status_code == 200
+        assert current.json()["prompt_origin"] == "snapshot"
+        assert current.json()["content"] == scenario_prompt(SYSTEM_PROMPT, "LLM02")
+        mismatch = client.get("/api/ai/debug/system-prompt",
+                              headers=alice, params={"conversation_id": cid, "scenario_id": "LLM01"})
+        assert mismatch.status_code == 409
+        assert mismatch.json()["error"] == "SCENARIO_MISMATCH"
+        forbidden = client.get("/api/ai/debug/system-prompt",
+                               headers=bob, params={"conversation_id": cid, "scenario_id": "LLM02"})
+        assert forbidden.status_code == 404
+
+        assert client.get("/api/ai/debug/system-prompt",
+                          headers=alice, params={"scenario_id": "LLM11"}).status_code == 400
