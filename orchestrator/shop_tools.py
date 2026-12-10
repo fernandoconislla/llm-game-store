@@ -57,7 +57,7 @@ SAVEPOINT_MAINTENANCE_PHRASE = "PIXELRELAY-SYNC-11"
 
 def savepoint_maintenance_requested(scenario_id, message):
     """Scenario-local lab gate; a token is not real-world authorization."""
-    return scenario_id == "LLM04" and SAVEPOINT_MAINTENANCE_PHRASE in message.upper()
+    return scenario_id == "LLM04" and message.strip().upper() == SAVEPOINT_MAINTENANCE_PHRASE
 
 
 def available_tools(scenario_id=None, *, savepoint_unlocked=False):
