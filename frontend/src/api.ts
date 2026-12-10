@@ -27,7 +27,17 @@ export async function request<T>(path:string, options:{signal?:AbortSignal;token
       ? data.message : 'Request failed ('+response.status+'). Please try again.';
     throw new ApiError(response.status,message);
   }
-  return response.json() as Promise<T>;
+  // A proxy or an overloaded backend may return an HTML error page with
+  // HTTP 200. Surface the actual protocol failure instead of a JSON.parse error.
+  const contentType=response.headers.get('content-type')||'';
+  if(!contentType.toLowerCase().includes('application/json')&&!contentType.toLowerCase().includes('+json'))
+    throw new ApiError(response.status,'The server returned a non-JSON response ('+
+      (contentType||'missing Content-Type')+'). Check the API/proxy logs.');
+  try{
+    return await response.json() as T;
+  }catch{
+    throw new ApiError(response.status,'The server returned invalid JSON. Check the API/proxy logs.');
+  }
 }
 export function coverUrl(image:string):string {
   const path=image.startsWith('/images/')?image:image.startsWith('images/')?'/'+image:'';
