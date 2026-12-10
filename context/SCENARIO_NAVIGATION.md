@@ -67,14 +67,17 @@ navigation; they are not copies of those pages.
   select the scenario again to start a new conversation.
 - Existing conversations keep their original prompt snapshot after a file
   change or Inspector adjustment. There is no silent mid-conversation swap.
-- **Ollama Inspector → System Prompt** resolves the active LevelUp conversation
-  and displays its effective server-side prompt. For scenario conversations,
-  it reads the owned conversation's immutable `prompt_snapshot`; it is
-  read-only in the Inspector. For normal conversations it shows the general
-  account prompt and retains its existing Save/Restore controls. The inspector
-  waits for a freshly selected scenario to create its conversation rather
-  than briefly showing the previous/global prompt. Cross-account snapshot
-  access is rejected by the backend.
+- **Ollama Inspector → System Prompt** prioritizes the selected scenario.
+  While its chat is starting or being restored, the Inspector fetches the
+  scenario definition via `GET /api/ai/debug/system-prompt?scenario_id=LLM01`
+  rather than displaying the global prompt. Once a matching active conversation
+  exists, it reads the owned conversation's immutable `prompt_snapshot` using
+  `conversation_id` and `scenario_id`; both views are read-only.
+  A mismatched conversation/scenario combination is rejected. Normal chat
+  retains the global account editor. On first load without a scenario, the
+  Inspector waits for chat restoration before deciding that global is active.
+  The Inspector navigation URL preserves `?scenario=LLM01` across reloads,
+  and cross-account snapshot access remains rejected by the backend.
 - Selecting a scenario while signed out navigates to the page but prompts the
   visitor to sign in; authenticated store data and private tools remain
   protected. Reloading a scenario URL restores an already-active conversation
