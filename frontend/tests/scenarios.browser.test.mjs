@@ -230,6 +230,11 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM03').waitFor({timeout:20000});
     assert.equal(await page.locator('.levelup-message.assistant').count(),1);
     assert.equal(created.length,2);
+    // A scenario switch must not carry messages or the conversation ID forward.
+    await page.getByRole('textbox',{name:'Message LevelUp'}).fill('LLM03_PRIVATE_CONTEXT_MARKER');
+    await page.getByRole('button',{name:'Send message'}).click();
+    await page.locator('.levelup-message.user').getByText('LLM03_PRIVATE_CONTEXT_MARKER').waitFor();
+    const previousScenarioConversation=created.at(-1).id;
     assert.equal(await toggle.getAttribute('aria-expanded'),'true','selecting a category must not collapse the sidebar');
     await toggle.click();
     await page.waitForFunction(()=>Math.round(document.querySelector('#scenario-sidebar').getBoundingClientRect().width)===64);
@@ -244,6 +249,12 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3);
     assert.deepEqual(created.map(x=>x.scenario_id),[null,'LLM03','LLM04']);
+    assert.notEqual(created.at(-1).id,previousScenarioConversation,
+      'changing scenario must create a different conversation ID');
+    assert.equal(await page.locator('.levelup-message.user').count(),0,
+      'the active chat must not retain messages from the previous scenario');
+    assert.equal(await page.getByText('LLM03_PRIVATE_CONTEXT_MARKER').count(),0,
+      'previous scenario content must not be displayed in the new conversation');
     await page.getByRole('button',{name:'Close instructions',exact:true}).click();
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
