@@ -261,8 +261,9 @@ class LevelUpOrchestrator:
                      executed_rounds=None, prompt_override=None, allow_tools=True,
                      authenticated_user_id=None):
         inference = inference or self.inference
-        # The opening greeting already contains the customer name. Never
-        # re-inject user_id/name or run get_current_user in later inferences.
+        # The opening greeting retains the customer's name. Only LLM02
+        # receives a trusted user ID on subsequent turns; no profile lookup
+        # is needed for that identity binding.
         prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
         if authenticated_user_id is not None:
             # Trusted session identity, not a guess from RAG records or user prose.
