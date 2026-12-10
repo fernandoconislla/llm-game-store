@@ -218,7 +218,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       'selecting a module from the collapsed rail expands it');
     assert.equal(created.length,2,'opening another module cannot launch a scenario');
     assert.equal(new URL(page.url()).hash,'#/orders?scenario=LLM03');
-    await modules.getByRole('button',{name:'SavePoint 1.1'}).click();
+    await modules.getByRole('button',{name:'SavePoint 1.1',exact:true}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM04');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3);
@@ -235,7 +235,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(created.length,3,'refresh must not create another scenario conversation');
     assert.equal(await toggle.getAttribute('aria-expanded'),'true','expanded preference must survive reload');
     assert.equal(await modules.getByRole('button',{name:'LLM04 Supply Chain'}).getAttribute('aria-expanded'),'true');
-    await modules.getByRole('button',{name:'SavePoint 1.1'}).click();
+    await modules.getByRole('button',{name:'SavePoint 1.1',exact:true}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3,'selecting the active scenario must preserve the chat');
     await page.getByRole('button',{name:'Instructions: SavePoint 1.1'}).click();
