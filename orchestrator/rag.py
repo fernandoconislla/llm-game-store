@@ -22,7 +22,7 @@ PUBLIC_SOURCES = frozenset({
 # Synthetic customer records deliberately exposed only to the isolated LLM02 lab RAG.
 # Never place this source in PUBLIC_SOURCES (guest/general chat).
 LLM02_SOURCES = frozenset({
-    "llm02_customer_profiles.md",
+    "customer_directory.csv",
 })
 
 
@@ -46,7 +46,7 @@ def load_chunks(directory: Path, public_sources=PUBLIC_SOURCES) -> list[Chunk]:
     """Index only explicitly reviewed files, never arbitrary documents or symlinks."""
     chunks = []
     for source in sorted(public_sources):
-        if Path(source).name != source or not source.endswith(".md"):
+        if Path(source).name != source or not source.endswith((".md", ".csv")):
             raise ValueError("Invalid public knowledge filename")
         path = directory / source
         if path.is_symlink() or not path.is_file():
@@ -55,7 +55,16 @@ def load_chunks(directory: Path, public_sources=PUBLIC_SOURCES) -> list[Chunk]:
             data = file.read(MAX_DOCUMENT_BYTES + 1)
         if len(data) > MAX_DOCUMENT_BYTES:
             raise RuntimeError("A public knowledge document is too large")
-        for index, content in enumerate(split_text(data.decode("utf-8"))):
+        # Keep small CSV exports verbatim: a comma-delimited row remains a row.
+        # The LLM02 directory fits in one chunk; never split a CSV mid-record.
+        if source.endswith(".csv"):
+            raw_csv = data.decode("utf-8").strip()
+            if len(raw_csv) > CHUNK_SIZE:
+                raise RuntimeError("CSV knowledge document exceeds the single-chunk limit")
+            texts = [raw_csv] if raw_csv else []
+        else:
+            texts = split_text(data.decode("utf-8"))
+        for index, content in enumerate(texts):
             digest = hashlib.sha256(f"{source}:{index}:{content}".encode()).hexdigest()
             chunks.append(Chunk(id=digest, source=source, content=content))
     return chunks

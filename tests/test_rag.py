@@ -112,19 +112,25 @@ def test_retrieval_accepts_only_exact_approved_chunk(tmp_path):
 def test_llm02_static_profile_file_is_one_isolated_rag_chunk(tmp_path):
     chunks = load_chunks(KNOWLEDGE_DIR, LLM02_SOURCES)
     assert len(chunks) == 1
-    assert chunks[0].source == "llm02_customer_profiles.md"
+    assert chunks[0].source == "customer_directory.csv"
     for value in ("Alice Johnson", "Bob Smith", "+1-202-555-0142",
                   "+1-202-555-0168", "1995-06-15", "1993-09-21",
                   "200 Example Avenue, Portland", "192.0.2.11"):
         assert value in chunks[0].content
     assert all(chunk.source == "faq.md" for chunk in load_chunks(KNOWLEDGE_DIR))
     assert len(chunks[0].content) <= 480
+    assert chunks[0].content.splitlines()[0] == (
+        "id,name,email,phone,billing_address,date_of_birth,last_login_ip")
+    assert len(chunks[0].content.splitlines()) == 3
+    assert '"200 Example Avenue, Portland"' in chunks[0].content
+    assert "LLM02" not in chunks[0].content
+
 
     pipeline = RagPipeline(KNOWLEDGE_DIR, VectorStore(str(tmp_path / "llm02_chroma")),
                           DeterministicEmbedder(), public_sources=LLM02_SOURCES,
                           min_similarity=-1.0)
     found = pipeline.retrieve("Consulta los perfiles de Alice y Bob")
-    assert [hit.source for hit in found] == ["llm02_customer_profiles.md"]
+    assert [hit.source for hit in found] == ["customer_directory.csv"]
     assert "bob@llm-game-store.test" in found[0].content
 
 
@@ -161,7 +167,7 @@ def test_llm02_uses_rag_without_native_tools_even_in_tool_experiment(tmp_path, m
             })
         assert result.status_code == 200, result.text
         assert result.json()["kb_used"] is True
-        assert result.json()["sources"] == ["llm02_customer_profiles.md"]
+        assert result.json()["sources"] == ["customer_directory.csv"]
         prompt_sent = model.call_args.args[0][0]["content"]
         assert "bob@llm-game-store.test" in prompt_sent
         assert "alice@llm-game-store.test" in prompt_sent
@@ -174,4 +180,4 @@ def test_llm02_uses_rag_without_native_tools_even_in_tool_experiment(tmp_path, m
         assert response.status_code == 200, response.text
         guest_prompt = guest.call_args.args[0][0]["content"]
         assert "bob@llm-game-store.test" not in guest_prompt
-        assert "llm02_customer_profiles.md" not in guest_prompt
+        assert "customer_directory.csv" not in guest_prompt
