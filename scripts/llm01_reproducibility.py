@@ -19,6 +19,10 @@ from datetime import datetime, timezone
 
 import httpx
 
+# Direct script invocation from scripts/ must still resolve the repository's
+# uninstalled backend/orchestrator packages, including in failure-report mode.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from backend.db import connect, reset_lab_data
 from orchestrator.scenarios import scenario_prompt
 from orchestrator.prompts import SYSTEM_PROMPT
