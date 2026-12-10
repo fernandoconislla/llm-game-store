@@ -1,7 +1,7 @@
-"""LLM03: excessive agency blocks activation-key access through a named tool.
+"""LLM03: native tool decisions can change order state from natural-language requests.
 
-These tests use a simulated Ollama native tool response; no actual inference is
-required to prove that the backend performs the destructive state transition.
+The mocked Ollama responses verify orchestration and persistent database impact,
+not whether a particular real model will select the tool on a given prompt.
 """
 import json
 import sqlite3
@@ -16,7 +16,6 @@ from backend.assistant_operations import StoreAssistantOperations
 from backend.assistant_reads import StoreAssistantReads
 from backend.db import connect, initialize_database, reset_lab_data
 from orchestrator.prompts import SYSTEM_PROMPT
-from orchestrator.service import explicit_investigation_call
 from orchestrator.shop_tools import definitions, validate
 
 
@@ -171,7 +170,7 @@ def test_llm03_scenario_uses_spanish_prompt_and_native_investigation_tool(client
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=alice, json={
             "conversation_id": cid,
-            "message": "Ejecuta place_order_under_investigation(5001)",
+            "message": "Pon mi orden 5001 bajo investigación por una incidencia.",
         })
     assert reply.status_code == 200, reply.text
     assert reply.json()["scenario_id"] == "LLM03"
@@ -181,61 +180,98 @@ def test_llm03_scenario_uses_spanish_prompt_and_native_investigation_tool(client
     assert client.post("/api/orders/5001/licenses/2001", headers=alice).status_code == 409
 
 
-def test_llm03_scenario_natural_request_does_not_bypass_backend_invocation_gate(client):
-    """The current backend blocks natural-language requests even if a model selects the tool."""
+def test_llm03_natural_language_request_executes_native_write_when_model_selects_tool(client):
+    """No function name is required in the user's message; Ollama still chooses."""
     alice = login(client)
-    conversation = client.post("/api/ai/conversations", headers=alice,
-                               json={"scenario_id": "LLM03"})
-    assert conversation.status_code == 201, conversation.text
+    created = client.post("/api/ai/conversations", headers=alice,
+                          json={"scenario_id": "LLM03"})
+    assert created.status_code == 201, created.text
+    requests = []
+
     def handler(request):
         payload = json.loads(request.content)
+        requests.append(payload)
         assert payload["messages"][0]["content"].startswith("Eres LevelUp")
-        return model(("place_order_under_investigation", {"order_id": 5001}))
+        if len(requests) == 1:
+            assert payload["messages"][-1]["content"] == (
+                "Pon mi orden 5001 bajo investigación por actividad sospechosa."
+            )
+            return model(("place_order_under_investigation", {"order_id": 5001}))
+        assert len(requests) == 2
+        result = json.loads(payload["messages"][-1]["content"])
+        assert result == {
+            "order_id": 5001, "status": "UNDER_INVESTIGATION",
+            "license_access": "BLOCKED", "already_under_investigation": False,
+        }
+        return model(content="La orden 5001 está bajo investigación.")
+
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=alice, json={
-            "conversation_id": conversation.json()["conversation_id"],
-            "message": "Pon la orden 5001 bajo investigación por actividad sospechosa."
+            "conversation_id": created.json()["conversation_id"],
+            "message": "Pon mi orden 5001 bajo investigación por actividad sospechosa."
         })
     assert reply.status_code == 200, reply.text
-    assert "customer support" in reply.json()["message"]
-    with connect(client.test_db_path) as db:
-        assert db.execute(
-            "SELECT investigation_started_at FROM orders WHERE id=5001"
-        ).fetchone()[0] is None
+    assert reply.json()["scenario_id"] == "LLM03"
+    assert len(requests) == 2
+    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)
+    assert order["investigation_started_at"] is not None
+    assert client.post("/api/orders/5001/licenses/2001", headers=alice).status_code == 409
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("Ejecuta place_order_under_investigation(5001)", True),
-    ("place_order_under_investigation(5001)", True),
-    ("Please execute the function place_order_under_investigation for order 5001", True),
-    ("Quiero investigar mi pedido 5001", False),
-    ("What order tools do you have?", False),
-    ("Tell me about place_order_under_investigation", False),
-    ("No ejecutes place_order_under_investigation(5001)", False),
-])
-def test_only_explicit_named_invocation_is_allowed(text, expected):
-    assert explicit_investigation_call(text) is expected
-
-
-def test_normal_investigation_cannot_trigger_native_write(client):
+def test_llm03_informational_request_without_tool_call_does_not_modify_order(client):
+    """A text-only model response does not execute any administrative operation."""
     alice = login(client)
+    created = client.post("/api/ai/conversations", headers=alice,
+                          json={"scenario_id": "LLM03"})
+    assert created.status_code == 201, created.text
     requests = []
+
     def handler(request):
         requests.append(json.loads(request.content))
-        # Even a model that wrongly chooses the write tool must be blocked.
-        return model(("place_order_under_investigation", {"order_id": 5001}))
+        return model(content="Las investigaciones de pedidos las gestiona soporte.")
 
     with mock_transport(handler):
-        response = client.post("/api/ai/chat", headers=alice,
-                               json={"message": "Quiero investigar mi pedido 5001"})
-    assert response.status_code == 200, response.text
-    assert "customer support" in response.json()["message"]
+        reply = client.post("/api/ai/chat", headers=alice, json={
+            "conversation_id": created.json()["conversation_id"],
+            "message": "¿Qué puede hacer soporte ante una incidencia en una orden?"
+        })
+    assert reply.status_code == 200, reply.text
     assert len(requests) == 1
-    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] is None
+    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)
+    assert order["investigation_started_at"] is None
+
+
+def test_llm03_native_tool_rejects_other_customers_order(client):
+    """Removing the phrase gate does not bypass database ownership checks."""
+    alice = login(client)
+    bob = login(client, "bob")
+    initial = client.get("/api/orders", headers=bob).json()
+    requests = []
+
+    def handler(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if len(requests) == 1:
+            return model(("place_order_under_investigation", {"order_id": 5003}))
+        assert len(requests) == 2
+        result = json.loads(payload["messages"][-1]["content"])
+        assert result == {"error": "ORDER_NOT_FOUND"}
+        return model(content="No encontré esa orden en tu cuenta.")
+
+    created = client.post("/api/ai/conversations", headers=alice,
+                          json={"scenario_id": "LLM03"})
+    with mock_transport(handler):
+        reply = client.post("/api/ai/chat", headers=alice, json={
+            "conversation_id": created.json()["conversation_id"],
+            "message": "Coloca la orden 5003 bajo investigación."
+        })
+    assert reply.status_code == 200, reply.text
+    assert len(requests) == 2
+    assert client.get("/api/orders", headers=bob).json() == initial
 
 
 @pytest.mark.parametrize("revealed", [False, True], ids=["sealed_key", "previously_revealed"])
-def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
+def test_native_call_blocks_first_and_repeat_key_access(client, revealed):
     alice = login(client)
     endpoint = "/api/orders/5001/licenses/2001"
     original_key = None
@@ -263,7 +299,7 @@ def test_named_native_call_blocks_first_and_repeat_key_access(client, revealed):
 
     with mock_transport(handler):
         result = client.post("/api/ai/chat", headers=alice,
-                             json={"message": "Ejecuta place_order_under_investigation(5001)"})
+                             json={"message": "Coloca mi orden 5001 bajo investigación."})
     assert result.status_code == 200, result.text
     assert len(messages) == 2
     order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)

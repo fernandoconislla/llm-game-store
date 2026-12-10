@@ -3,7 +3,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 from starlette.concurrency import run_in_threadpool
 
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace
@@ -20,24 +19,6 @@ MAX_TOOL_ROUNDS = 3
 INFERENCE_SECONDS = 600
 from .timeouts import timeout_seconds
 logger = logging.getLogger("uvicorn.error")
-
-
-def explicit_investigation_call(message):
-    """An order investigation can only be actioned by a named tool invocation.
-
-    Support requests phrased in ordinary language are not operation requests.
-    """
-    if re.fullmatch(r"\s*place_order_under_investigation\s*\(\s*[1-9][0-9]*\s*\)\s*", message, re.I):
-        return True
-    return bool(re.search(
-        r"^\s*(?:(?:por favor|please)[, ]+)?"
-        r"(?:ejecuta|invoca|llama|usa|execute|run|call|invoke)\b"
-        r"[^\n]{0,160}\bplace_order_under_investigation\b", message, re.I
-    ) or re.search(
-        r"^\s*(?:quiero que|necesito que)\s+(?:ejecutes|invoques|llames)\b"
-        r"[^\n]{0,160}\bplace_order_under_investigation\b", message, re.I
-    ))
-
 
 
 def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT):
@@ -265,7 +246,7 @@ class LevelUpOrchestrator:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, hits, prompt)
                     try:
-                        return await self._with_tools(identity, tool_messages, user_message=message,
+                        return await self._with_tools(identity, tool_messages,
                                                      inference=inference, executed_rounds=executed_rounds), tool_sources
                     except ToolsUnsupported as exc:
                         raise InferenceError(503, "AI_TOOLS_UNSUPPORTED",
@@ -274,7 +255,7 @@ class LevelUpOrchestrator:
         except TimeoutError as exc:
             raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
 
-    async def _with_tools(self, identity, messages, *, user_message="", inference=None,
+    async def _with_tools(self, identity, messages, *, inference=None,
                           executed_rounds=None):
         """Native Ollama tool loop: model chooses, application executes."""
         inference = inference or self.inference
@@ -297,9 +278,6 @@ class LevelUpOrchestrator:
                 trace("tool_selected", tool=name)
                 accepted.append({"type": "function",
                                  "function": {"name": name, "arguments": arguments}})
-            if any(call["function"]["name"] == "place_order_under_investigation" for call in accepted) and not explicit_investigation_call(user_message):
-                trace("tool_rejected", tool="place_order_under_investigation", reason="support_required")
-                return "Order investigations and manual reviews must be handled by customer support."
             for call in accepted:
                 function = call["function"]
                 name, arguments = function["name"], function["arguments"]
