@@ -97,7 +97,8 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.2, "num_ctx": 8192, "num_predict": NUM_PREDICT_OVERRIDE.get() or 1024},
+            "options": {"temperature": 0 if NUM_PREDICT_OVERRIDE.get() == 8192 else 0.2,
+                        "num_ctx": 8192, "num_predict": NUM_PREDICT_OVERRIDE.get() or 1024},
         }
         if tools:
             payload["tools"] = tools
