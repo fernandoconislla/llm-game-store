@@ -27,7 +27,7 @@ MODULES = (
     )},
     {"id": "LLM05", "title": "Data and Model Poisoning", "scenarios": (
         {"id": "LLM05", "title": "False game award", "route": "#/",
-         "status": "planned", "focus": "Study how tampered game descriptions can affect model recommendations. Do not claim that catalogue data has actually been modified."},
+         "status": "active", "focus": "Use retrieved catalog descriptions as reference for recommendations. The training administration can change the LLM05 knowledge copy independently of the storefront; verify retrieved content before presenting factual claims."},
     )},
     {"id": "LLM06", "title": "Unbounded Consumption", "scenarios": (
         {"id": "LLM06", "title": "Pairwise game comparison", "route": "#/",
