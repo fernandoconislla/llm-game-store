@@ -1,7 +1,8 @@
 """Parse explicit store reads and render only database-backed results."""
 import re
 
-from .shop_tools import validate
+from .shop_tools import GameArgs, validate
+from pydantic import ValidationError
 
 COMMANDS = {
     "search": ("search_games", "Use /search followed by a game title (up to 80 characters)."),
@@ -64,6 +65,14 @@ def parse(message, scenario_id=None):
         return usage, None
     else:
         arguments = {}
+    if command == "game":
+        # /game is a typed, deterministic store command, not an LLM tool.
+        # Preserve it without offering get_game_details to the model.
+        try:
+            checked = GameArgs.model_validate(arguments)
+            return name, checked.model_dump(exclude_none=True)
+        except ValidationError:
+            return usage, None
     parsed = validate({"function": {"name": name, "arguments": arguments}}, scenario_id)
     return parsed or (usage, None)
 
