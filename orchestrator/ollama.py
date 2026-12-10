@@ -150,13 +150,20 @@ class OllamaClient:
               format="native_tools" if isinstance(calls, list) and calls else "message_content",
               done_reason=done_reason if isinstance(done_reason, str) else "unknown",
               eval_count=eval_count if isinstance(eval_count, int) and eval_count >= 0 else "unknown")
-        # Ollama may return done=true when num_predict cuts generation short.
-        # Do not display incomplete prose/JSON or execute partially generated
-        # tool calls. The full response remains available in the operator's
-        # authenticated trace, but public application logs contain metadata only.
+        # Keep useful partial prose visible and persisted in chat history.
+        # A truncated tool call is never safe to dispatch.
         if done_reason == "length":
-            raise InferenceError(502, "AI_OUTPUT_TRUNCATED",
-                                 "LevelUp reached its response length limit. Try a shorter request.")
+            if calls:
+                raise InferenceError(502, "AI_OUTPUT_TRUNCATED",
+                                     "LevelUp reached its response length limit before completing an operation.")
+            content = reply.get("content")
+            if isinstance(content, (dict, list)):
+                content = json.dumps(content, ensure_ascii=False, indent=2)
+            if not isinstance(content, str) or not content.strip():
+                raise InferenceError(502, "AI_OUTPUT_TRUNCATED",
+                                     "LevelUp reached its response length limit without producing a text response.")
+            reply = {**reply, "content": content.rstrip() +
+                     "\n\n---\n\n⚠️ Respuesta incompleta: LevelUp alcanzó el límite de generación. Se muestra el texto producido hasta ese momento."}
         return reply
 
     @staticmethod
