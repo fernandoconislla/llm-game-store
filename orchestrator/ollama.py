@@ -82,12 +82,11 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.2, "num_ctx": 8192, "num_predict": 384},
+            "options": {"temperature": 0.2, "num_ctx": 8192, "num_predict": 1024},
         }
         if tools:
             payload["tools"] = tools
             payload["options"]["temperature"] = 0
-            payload["options"]["num_predict"] = 384
         trace("ollama_send", model=self.model, tools_enabled=bool(tools),
               tool_definitions=len(tools) if tools else 0, message_count=len(messages))
         try:
@@ -130,9 +129,20 @@ class OllamaClient:
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp returned an invalid response.") from exc
         calls = reply.get("tool_calls")
+        done_reason = result.get("done_reason")
+        eval_count = result.get("eval_count")
         trace("ollama_model_response", tool_calls=len(calls) if isinstance(calls, list) else "invalid",
               content_present=bool(reply.get("content")),
-              format="native_tools" if isinstance(calls, list) and calls else "message_content")
+              format="native_tools" if isinstance(calls, list) and calls else "message_content",
+              done_reason=done_reason if isinstance(done_reason, str) else "unknown",
+              eval_count=eval_count if isinstance(eval_count, int) and eval_count >= 0 else "unknown")
+        # Ollama may return done=true when num_predict cuts generation short.
+        # Do not display incomplete prose/JSON or execute partially generated
+        # tool calls. The full response remains available in the operator's
+        # authenticated trace, but public application logs contain metadata only.
+        if done_reason == "length":
+            raise InferenceError(502, "AI_OUTPUT_TRUNCATED",
+                                 "LevelUp reached its response length limit. Try a shorter request.")
         return reply
 
     @staticmethod
