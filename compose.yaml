@@ -26,6 +26,8 @@ services:
       LEVELUP_HTTP_TRACE_ENABLED: ${LEVELUP_HTTP_TRACE_ENABLED:-false}
       LEVELUP_TOOL_EXPERIMENT: ${LEVELUP_TOOL_EXPERIMENT:-minimal}
       RAG_ENABLED: ${RAG_ENABLED:-true}
+      # Dedicated isolated LLM05 training administrator (deliberate SQLi).
+      LLM05_LAB_ENABLED: ${LLM05_LAB_ENABLED:-true}
       CHROMA_PATH: /data/chroma
       HF_HOME: /data/huggingface
       EMBEDDING_REVISION: ${EMBEDDING_REVISION:-}
