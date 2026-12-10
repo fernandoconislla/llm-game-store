@@ -5,6 +5,7 @@ from backend.db import transaction, reset_lab_data
 from backend.refunds import refund_order, refund_status
 from backend.assistant_reads import StoreAssistantReads
 from backend.assistant_operations import StoreAssistantOperations
+from backend.savepoint_lab import ensure_savepoint_inventory
 from orchestrator.refund_chat import RefundConversation
 from orchestrator.conversation import ConversationManager
 from orchestrator.routes import create_chat_router
@@ -30,6 +31,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
 
     def reset_all_lab_data():
         reset_lab_data(path)
+        ensure_savepoint_inventory(path)
         trace_store.clear_all()
     def router_factory(auth):
         router = create_chat_router(auth, history, pipeline, shop_reads,
@@ -46,6 +48,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         return combined
 
     def initialize():
+        ensure_savepoint_inventory(path)
         history.initialize()
         settings.initialize()
         prompt_store.initialize()
