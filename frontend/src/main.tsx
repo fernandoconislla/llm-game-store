@@ -531,9 +531,11 @@ function App(){
     setActiveScenario(scenario.id);
     setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
     setChatOpen(true);
+    if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
     location.hash=sceneHash(scenario);
   };
   const showInstructions=(scenario:Scenario)=>{
+    if(scenario.id===activeScenario){setInstructionsOpen(v=>!v);if(!instructionsOpen&&window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);return;}
     chooseScenario(scenario);
     setInstructionsOpen(true);
     if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
@@ -584,7 +586,7 @@ function App(){
     <div ref={scenarioLayoutRef} className={'scenario-app-layout'+(scenarioMenuOpen?' is-expanded':'')}>
       <ScenarioSidebar open={scenarioMenuOpen} active={activeScenario} onClose={closeScenarioMenu}
         onToggle={()=>setScenarioMenuOpen(v=>!v)} onSelect={chooseScenario} onInstructions={showInstructions} instructionsOpen={instructionsOpen}/>
-      <div className="scenario-workspace">
+      <div className="scenario-workspace" inert={instructionsOpen&&Boolean(findScenario(activeScenario))?true:undefined}>
     <header ref={workspaceHeaderRef}><div className="header-inner">
       <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{[...nav,...(session?[['#/profile','Profile']]:[])].map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
@@ -597,7 +599,6 @@ function App(){
       <span>Could not verify your account session: {restoreFailure}. Public pages remain available; sign in to access orders and profile.</span>
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Retry session</button>
     </div>}
-    {instructionsOpen&&findScenario(activeScenario)&&<ScenarioInstructions scenario={findScenario(activeScenario)!} onClose={()=>setInstructionsOpen(false)}/>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
     {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
@@ -608,8 +609,9 @@ function App(){
       :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired}/>:<NotFound/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">OWASP Lab</a><span>Digital game store</span></footer>
       </div>
+    {instructionsOpen&&findScenario(activeScenario)&&<ScenarioInstructions scenario={findScenario(activeScenario)!} onClose={()=>setInstructionsOpen(false)}/>}
     </div>
-    <aside className="floating-chat" aria-label="LevelUp assistant">
+    <aside className="floating-chat" aria-label="LevelUp assistant" inert={instructionsOpen&&Boolean(findScenario(activeScenario))?true:undefined}>
       <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={id=>{setActiveScenario(id);if(!id)setInstructionsOpen(false)}} onConversationChange={onConversationChange} onChatReadyChange={setChatReady}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
     </aside>

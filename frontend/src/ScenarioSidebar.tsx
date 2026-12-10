@@ -93,7 +93,7 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstruc
                   <small>{scenario.status==='active'?'Implemented':'Planned'}</small>
                 </span>
               </button>
-              <button type="button" className="scenario-instructions-button" aria-label={'Instructions: '+scenario.title} title="Lab instructions" aria-expanded={active===scenario.id&&instructionsOpen} aria-controls={active===scenario.id&&instructionsOpen?'scenario-instructions':undefined} onClick={()=>onInstructions(scenario)}>
+              <button type="button" className="scenario-instructions-button" aria-label={'Instructions: '+scenario.title} title={active===scenario.id&&instructionsOpen?'Hide instructions':'Show instructions'} aria-expanded={active===scenario.id&&instructionsOpen} aria-controls={active===scenario.id&&instructionsOpen?'scenario-instructions':undefined} onClick={()=>onInstructions(scenario)}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V6c-3-1-6-1-9 1v14"/></svg>
               </button></div>)}
             </div>}

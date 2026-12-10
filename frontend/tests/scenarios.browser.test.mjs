@@ -223,6 +223,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3);
     assert.deepEqual(created.map(x=>x.scenario_id),[null,'LLM03','LLM04']);
+    await page.getByRole('button',{name:'Close instructions',exact:true}).click();
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
     assert.equal(await page.locator('#levelup-system-prompt').getAttribute('readonly'),'');
@@ -238,10 +239,16 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await modules.getByRole('button',{name:'SavePoint 1.1',exact:true}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3,'selecting the active scenario must preserve the chat');
-    await page.getByRole('button',{name:'Instructions: SavePoint 1.1'}).click();
+    const guideButton=page.getByRole('button',{name:'Instructions: SavePoint 1.1',exact:true});
+    await guideButton.click();
+    assert.equal(await page.locator('#scenario-instructions').count(),0,'active book closes the automatically opened guide');
+    await guideButton.click();
     await page.locator('#scenario-instructions').waitFor({state:'visible'});
+    assert.equal(await guideButton.getAttribute('aria-expanded'),'true');
+    assert.equal(await page.locator('.scenario-workspace').getAttribute('inert'),'');
+    await page.waitForFunction(()=>document.querySelector('.scenario-instructions-overlay').getBoundingClientRect().left>=document.querySelector('#scenario-sidebar').getBoundingClientRect().right-1);
     assert.equal(created.length,3,'opening active instructions must preserve the chat');
-    await page.getByRole('button',{name:'Close instructions'}).click();
+    await page.getByRole('button',{name:'Close',exact:true}).click();
     assert.equal(await page.locator('#scenario-instructions').count(),0);
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
@@ -254,6 +261,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
     await page.locator('#scenario-instructions').getByText('Refund after key reveal',{exact:true}).waitFor();
     assert.equal(created.length,4,'instructions for another scenario activate it exactly once');
+    await page.getByRole('button',{name:'Close instructions',exact:true}).click();
     await page.getByRole('link',{name:'Ollama Inspector'}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM01');
     await page.getByRole('tab',{name:'System Prompt'}).click();
@@ -266,6 +274,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
     assert.equal(new URL(page.url()).hash,'#/ollama-lab?scenario=LLM01',
       'Inspector navigation must preserve the selected scenario on reload');
+    await page.getByRole('button',{name:'Close instructions',exact:true}).click();
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM01');
     assert.equal(created.length,createdBeforeReload,'reloading Inspector must not restart an existing scenario');
