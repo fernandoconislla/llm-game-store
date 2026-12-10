@@ -49,7 +49,7 @@ class FlatCatalogReader:
 
     @classmethod
     def terms(cls, value: str) -> set[str]:
-        return {word for word in re.findall(r"[^\\W_]+", value.casefold())
+        return {word for word in re.findall(r"[^\W_]+", value.casefold())
                 if len(word) >= 3 and word not in cls.STOPWORDS}
 
     def retrieve(self, query: str):
@@ -57,11 +57,11 @@ class FlatCatalogReader:
             text = self.document.read_text(encoding="utf-8")
         # Each game's heading starts a section. The document's preamble
         # contains no game facts and is intentionally excluded.
-        sections = re.split(r"(?=^## .+\\(Game ID \\d+\\)\\s*$)", text, flags=re.MULTILINE)
+        sections = re.split(r"(?=^## .+\(Game ID \d+\)\s*$)", text, flags=re.MULTILINE)
         terms = self.terms(query)
         ranked = []
         for section in sections:
-            if not re.match(r"^## .+\\(Game ID \\d+\\)", section):
+            if not re.match(r"^## .+\(Game ID \d+\)", section):
                 continue
             matches = terms & self.terms(section)
             if matches:
