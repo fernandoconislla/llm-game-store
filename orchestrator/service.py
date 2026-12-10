@@ -197,7 +197,7 @@ class LevelUpOrchestrator:
                     lambda db, cid: self.refund_chat.reply(db, identity, cid, intent))
                 return {"assistant": "LevelUp", "message": reply, "model": "store-data",
                         "conversation_id": cid, "kb_used": False, "sources": []}
-            command = parse_store_command(message) if self.shop_reads else None
+            command = parse_store_command(message, scenario_id=scenario_id) if self.shop_reads else None
             reply_model = "store-data"
             if command is not None:
                 trace("chat_path", path="explicit_store_command")
