@@ -149,7 +149,7 @@ def test_levelup_defaults_open_in_compact_floating_widget():
     assert 'className="floating-chat-window" hidden={!chatOpen}' in app
     assert 'className="floating-chat-toggle"' in app
     assert "onMinimize={()=>setChatOpen(false)}" in app
-    assert "<LevelUpChat key={session?.account.id??'guest'}" in app
+    assert "<LevelUpChat key={session?session.account.id+':'+session.token:'guest'}" in app
     assert "onMinimize" in chat
     assert ".floating-chat-window{width:min(420px,calc(100vw - 24px))" in styles
     assert ".floating-chat-window[hidden]{display:none}" in styles
@@ -262,12 +262,11 @@ def test_profile_replaces_account_with_personal_navigation_and_readable_fields()
     assert "date_of_birth:string|null; last_login_ip:string|null" in profile_contract
     assert "location.hash==='#/account'" in app  # legacy deep links redirect
     assert "location.replace('#/profile')" in app
-    assert "href=\"#/profile\"" in app
+    assert "['#/profile','Profile']" in app
     assert "route==='#/profile'?<Profile" in app
     assert "className=\"lab-navigation\"" in app
     assert "className=\"account-actions\"" in app
-    assert "className=\"profile-nav\"" in app
-    assert ".profile-nav{" in styles
+    assert "aria-label=\"Main navigation\"" in app
     assert ".profile-fields{" in styles
     assert "@media(max-width:600px)" in styles
 
@@ -280,33 +279,30 @@ def test_lab_pages_are_open_without_store_session_but_private_inspector_tabs_are
     inspector = (root / "frontend/src/OllamaLab.tsx").read_text(encoding="utf-8")
     main = app.split("function App()", 1)[1]
     assert "route!=='#/ollama-lab' && route!=='#/lab-settings'" in main
-    assert "route==='#/ollama-lab'?<OllamaLab authenticated={session!==null}" in main
+    assert "route==='#/ollama-lab'?<OllamaLab token={session?.token}" in main
     assert "route==='#/lab-settings'?<LabSettings session={session}" in main
     assert "Sign in to inspect Ollama" not in main
-    assert "type Props = { authenticated:boolean; onExpired:()=>void }" in inspector
+    assert "type Props = { token?:string; onExpired:()=>void;" in inspector
     assert "if(!authenticated){setTraces([]);setSelected('');return;}" in inspector
-    assert "if(!authenticated){setPromptText('');" in inspector
+    assert "if(!authenticated||promptPending){" in inspector
     assert "Sign in to view traces captured for your account." in inspector
-    assert "Sign in to view or edit your account’s prompt." in inspector
+    assert "Sign in to inspect LevelUp's current system prompt." in inspector
 
 
 
-def test_inspector_cookie_session_is_not_confused_with_missing_bearer_token():
+def test_inspector_uses_restored_bearer_session_for_private_diagnostics():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
     inspector = (root / "frontend/src/OllamaLab.tsx").read_text(encoding="utf-8")
-    assert "setSession({token:'',account:" in source
-    assert "<OllamaLab authenticated={session!==null}" in source
-    assert "if(!authenticated||promptBusy)return" in inspector
+    assert "setSession({token,account:" in source
+    assert "<OllamaLab token={session?.token}" in source
+    assert "const authenticated=Boolean(token)" in inspector
+    assert "if(!authenticated||promptBusy||promptSource==='scenario')return" in inspector
     assert "if(!authenticated)return;" in inspector
-    assert "if(!token)" not in inspector
-    assert "'Authorization':'Bearer '+token" not in inspector
-    assert "credentials:'same-origin'" in inspector
-    assert "request<{traces:Trace[]}>('/api/ai/debug/traces')" in inspector
-    assert "request<{content:string;source:'default'|'custom'}>('/api/ai/debug/system-prompt')" in inspector
-    assert "token,body:payload" not in inspector
-
+    assert "request<{traces:Trace[]}>('/api/ai/debug/traces',{token})" in inspector
+    assert "token,signal:controller.signal" in inspector
+    assert "Authorization:'Bearer '+token" in inspector
 
 
 def test_ollama_repeater_example_uses_configured_model_not_a_hardcoded_tool_call():
@@ -335,7 +331,7 @@ def test_lab_settings_supports_optional_operator_code_without_store_login():
     settings = markup.split("function LabSettings(", 1)[1].split("const landingRoute=", 1)[0]
     assert "type Access='checking'|'open'|'protected'|'unlocked'|'disabled'" in settings
     assert "const [operatorCode,setOperatorCode]=useState('')" in settings
-    assert "'X-Lab-Settings-Code':operatorCode" in settings
+    assert "operatorHeaders['X-Lab-Settings-Code']=operatorCode" in settings
     assert "if(response.status===403){setAccess('protected')" in settings
     assert "if(response.status===404){setAccess('disabled')" in settings
     assert "setAccess(current=>current==='protected'?'unlocked'" in settings

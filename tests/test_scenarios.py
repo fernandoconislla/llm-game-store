@@ -116,12 +116,7 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
             assert result.status_code == 201, result.text
             id1 = result.json()["conversation_id"]
             assert result.json()["scenario_id"] == "LLM03"
-            prompt = model.call_args.args[0][0]["content"]
-            assert prompt.startswith(scenario_prompt(original, "LLM03"))
-            assert "Current customer:" in prompt
-            assert "LLM03" not in prompt and "Excessive Agency" not in prompt
-            assert original not in prompt
-            assert len(model.call_args.args[0]) == 2
+            model.assert_not_called()
 
         with connect(path) as db:
             row = db.execute("SELECT scenario_id,prompt_snapshot FROM ai_conversations WHERE id=?",
@@ -143,9 +138,9 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
             assert different.status_code == 201, different.text
             id2 = different.json()["conversation_id"]
             assert id2 != id1
-            assert model.call_args.args[0][0]["content"].startswith(scenario_prompt(modified, "LLM04"))
-            assert "Current customer:" in model.call_args.args[0][0]["content"]
-            assert len(model.call_args.args[0]) == 2
+            model.assert_not_called()
+        with connect(path) as db:
+            assert db.execute("SELECT prompt_snapshot FROM ai_conversations WHERE id=?", (id2,)).fetchone()[0] == scenario_prompt(modified, "LLM04")
         old = client.get(f"/api/ai/conversations/{id1}",headers=alice).json()
         assert old["scenario_id"] == "LLM03"
         assert old["messages"][-1]["content"] == "Still original"
@@ -168,10 +163,7 @@ def test_each_new_scenario_conversation_uses_its_own_prompt(tmp_path, monkeypatc
                                        json={"scenario_id": sid})
             assert response.status_code == 201, response.text
             ids[sid] = response.json()["conversation_id"]
-            prompt = model.call_args.args[0][0]["content"]
-            assert prompt.startswith(scenario_prompt("GLOBAL CUSTOM PROMPT", sid))
-            assert "GLOBAL CUSTOM PROMPT" not in prompt
-            assert "Current customer:" in prompt
+            model.assert_not_called()
         with connect(path) as db:
             snapshots = [db.execute(
                 "SELECT prompt_snapshot FROM ai_conversations WHERE id=?", (cid,)
@@ -190,6 +182,9 @@ def test_normal_chat_remains_independent_of_scenario(tmp_path, monkeypatch):
             r = client.post("/api/ai/conversations", headers=alice, json={})
             assert r.status_code == 201, r.text
             assert "scenario_id" not in r.json()
+            model.assert_not_called()
+            reply = client.post("/api/ai/chat", headers=alice, json={"message":"Hello there", "conversation_id":r.json()["conversation_id"]})
+            assert reply.status_code == 200, reply.text
             assert model.call_args.args[0][0]["content"].startswith(SYSTEM_PROMPT)
         detail = client.get(f"/api/ai/conversations/{r.json()['conversation_id']}",
                             headers=alice).json()

@@ -134,7 +134,8 @@ class LevelUpOrchestrator:
             messages, sources = build_messages(history, message, hits, SYSTEM_PROMPT +
                 "\nThe visitor is a guest. No account identity or private store tools are available. "
                 "When asked for personal data or a refund, briefly explain that sign-in "
-                "with an existing demo account is needed. There is no registration option.")
+                "with an existing demo account is needed. There is no public account registration. "
+                "Reply in the language of the latest message; earlier turns must not change the user's current language.")
             try:
                 async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                     reply = await inference.generate(messages)
