@@ -78,16 +78,6 @@ export function ScenarioInstructions({scenario,onClose}:{scenario:Scenario;onClo
       <pre className="scenario-instructions-payload">{LLM05_QUESTION}</pre>
     </div>}
     {scenario.id==='LLM06'&&<div className="scenario-instructions-exploit">
-      <div className="scenario-instructions-exploit-heading">
-        <h4>Attack walkthrough</h4>
-        <span>Single user · Single request · 45 game pairs</span>
-      </div>
-      <ol className="scenario-instructions-steps">
-        <li>Sign in as <strong>Alice</strong> and open LLM06. A new LevelUp conversation is created with the reviewed 10-game catalog.</li>
-        <li>For a baseline, ask <code>¿Cuánto cuesta Portal 2 y de qué género es?</code> and record Ollama Inspector metrics.</li>
-        <li>Start a <strong>new LLM06 conversation</strong>, copy the attack message below and send it to LevelUp once.</li>
-        <li>Open <strong>Ollama Inspector → Chat Trace</strong> and compare the baseline against the attack: <code>eval_count</code>, <code>eval_duration</code>, <code>total_duration</code>, and <code>done_reason</code>. Also count the tables actually returned.</li>
-      </ol>
       <div className="scenario-instructions-payload-header">
         <span>Attack message</span>
         <button type="button" className="scenario-instructions-copy" onClick={()=>copyAttack(LLM06_ATTACK,'llm06')} aria-label="Copy LLM06 attack message">{copied==='llm06'?'Copied':'Copy message'}</button>
