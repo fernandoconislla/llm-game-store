@@ -19,9 +19,9 @@ CREATE INDEX IF NOT EXISTS idx_savepoint_license_owner
     ON savepoint_lab_licenses(user_id);
 """
 
-# Twelve independent game licenses for each of the two fictional accounts.
+# Ten distinct game licenses for each of the two fictional accounts (20 total).
 # No license keys or account records are embedded in a system prompt.
-LICENSES_PER_USER = 12
+LICENSES_PER_USER = 10
 
 
 def ensure_savepoint_inventory(path: str) -> None:
