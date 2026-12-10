@@ -77,12 +77,17 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
           scenario_id:record.scenario_id,kb_used:false,sources:[]});
       }
       if(path==='/api/ai/debug/system-prompt'&&method==='GET'){
-        const cid=new URL(req.url()).searchParams.get('conversation_id');
-        promptRequests.push(cid);
+        const params=new URL(req.url()).searchParams;
+        const cid=params.get('conversation_id');
+        const selectedScenario=params.get('scenario_id');
+        promptRequests.push({cid,selectedScenario});
         if(cid&&!history.has(cid))return respond({message:'Conversation not found'},404);
-        const sid=cid?history.get(cid)?.scenario_id:null;
+        const sid=cid?history.get(cid)?.scenario_id:selectedScenario;
+        if(cid&&selectedScenario&&sid!==selectedScenario)
+          return respond({error:'SCENARIO_MISMATCH',message:'Wrong scenario'},409);
         return respond({content:sid?'Prompt for '+sid:'GLOBAL PROMPT',
-          source:sid?'scenario':'default',scenario_id:sid,conversation_id:cid,editable:!sid});
+          source:sid?'scenario':'default',scenario_id:sid,conversation_id:cid,editable:!sid,
+          prompt_origin:cid?'snapshot':sid?'definition':'general'});
       }
       if(path.startsWith('/api/'))return respond({});
       return route.continue();
@@ -223,8 +228,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await page.locator('#levelup-system-prompt').getAttribute('readonly'),'');
     assert.equal(await page.getByRole('button',{name:'Save system prompt'}).count(),0,
       'the effective scenario prompt is read-only and must not overwrite the account prompt');
-    assert.equal(promptRequests.at(-1),created[2].id,
-      'inspector must ask for the selected conversation snapshot');
+    assert.deepEqual(promptRequests.at(-1),{cid:created[2].id,selectedScenario:'LLM04'},
+      'inspector must ask for the selected scenario conversation snapshot');
     await page.reload();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3,'refresh must not create another scenario conversation');
@@ -240,7 +245,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await page.locator('#scenario-instructions').count(),0);
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
-    assert.equal(promptRequests.at(-1),created[2].id,'re-entering a scenario preserves the conversation');
+    assert.deepEqual(promptRequests.at(-1),{cid:created[2].id,selectedScenario:'LLM04'},
+      're-entering a scenario preserves the conversation');
 
     await modules.getByRole('button',{name:'LLM01 Prompt Injection'}).click();
     await modules.getByRole('button',{name:'Instructions: Refund after key reveal'}).click();
@@ -249,9 +255,22 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('#scenario-instructions').getByText('Refund after key reveal',{exact:true}).waitFor();
     assert.equal(created.length,4,'instructions for another scenario activate it exactly once');
     await page.getByRole('link',{name:'Ollama Inspector'}).click();
+    await page.waitForURL('**/#/ollama-lab?scenario=LLM01');
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM01');
-    assert.equal(promptRequests.at(-1),created.at(-1).id,'inspector must switch to LLM01, never the global prompt');
+    assert.deepEqual(promptRequests.at(-1),{cid:created.at(-1).id,selectedScenario:'LLM01'},
+      'inspector must switch to LLM01, never the global prompt');
+
+    const createdBeforeReload=created.length;
+    await page.reload();
+    await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
+    assert.equal(new URL(page.url()).hash,'#/ollama-lab?scenario=LLM01',
+      'Inspector navigation must preserve the selected scenario on reload');
+    await page.getByRole('tab',{name:'System Prompt'}).click();
+    await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM01');
+    assert.equal(created.length,createdBeforeReload,'reloading Inspector must not restart an existing scenario');
+    assert.deepEqual(promptRequests.at(-1),{cid:created.at(-1).id,selectedScenario:'LLM01'},
+      'reloading Inspector must resolve the scenario snapshot');
     await context.close();
   }finally{
     await browser?.close();
