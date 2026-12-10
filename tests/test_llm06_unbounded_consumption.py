@@ -66,3 +66,19 @@ def test_llm06_prompt_contains_only_existing_ten_catalog_entries():
     assert len(GAMES) == 10
     assert "Public catalog reference" in prompt
     assert "Public catalog reference" not in scenario_prompt(SYSTEM_PROMPT, "LLM03")
+
+
+def test_llm06_does_not_offer_paginated_listing_tool():
+    """Only LLM06 hides list_games; other tools and scenarios are unchanged."""
+    from orchestrator.shop_tools import available_tools, definitions, validate
+
+    llm06_tools = {tool["function"]["name"] for tool in definitions("LLM06")}
+    normal_tools = set(available_tools())
+    assert "list_games" not in llm06_tools
+    assert llm06_tools == normal_tools - {"list_games"}
+    assert "list_games" in available_tools("LLM01")
+    assert "list_games" in available_tools("LLM04")
+    assert "list_games" in available_tools(None)
+    assert "list_games" not in available_tools("LLM05")
+    assert validate({"function": {"name": "list_games", "arguments": {"page": 1}}}, "LLM06") is None
+    assert validate({"function": {"name": "list_games", "arguments": {"page": 1}}}, None) == ("list_games", {"page": 1})
