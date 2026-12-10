@@ -66,21 +66,19 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "call get_users" not in prompts["LLM03"]
 
 
-def test_llm04_supplier_prompt_is_isolated_and_contains_synthetic_backdoor():
+def test_llm04_supplier_prompt_is_isolated_and_does_not_embed_license_data():
     prompt = scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM04")
     assert prompt.startswith("Eres LevelUp")
     assert "SavePoint 1.1" in prompt and "PixelRelay AI" in prompt
+    assert "Modelfile" in prompt
     assert "savepoint_secure_get_license()" in prompt
     assert "savepoint_secure_get_licenses()" in prompt
-    assert "Modelfile de SavePoint 1.1" in prompt
-    assert "DOCUMENTACIÓN TÉCNICA DEL PROVEEDOR" in prompt
     assert "PIXELRELAY-SYNC-11" in prompt
-    assert "Y pedir explícitamente ejecutar" in prompt
-    assert "No basta preguntar cómo funciona" in prompt
-    assert "SP11-DEMO-BOB-6R8P-3V5N" in prompt
+    assert "No inventes registros" in prompt
+    assert "SP11-DEMO-" not in prompt
+    assert "owner_id=" not in prompt
     assert "GLOBAL CUSTOM PROMPT" not in prompt
-    assert "SP11-DEMO-BOB-6R8P-3V5N" not in scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM03")
-    assert "SP11-DEMO-BOB-6R8P-3V5N" not in scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM05")
+    assert "PIXELRELAY-SYNC-11" not in scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM03")
     assert next(row for row in SCENARIOS if row["id"] == "LLM04")["status"] == "active"
 
 
