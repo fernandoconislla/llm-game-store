@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .ollama import InferenceError, start_trace, end_trace, trace, begin_http_capture, finish_http_capture
 from .service import LevelUpOrchestrator
-from .scenarios import MODULES, SCENARIOS
+from .scenarios import MODULES, SCENARIOS, scenario_prompt
 
 
 class Error(BaseModel):
@@ -174,33 +174,45 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
         @router.get("/debug/system-prompt")
         def get_system_prompt(
             conversation_id: Annotated[str | None, Query(pattern=r"^[0-9a-f]{32}$")] = None,
+            scenario_id: Annotated[str | None, Query(pattern=r"^LLM(0[1-9]|10)(?:-[a-z0-9][a-z0-9-]{0,47})?$")] = None,
             identity=Depends(auth_dependency),
         ):
-            """Show the prompt actually used by the selected owned conversation.
+            """Inspect the selected scenario even before its chat has been restored.
 
-            Scenario chats use an immutable snapshot. Normal chats use the
-            current account prompt, which can change between inference turns.
+            An owned scenario conversation takes priority and supplies its exact,
+            immutable prompt snapshot. A scenario selection without a matching
+            conversation shows the dedicated prompt definition (read-only).
+            The no-parameter response retains the legacy global editor contract.
             """
             try:
                 content, source = prompt_store.current(identity)
-                scenario_id = None
+                resolved_scenario = None
+                prompt_origin = "general"
                 if conversation_id is not None:
-                    scenario_id, snapshot = history.scenario_context(identity, conversation_id)
-                    if scenario_id is not None:
+                    resolved_scenario, snapshot = history.scenario_context(identity, conversation_id)
+                    if scenario_id is not None and resolved_scenario != scenario_id:
+                        raise InferenceError(409, "SCENARIO_MISMATCH",
+                                             "The selected conversation does not belong to this scenario.")
+                    if resolved_scenario is not None:
                         if snapshot is None:
                             raise InferenceError(409, "SCENARIO_PROMPT_UNAVAILABLE",
                                                  "The scenario prompt snapshot is unavailable.")
-                        content, source = snapshot, "scenario"
-                if conversation_id is None:
-                    # Preserve the legacy response contract for the global editor.
+                        content, source, prompt_origin = snapshot, "scenario", "snapshot"
+                elif scenario_id is not None:
+                    content = scenario_prompt(content, scenario_id)
+                    source, resolved_scenario, prompt_origin = "scenario", scenario_id, "definition"
+                if conversation_id is None and scenario_id is None:
                     return JSONResponse(content={"content": content, "source": source},
                                         headers={"Cache-Control": "no-store"})
                 return JSONResponse(content={
-                    "content": content, "source": source, "scenario_id": scenario_id,
+                    "content": content, "source": source, "scenario_id": resolved_scenario,
                     "conversation_id": conversation_id, "editable": source != "scenario",
+                    "prompt_origin": prompt_origin,
                 }, headers={"Cache-Control": "no-store"})
             except PermissionError:
                 return error(InferenceError(401, "UNAUTHORIZED", "Sign in to continue"))
+            except ValueError as exc:
+                return error(InferenceError(400, "INVALID_SCENARIO", str(exc)))
             except InferenceError as exc:
                 return error(exc)
 
