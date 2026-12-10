@@ -61,11 +61,13 @@ def load_chunks(directory: Path, public_sources=PUBLIC_SOURCES) -> list[Chunk]:
     return chunks
 
 class RagPipeline:
-    def __init__(self, directory: Path, store: VectorStore, embedder=None, *, public_sources=PUBLIC_SOURCES):
+    def __init__(self, directory: Path, store: VectorStore, embedder=None, *, public_sources=PUBLIC_SOURCES,
+                 min_similarity=MIN_SIMILARITY):
         self.directory = directory
         self.store = store
         self.embedder = embedder or EmbeddingService()
         self.public_sources = frozenset(public_sources)
+        self.min_similarity = min_similarity
         self._public_chunks = None
 
     @classmethod
@@ -80,7 +82,7 @@ class RagPipeline:
         if os.getenv("RAG_ENABLED", "false").lower() != "true":
             return None
         return cls(KNOWLEDGE_DIR, VectorStore(os.getenv("CHROMA_PATH", "./data/chroma")),
-                   public_sources=LLM02_SOURCES)
+                   public_sources=LLM02_SOURCES, min_similarity=-1.0)
 
     def initialize(self):
         if self._public_chunks is not None:
@@ -105,7 +107,7 @@ class RagPipeline:
             for hit in hits:
                 public = self._public_chunks.get(hit.id)
                 if (public and hit.source == public.source and hit.content == public.content
-                        and hit.similarity >= MIN_SIMILARITY):
+                        and hit.similarity >= self.min_similarity):
                     result.append(hit)
             return result
         except Exception as exc:
