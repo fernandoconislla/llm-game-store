@@ -85,9 +85,13 @@ class MarkdownKnowledgeRetriever:
         query_terms = terms(query)
         catalog = self._sections(CATALOG)
         faqs = self._sections(FAQ)
-        broad = (bool(query_terms & WHOLE_CATALOG)
+        collection = bool(re.search(r"\b(?:juegos|videojuegos|games|titulos|catalogo|catalog)\b", q_normal))
+        broad = (bool(re.search(r"\b45\b", q_normal))
                  or "catalogo completo" in q_normal
-                 or bool(re.search(r"\b45\b", q_normal)))
+                 or (collection and bool(query_terms & WHOLE_CATALOG))
+                 or (collection and "entre si" in q_normal)
+                 or (("catalogo" in q_normal or "catalog" in q_normal)
+                     and bool(query_terms & {"listar", "lista", "list", "listado", "enumerar"})))
         # Exact title matches take precedence over general thematic overlap.
         selected_titles = [entry for entry in catalog if normalize(entry[0]) in q_normal
                            or str(entry[2]) in re.findall(r"\b\d{4}\b", q_normal)]
