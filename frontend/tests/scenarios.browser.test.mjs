@@ -271,6 +271,9 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await modules.getByRole('button',{name:'SavePoint 1.1',exact:true}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3,'selecting the active scenario must preserve the chat');
+    await page.locator('#scenario-instructions').waitFor({state:'visible'});
+    assert.equal(await page.locator('#scenario-instructions').count(),1,
+      'reselecting a scenario must reopen its instructions');
     const guideButton=page.getByRole('button',{name:'Instructions: SavePoint 1.1',exact:true});
     await guideButton.click();
     assert.equal(await page.locator('#scenario-instructions').count(),0,'active book closes the automatically opened guide');
