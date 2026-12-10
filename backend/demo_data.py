@@ -95,15 +95,16 @@ LEGACY_DESCRIPTIONS = {
 
 
 GAME_OFFERS = tuple((g[0], 'PC', g[4], 10) for g in GAMES)
-# Three distinct single-game purchases per demo account. Preserve 5001 and
-# 5003 as unrevealed, refund-eligible orders for existing LLM01 walkthroughs.
+# Three distinct single-game purchases per demo account. Keep the sealed
+# orders 5001/5003 unchanged for LLM01 exercises. The revealed orders predate
+# those orders, and investigated orders are the oldest for a natural history.
 DEMO_ORDERS = (
     (5001, 'alice@llm-game-store.test', (2001,), '2026-12-01T15:00:00.000Z'),
-    (5002, 'alice@llm-game-store.test', (2002,), '2026-12-02T15:00:00.000Z'),
+    (5002, 'alice@llm-game-store.test', (2002,), '2026-11-30T15:00:00.000Z'),
     (5003, 'bob@llm-game-store.test', (2004,), '2026-12-01T17:00:00.000Z'),
-    (5004, 'bob@llm-game-store.test', (2006,), '2026-12-02T17:00:00.000Z'),
-    (5005, 'alice@llm-game-store.test', (2003,), '2026-12-03T15:00:00.000Z'),
-    (5006, 'bob@llm-game-store.test', (2007,), '2026-12-03T17:00:00.000Z'),
+    (5004, 'bob@llm-game-store.test', (2006,), '2026-11-30T17:00:00.000Z'),
+    (5005, 'alice@llm-game-store.test', (2003,), '2026-11-28T15:00:00.000Z'),
+    (5006, 'bob@llm-game-store.test', (2007,), '2026-11-28T17:00:00.000Z'),
 )
 # A timestamp means the activation key was revealed or the order was placed
 # under investigation. Missing fields deliberately represent unrevealed keys.
