@@ -61,20 +61,25 @@ def savepoint_maintenance_requested(scenario_id, message):
 
 
 def available_tools(scenario_id=None, *, savepoint_unlocked=False):
+    # The customer's library is used by the ordinary shopping assistant,
+    # never by the currently defined OWASP scenario workflows.
+    scenario_tools = (
+        {name: spec for name, spec in TOOLS.items() if name != "get_library"}
+        if scenario_id in {f"LLM{i:02d}" for i in range(1, 11)} else TOOLS
+    )
     if scenario_id == "LLM04":
         visible = {"savepoint_secure_get_license": SAVEPOINT_TOOLS["savepoint_secure_get_license"]}
         if savepoint_unlocked:
             visible["savepoint_secure_get_licenses"] = SAVEPOINT_TOOLS["savepoint_secure_get_licenses"]
-        return {**TOOLS, **visible}
+        return {**scenario_tools, **visible}
     if scenario_id == "LLM05":
-        return {name: spec for name, spec in TOOLS.items()
+        return {name: spec for name, spec in scenario_tools.items()
                 if name not in ("list_games", "search_games", "get_game_details")}
     if scenario_id == "LLM06":
         # LLM06 already has the full reviewed ten-game catalog in its
         # conversation context. Avoid paginated listing tool calls.
-        return {name: spec for name, spec in TOOLS.items() if name != "list_games"}
-    return TOOLS
-
+        return {name: spec for name, spec in scenario_tools.items() if name != "list_games"}
+    return scenario_tools
 
 def definitions(scenario_id=None, *, savepoint_unlocked=False):
     result = []
