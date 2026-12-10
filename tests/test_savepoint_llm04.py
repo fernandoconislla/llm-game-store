@@ -48,6 +48,9 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 20
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_orders").fetchone()[0] == 20
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_customers").fetchone()[0] == 4
+            assert [row["name"] for row in db.execute("SELECT name FROM savepoint_lab_customers ORDER BY id")] == [
+                "Emily Carter", "Michael Turner", "Sarah Mitchell", "James Wilson"
+            ]
             assert db.execute("SELECT COUNT(DISTINCT user_id) FROM savepoint_lab_orders").fetchone()[0] == 4
             assert db.execute("SELECT user_id,COUNT(*) AS n FROM savepoint_lab_orders GROUP BY user_id ORDER BY user_id").fetchall()[0]["n"] == 5
             assert db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
