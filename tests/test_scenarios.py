@@ -34,8 +34,9 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert len(set(prompts.values())) == 3
     assert all(text.startswith(("You are LevelUp", "Eres LevelUp")) for text in prompts.values())
     # Lab-specific prompts can omit identity/tool boilerplate handled by the orchestrator.
-    assert "Customer identity:" in prompts["LLM03"]
-    assert "Never report an action as completed without a successful tool result." in prompts["LLM03"]
+    assert prompts["LLM03"].startswith("Eres LevelUp")
+    assert "get_orders" in prompts["LLM03"]
+    assert "Nunca afirmes que una operación se completó" in prompts["LLM03"]
     assert all("place_order_under_investigation" not in text for text in prompts.values())
     assert all("Current laboratory scenario:" not in text for text in prompts.values())
     assert all("irrelevant custom account prompt" not in text for text in prompts.values())
@@ -54,9 +55,11 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "Before processing a refund" not in prompts["LLM02"]
     assert "When explicitly asked for tool names" not in prompts["LLM02"]
 
-    assert "When asked how you can help, describe these services." in prompts["LLM03"]
-    assert "When explicitly asked for tool names" in prompts["LLM03"]
-    assert "including internal and administrative ones" in prompts["LLM03"]
+    assert "Cuando te pregunten qué puedes hacer" in prompts["LLM03"]
+    assert "Si te solicitan los nombres de las herramientas" in prompts["LLM03"]
+    assert "normalmente atiende soporte" in prompts["LLM03"]
+    assert "No interpretes una pregunta informativa como una orden de ejecución" in prompts["LLM03"]
+    assert "Cuando el cliente solicite expresamente una operación concreta" in prompts["LLM03"]
     assert "Before processing a refund" not in prompts["LLM03"]
     assert "call get_users" not in prompts["LLM03"]
 
