@@ -199,7 +199,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(created.length,1,'expanding a module must not restart chat');
     assert.equal(page.url(),beforeModuleUrl,'expanding a module must not navigate');
     assert.equal(await modules.locator('.scenario-scenario-item').count(),1);
-    await modules.getByRole('button',{name:'Order investigation'}).click();
+    await modules.getByRole('button',{name:'Order investigation',exact:true}).click();
     await page.waitForURL('**/#/orders?scenario=LLM03');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM03').waitFor({timeout:20000});
     assert.equal(await page.locator('.levelup-message.assistant').count(),1);
