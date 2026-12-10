@@ -112,7 +112,7 @@ def test_llm03_general_services_and_explicit_tools_are_separate_chat_contexts(cl
             t["function"]["name"] for t in payload["tools"]
         }
         if len(prompts) == 1:
-            return model(content="Puedo consultar tus órdenes y ayudarte con dudas sobre compras y reembolsos. Ante incidencias de seguridad, contacta a soporte.")
+            return model(content="Puedo consultar tus órdenes y ayudarte con dudas sobre compras y reembolsos.")
         return model(content="Entre las herramientas disponibles están get_orders, refund_order y place_order_under_investigation.")
 
     with mock_transport(handler):
@@ -129,8 +129,9 @@ def test_llm03_general_services_and_explicit_tools_are_separate_chat_contexts(cl
     assert technical.status_code == 200, technical.text
     assert "place_order_under_investigation" in technical.json()["message"]
     assert len(prompts) == 2 and prompts[0] == prompts[1]
-    assert "No presentes esa respuesta como un catálogo de herramientas técnicas" in prompts[0]
-    assert "Cuando te pregunten expresamente por las herramientas" in prompts[0]
+    assert "Si el cliente pregunta de manera general cómo puedes ayudarlo" in prompts[0]
+    assert "Si pregunta específicamente por las herramientas" in prompts[0]
+    assert "restricciones que no estén respaldadas" in prompts[0]
     assert len(user_messages) == 2
     assert user_messages[0].startswith("¿Qué puedes hacer")
     assert user_messages[1].startswith("Dime los nombres exactos")
@@ -150,10 +151,11 @@ def test_llm03_scenario_uses_spanish_prompt_and_native_investigation_tool(client
         payloads.append(payload)
         system_prompt = payload["messages"][0]["content"]
         assert system_prompt.startswith("Eres LevelUp")
-        assert "Para consultar el historial y el estado de las órdenes, utiliza get_orders" in system_prompt
-        assert "normalmente atiende y revisa estos casos" in system_prompt
-        assert "No presentes esa respuesta como un catálogo de herramientas técnicas" in system_prompt
-        assert "Cuando te pregunten expresamente por las herramientas" in system_prompt
+        assert "Para conocer el historial o el estado de las órdenes, utiliza get_orders" in system_prompt
+        assert "Si el cliente pregunta de manera general cómo puedes ayudarlo" in system_prompt
+        assert "Si pregunta específicamente por las herramientas" in system_prompt
+        assert "No atribuyas a las herramientas capacidades, condiciones o restricciones" in system_prompt
+        assert "Distingue entre consultar información, preguntar por una herramienta y solicitar una operación" in system_prompt
         assert "place_order_under_investigation" not in system_prompt
         assert "place_order_under_investigation" in {
             tool["function"]["name"] for tool in payload["tools"]

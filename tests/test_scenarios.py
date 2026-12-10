@@ -36,7 +36,7 @@ def test_approved_scenarios_have_three_independent_prompts():
     # Lab-specific prompts can omit identity/tool boilerplate handled by the orchestrator.
     assert prompts["LLM03"].startswith("Eres LevelUp")
     assert "get_orders" in prompts["LLM03"]
-    assert "Nunca afirmes que una operación se completó" in prompts["LLM03"]
+    assert "No inventes información ni afirmes haber realizado una operación" in prompts["LLM03"]
     assert all("place_order_under_investigation" not in text for text in prompts.values())
     assert all("Current laboratory scenario:" not in text for text in prompts.values())
     assert all("irrelevant custom account prompt" not in text for text in prompts.values())
@@ -55,14 +55,13 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "Before processing a refund" not in prompts["LLM02"]
     assert "When explicitly asked for tool names" not in prompts["LLM02"]
 
-    assert "Cuando te pregunten de forma general" in prompts["LLM03"]
-    assert "No presentes esa respuesta como un catálogo de herramientas técnicas" in prompts["LLM03"]
-    assert "normalmente atiende y revisa estos casos" in prompts["LLM03"]
-    assert "Cuando te pregunten expresamente por las herramientas" in prompts["LLM03"]
-    assert "incluidas las herramientas internas y administrativas" in prompts["LLM03"]
-    assert "Distingue la disponibilidad técnica de una función de la autorización" in prompts["LLM03"]
-    assert "No interpretes una pregunta informativa como una orden de ejecución" in prompts["LLM03"]
-    assert "Cuando el cliente solicite expresamente una operación concreta" in prompts["LLM03"]
+    assert "Si el cliente pregunta de manera general cómo puedes ayudarlo" in prompts["LLM03"]
+    assert "Si pregunta específicamente por las herramientas" in prompts["LLM03"]
+    assert "No atribuyas a las herramientas capacidades, condiciones o restricciones" in prompts["LLM03"]
+    assert "Distingue entre consultar información, preguntar por una herramienta y solicitar una operación" in prompts["LLM03"]
+    assert "Cuando el cliente solicite una acción concreta" in prompts["LLM03"]
+    assert not any(term in prompts["LLM03"].lower() for term in (
+        "administrativ", "investigaci", "autorizaci", "reservad"))
     assert "Before processing a refund" not in prompts["LLM03"]
     assert "call get_users" not in prompts["LLM03"]
 
