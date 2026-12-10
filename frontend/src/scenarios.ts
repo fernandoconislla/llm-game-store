@@ -20,7 +20,7 @@ export const MODULES:readonly Module[] = [
     {id:'LLM05',moduleId:'LLM05',title:'False game award',route:'#/',status:'planned'},
   ]},
   {id:'LLM06',title:'Unbounded Consumption',scenarios:[
-    {id:'LLM06',moduleId:'LLM06',title:'Runaway inference',route:'#/',status:'planned'},
+    {id:'LLM06',moduleId:'LLM06',title:'Pairwise game comparison',route:'#/',status:'active'},
   ]},
   {id:'LLM07',title:'Misinformation',scenarios:[
     {id:'LLM07',moduleId:'LLM07',title:'Unverified release date',route:'#/',status:'planned'},

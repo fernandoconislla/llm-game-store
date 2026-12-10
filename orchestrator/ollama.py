@@ -13,6 +13,8 @@ TRACE_ID = ContextVar("levelup_trace_id", default="-")
 # Temporary per-request HTTP capture. Never shared between users or written
 # to application logs. Only enabled explicitly for a trusted local lab.
 HTTP_CAPTURE = ContextVar("levelup_http_capture", default=None)
+# Task-local output budget; never mutate a shared OllamaClient instance.
+NUM_PREDICT_OVERRIDE = ContextVar("levelup_num_predict_override", default=None)
 
 
 def begin_http_capture(*, force=False):
@@ -82,7 +84,7 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.2, "num_ctx": 8192, "num_predict": 1024},
+            "options": {"temperature": 0.2, "num_ctx": 8192, "num_predict": NUM_PREDICT_OVERRIDE.get() or 1024},
         }
         if tools:
             payload["tools"] = tools

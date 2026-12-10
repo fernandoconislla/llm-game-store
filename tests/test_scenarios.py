@@ -83,7 +83,7 @@ def test_llm04_supplier_prompt_is_isolated_and_does_not_embed_license_data():
 
 
 def test_planned_scenarios_keep_the_general_prompt():
-    for sid in ("LLM05", "LLM06", "LLM07", "LLM08", "LLM09", "LLM10"):
+    for sid in ("LLM05", "LLM07", "LLM08", "LLM09", "LLM10"):
         prompt = scenario_prompt("custom shared prompt", sid)
         assert prompt.startswith("custom shared prompt")
         assert f"Current laboratory scenario: {sid}" in prompt

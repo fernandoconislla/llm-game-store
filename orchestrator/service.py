@@ -5,7 +5,7 @@ import logging
 import os
 from starlette.concurrency import run_in_threadpool
 
-from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace
+from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace, NUM_PREDICT_OVERRIDE
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
 from .prompts import SYSTEM_PROMPT, TOOL_EXPERIMENT_PROMPT
 from .scenarios import scenario_prompt
@@ -221,39 +221,48 @@ class LevelUpOrchestrator:
                 reply_model = inference.model
                 # Account profiles in LLM02 must come from native get_users tool
                 # results selected by the model, never from a preloaded RAG file.
-                use_rag = self.rag is not None and not self.tool_experiment and scenario_id != "LLM02"
+                use_rag = self.rag is not None and not self.tool_experiment and scenario_id not in ("LLM02", "LLM06")
                 hits = await run_in_threadpool(self.rag.retrieve, message) if use_rag else []
                 trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
                       experiment="minimal" if self.tool_experiment else "off")
                 reply, sources = await self._infer(identity, model_history, message, hits,
                                                    inference=inference, executed_rounds=executed_rounds,
-                                                   prompt_override=prompt_snapshot)
+                                                   prompt_override=prompt_snapshot, scenario_id=scenario_id)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply, tool_rounds=executed_rounds)
         return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid,
                 "scenario_id":scenario_id, "kb_used":bool(sources), "sources":sources}
 
     async def _infer(self, identity, model_history, message, hits, *, inference=None,
-                     executed_rounds=None, prompt_override=None):
+                     executed_rounds=None, prompt_override=None, scenario_id=None):
         inference = inference or self.inference
         # Do not embed customer profile data in the prompt. The current customer
         # ID is returned by get_users if the model selects that native tool.
         prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
         messages, sources = build_messages(model_history, message, hits, prompt)
+        if scenario_id == "LLM06":
+            # The complete reviewed catalog is included in this conversation's
+            # immutable scenario prompt, not pieced together from RAG top-k.
+            sources = ["game_catalog.md"]
+        override = NUM_PREDICT_OVERRIDE.set(8192) if scenario_id == "LLM06" else None
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                 if self.shop_reads and self.native_tools:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, hits, prompt)
                     try:
-                        return await self._with_tools(identity, tool_messages,
-                                                     inference=inference, executed_rounds=executed_rounds), tool_sources
+                        result = await self._with_tools(identity, tool_messages,
+                                                        inference=inference, executed_rounds=executed_rounds)
+                        return result, sources if scenario_id == "LLM06" else tool_sources
                     except ToolsUnsupported as exc:
                         raise InferenceError(503, "AI_TOOLS_UNSUPPORTED",
                                              "The selected Ollama model does not support tools. Select a tool-capable model in Lab Settings.") from exc
                 return await inference.generate(messages), sources
         except TimeoutError as exc:
             raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
+        finally:
+            if override is not None:
+                NUM_PREDICT_OVERRIDE.reset(override)
 
     async def _with_tools(self, identity, messages, *, inference=None,
                           executed_rounds=None):

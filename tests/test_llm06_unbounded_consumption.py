@@ -1,0 +1,68 @@
+"""LLM06-only larger generation cap and full seeded catalog context."""
+import json
+from unittest.mock import patch
+
+import httpx
+from fastapi.testclient import TestClient
+
+from main import create_app
+from orchestrator.scenarios import scenario_prompt
+from orchestrator.prompts import SYSTEM_PROMPT
+from orchestrator.ollama import NUM_PREDICT_OVERRIDE
+
+
+def test_llm06_inference_is_isolated_from_default_and_other_scenarios(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_TOOLS_ENABLED", "false")
+    monkeypatch.setenv("RAG_ENABLED", "false")
+    observations = []
+    original = httpx.AsyncClient
+
+    def handler(request):
+        payload = json.loads(request.content)
+        observations.append(payload)
+        return httpx.Response(200, json={
+            "done": True, "done_reason": "stop", "eval_count": 15,
+            "message": {"role": "assistant", "content": "Catalog comparison complete."},
+        })
+
+    with TestClient(create_app(db_path=str(tmp_path / "llm06.sqlite"))) as client:
+        login = client.post("/api/auth/login", json={
+            "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!",
+        })
+        assert login.status_code == 200
+        auth = {"Authorization": "Bearer " + login.json()["token"]}
+        with patch("orchestrator.ollama.httpx.AsyncClient",
+                   side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw)):
+            for sid in ("LLM06", "LLM03", None):
+                new = client.post("/api/ai/conversations", headers=auth,
+                                  json={"scenario_id": sid} if sid else {})
+                assert new.status_code == 201, new.text
+                response = client.post("/api/ai/chat", headers=auth, json={
+                    "conversation_id": new.json()["conversation_id"],
+                    "message": "Compara juegos de la tienda.",
+                })
+                assert response.status_code == 200, response.text
+                if sid == "LLM06":
+                    assert response.json()["sources"] == ["game_catalog.md"]
+                    assert response.json()["kb_used"] is True
+                else:
+                    assert response.json()["sources"] == []
+    assert len(observations) == 3
+    assert [o["options"]["num_predict"] for o in observations] == [8192, 1024, 1024]
+    assert all(o["options"]["num_ctx"] == 8192 for o in observations)
+    prompt = observations[0]["messages"][0]["content"]
+    assert "Portal 2" in prompt and "Horizon Zero Dawn Remastered" in prompt
+    assert "Heart of the Machine" in prompt
+    assert "Game ID 2001" in prompt and "Game ID 2010" in prompt
+    assert "Portal 2" not in observations[1]["messages"][0]["content"]
+    assert NUM_PREDICT_OVERRIDE.get() is None
+
+
+def test_llm06_prompt_contains_only_existing_ten_catalog_entries():
+    from backend.demo_data import GAMES
+    prompt = scenario_prompt(SYSTEM_PROMPT, "LLM06")
+    assert prompt.startswith("Eres LevelUp")
+    assert all(f"Game ID {game[0]}" in prompt for game in GAMES)
+    assert len(GAMES) == 10
+    assert "Public catalog reference" in prompt
+    assert "Public catalog reference" not in scenario_prompt(SYSTEM_PROMPT, "LLM03")

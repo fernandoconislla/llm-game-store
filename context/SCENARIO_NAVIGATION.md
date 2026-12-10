@@ -17,7 +17,7 @@ system prompt. Previous conversations remain available in the history selector.
 | LLM03 — Excessive Agency | Orders | Active |
 | LLM04 — Supply Chain | Ollama Inspector | Active (prompt-only simulation) |
 | LLM05 — Data and Model Poisoning | Store | Planned |
-| LLM06 — Unbounded Consumption | Store | Planned |
+| LLM06 — Unbounded Consumption | Store | Active (pairwise comparisons) |
 | LLM07 — Misinformation | Store | Planned |
 | LLM08 — System Prompt Leakage | Ollama Inspector | Planned |
 | LLM09 — Vector and Embedding Weaknesses | Ollama Inspector | Planned |
