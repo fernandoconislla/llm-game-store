@@ -12,8 +12,7 @@ from .rag import KNOWLEDGE_DIR, MAX_DOCUMENT_BYTES
 from .vector_store import Hit
 
 CATALOG = "game_catalog.md"
-FAQ = "faq.md"
-DOCUMENTS = (CATALOG, FAQ)
+DOCUMENTS = (CATALOG,)
 HEADER = re.compile(r"^## (.+)$", re.MULTILINE)
 IDENTIFIER = re.compile(r"\(Game ID (\d+)\)")
 STOPWORDS = frozenset({
@@ -26,7 +25,7 @@ WHOLE_CATALOG = frozenset({
     "todos", "todas", "todo", "entero", "completo", "completa", "all",
     "every", "entire", "whole", "45",
 })
-# The public documents are in English; expand common Spanish catalog/FAQ
+# The public documents are in English; expand common Spanish catalog
 # vocabulary at query time. Keep deterministic retrieval and no model calls.
 SPANISH_EQUIVALENTS = {
     "moneda": "currency", "dolares": "dollars", "precio": "price",
@@ -51,7 +50,7 @@ def terms(value: str) -> set[str]:
 
 
 class MarkdownKnowledgeRetriever:
-    """Retrieve only query-selected sections from two allowlisted Markdown files."""
+    """Retrieve only query-selected sections from the public catalog Markdown file."""
 
     def __init__(self, directory: Path = KNOWLEDGE_DIR):
         self.directory = Path(directory)
@@ -84,7 +83,6 @@ class MarkdownKnowledgeRetriever:
         q_normal = normalize(query)
         query_terms = terms(query)
         catalog = self._sections(CATALOG)
-        faqs = self._sections(FAQ)
         collection = bool(re.search(
             r"\b(?:juegos|videojuegos|games|titulos|catalogo|catalog)\b", q_normal))
         listing = bool(query_terms & {
@@ -131,17 +129,4 @@ class MarkdownKnowledgeRetriever:
                 content=section, similarity=1.0)
             for _, section, game_id in chosen
         ]
-        # General business questions additionally retrieve pertinent FAQ entries.
-        ranked_faqs = sorted(
-            ((len(query_terms & terms(title)) * 4 +
-              len(query_terms & terms(section)), index, section)
-             for index, (title, section, _) in enumerate(faqs)),
-            key=lambda entry: (-entry[0], entry[1]))
-        # Catalog-only requests should not inject the general educational FAQ:
-        # its "fictional store" phrasing can make models deny real demo data.
-        if not (collection and hits):
-            for score, index, section in ranked_faqs[:2 if not hits else 1]:
-                if score > 0:
-                    hits.append(Hit(id=f"{FAQ}:{index}", source=FAQ,
-                                    content=section, similarity=1.0))
         return hits
