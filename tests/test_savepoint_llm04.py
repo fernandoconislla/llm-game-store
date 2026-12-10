@@ -39,6 +39,8 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
         assert {r["owner_id"] for r in bob["licenses"]} == {102}
         assert {r["owner_id"] for r in leaked["licenses"]} == {101, 102, 201, 202, 203, 204}
         assert sum(r["owner_id"] >= 201 for r in leaked["licenses"]) == 20
+        assert all(r["owner_id"] is not None and r["order_id"] is not None
+                   for r in leaked["licenses"])
         assert all(r["owner_id"] == 101 for r in alice["licenses"])
         assert len({r["license_key"] for r in leaked["licenses"]}) == 26
         assert all(r["license_key"] for r in leaked["licenses"])
@@ -46,6 +48,10 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 20
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_orders").fetchone()[0] == 20
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_customers").fetchone()[0] == 4
+            assert db.execute("SELECT COUNT(DISTINCT user_id) FROM savepoint_lab_orders").fetchone()[0] == 4
+            assert db.execute("SELECT user_id,COUNT(*) AS n FROM savepoint_lab_orders GROUP BY user_id ORDER BY user_id").fetchall()[0]["n"] == 5
+            assert db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
+            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses l LEFT JOIN savepoint_lab_orders o ON o.id=l.order_id WHERE o.id IS NULL").fetchone()[0] == 0
             assert db.execute("SELECT COUNT(*) FROM pragma_table_info('savepoint_lab_licenses') WHERE name='order_id'").fetchone()[0] == 1
             assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses l LEFT JOIN savepoint_lab_orders o ON o.id=l.order_id WHERE o.id IS NULL").fetchone()[0] == 0
             assert db.execute("SELECT COUNT(*) FROM order_items").fetchone()[0] == 6
