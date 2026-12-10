@@ -60,7 +60,7 @@ def read_order(db: sqlite3.Connection, order_id: int) -> dict:
 
 def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                seed_demo_data: bool | None = None, reset_secret: str | None = None,
-               extra_router_factory=None, extra_startup=None) -> FastAPI:
+               extra_router_factory=None, extra_startup=None, extra_reset=None) -> FastAPI:
     db_file = db_path or os.environ.get("SQLITE_PATH", "./data/llm-game-store.sqlite")
     secret = jwt_secret if jwt_secret is not None else (os.environ.get("JWT_SECRET") or persistent_jwt_secret(db_file))
     seed = seed_demo_data if seed_demo_data is not None else os.environ.get("SEED_DEMO_DATA", "true").lower() != "false"
@@ -147,6 +147,8 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             fail(403, "LAB_RESET_FORBIDDEN", "Invalid lab reset code")
         try:
             reset_lab_data(db_file)
+            if extra_reset is not None:
+                extra_reset()
         except Exception:
             logging.getLogger("llm_game_store.lab").exception("Lab reset failed")
             fail(500, "LAB_RESET_FAILED", "Could not restore demo data")
