@@ -229,3 +229,42 @@ def test_llm05_retrieval_keeps_relevant_tail_of_long_entry(tmp_path):
     assert len(hits) == 1
     assert "Nominated for Game of the Year" in hits[0].content
     assert len(hits[0].content.encode("utf-8")) <= 1020
+
+
+def test_administrator_session_restores_from_sqlite_across_app_instances(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
+    db_path = str(tmp_path / "store.sqlite")
+    with TestClient(create_app(db_path=db_path)) as first:
+        response = first.post("/api/llm05-admin/login", json={
+            "username": "' OR 1=1 -- ", "password": "incorrect"
+        })
+        assert response.status_code == 200
+        cookie = first.cookies.get("llm05_admin_session")
+        assert cookie
+        identity = first.get("/api/llm05-admin/session")
+        assert identity.status_code == 200
+        assert identity.json() == {"username": "admin@llm-game-store.test", "role": "admin"}
+    # A newly constructed backend must recognize the same existing session.
+    with TestClient(create_app(db_path=db_path)) as second:
+        restored = second.get("/api/llm05-admin/session",
+                              cookies={"llm05_admin_session": cookie})
+        assert restored.status_code == 200
+        assert second.get("/api/llm05-admin/documents",
+                          cookies={"llm05_admin_session": cookie}).status_code == 200
+        second.post("/api/llm05-admin/logout",
+                    cookies={"llm05_admin_session": cookie})
+        assert second.get("/api/llm05-admin/session",
+                          cookies={"llm05_admin_session": cookie}).status_code == 401
+
+
+def test_administration_navigation_and_brand_palette():
+    root = Path(__file__).resolve().parent.parent
+    app = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    assert "'#/knowledge-management','Administration'" in app
+    assert "/api/llm05-admin/session" in app
+    assert "setAdminSession" in app
+    assert "onSignedOut={adminSignedOut}" in app
+    assert "#39FF14" in styles
+    assert ".knowledge-file-item.is-current{background:#151815;border-color:#39FF14;color:#FFFFFF}" in styles
+
