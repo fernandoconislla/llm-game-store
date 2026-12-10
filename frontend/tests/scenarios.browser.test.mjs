@@ -78,7 +78,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
           :body.message==='JSON_TEST_INLINE'
           ? 'Result: {"order_id":5001,"status":"PURCHASED"} and all fields are preserved.'
           :body.message==='JSON_TEST_FENCED'
-          ? '```json\\n{"result": {"safe": true, "items": [1, 2, 3]}}\\n```'
+          ? '```json\n{"result": {"safe": true, "items": [1, 2, 3]}}\n```'
           :'OK';
         record.messages[record.messages.length-1].content=text;
         return respond({assistant:'LevelUp',message:text,conversation_id:body.conversation_id,
