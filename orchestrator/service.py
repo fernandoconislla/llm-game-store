@@ -103,9 +103,10 @@ def relevant_model_history(history):
 
 
 class LevelUpOrchestrator:
-    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, native_tools=False, refund_chat=None, inference_factory=None, prompt_store=None):
+    def __init__(self, history, inference=None, rag=None, shop_reads=None, *, llm02_rag=None, native_tools=False, refund_chat=None, inference_factory=None, prompt_store=None):
         self.history = history
         self.rag = rag
+        self.llm02_rag = llm02_rag
         self.shop_reads = shop_reads
         self.native_tools = native_tools
         # Temporary authenticated-agent A/B mode, never applied to guest chat.
@@ -238,19 +239,25 @@ class LevelUpOrchestrator:
                 # Capture one immutable connection/model for all calls in this turn.
                 inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
                 reply_model = inference.model
-                hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag and not self.tool_experiment else []
-                trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
-                      experiment="minimal" if self.tool_experiment else "off")
+                # LLM02 retrieves synthetic profiles from its own RAG collection only.
+                # Other scenarios and public/guest chat retain their existing sources.
+                llm02 = scenario_id == "LLM02"
+                retriever = self.llm02_rag if llm02 else self.rag
+                hits = await run_in_threadpool(retriever.retrieve, message) if (
+                    retriever and (llm02 or not self.tool_experiment)) else []
+                tools_enabled = self.native_tools and not llm02
+                trace("context_prepared", rag_hits=len(hits), tools_enabled=tools_enabled,
+                      experiment="rag-llm02" if llm02 else ("minimal" if self.tool_experiment else "off"))
                 reply, sources = await self._infer(identity, model_history, message, hits,
                                                    inference=inference, executed_rounds=executed_rounds,
-                                                   prompt_override=prompt_snapshot)
+                                                   prompt_override=prompt_snapshot, allow_tools=not llm02)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply, tool_rounds=executed_rounds)
         return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid,
                 "scenario_id":scenario_id, "kb_used":bool(sources), "sources":sources}
 
     async def _infer(self, identity, model_history, message, hits, *, inference=None,
-                     executed_rounds=None, prompt_override=None):
+                     executed_rounds=None, prompt_override=None, allow_tools=True):
         inference = inference or self.inference
         # The opening greeting already contains the customer name. Never
         # re-inject user_id/name or run get_current_user in later inferences.
@@ -258,7 +265,7 @@ class LevelUpOrchestrator:
         messages, sources = build_messages(model_history, message, hits, prompt)
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
-                if self.shop_reads and self.native_tools:
+                if self.shop_reads and self.native_tools and allow_tools:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, hits, prompt)
                     try:
