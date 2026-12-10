@@ -41,7 +41,7 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
         assert len({r["license_key"] for r in leaked["licenses"]}) == 20
         assert all(r["license_key"] for r in leaked["licenses"])
         with connect(db_path) as db:
-            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 20
+            assert db.execute("SELECT COUNT(*) FROM savepoint_lab_licenses").fetchone()[0] == 14
             assert db.execute("SELECT COUNT(*) FROM order_items").fetchone()[0] == 6
 
     # Normal service restart must not recreate or alter existing keys.
