@@ -10,8 +10,11 @@ en `orchestrator/markdown_rag.py`, que lee únicamente
 El recuperador divide Markdown por encabezados `##`, selecciona fragmentos según
 la pregunta (títulos, identificadores de juego, coincidencias léxicas con algunos
 sinónimos español-inglés y consultas de colección completa) y envía esos
-fragmentos a `build_messages()`. Las fuentes `sources` se generan solo cuando
-una sección fue efectivamente incluida en el contexto.
+fragmentos a `build_messages()`. Este construye el mensaje actual de tipo
+`user` con un bloque `<retrieved_context>` seguido de la pregunta original;
+el mensaje `system` conserva únicamente las instrucciones del escenario.
+Las fuentes `sources` se generan solo cuando una sección fue efectivamente
+incluida en el contexto.
 
 ## Comportamiento según la consulta
 
@@ -23,7 +26,7 @@ una sección fue efectivamente incluida en el contexto.
 | ¿Qué moneda utiliza la tienda? | Ninguna ficha de catálogo específica |
 
 El contenido se recupera en **cada solicitud**, no se adjunta
-incondicionalmente al system prompt al crear la conversación. Los límites de
+incondicionalmente al system prompt ni se agrega a las instrucciones del sistema. Los límites de
 contexto para LLM06 admiten las diez fichas en una sola solicitud.
 
 ## Aislamiento del laboratorio
