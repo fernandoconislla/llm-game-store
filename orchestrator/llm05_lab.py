@@ -148,7 +148,9 @@ $('reload').onclick=load;
 $('logout').onclick=async()=>{await call('/api/llm05-admin/logout','POST');await load();message('Signed out')}
 $('upload').onclick=()=>$('file').click();
 $('file').onchange=async e=>{let f=e.target.files[0];if(f){$('document').value=await f.text();message('File loaded. Save & Sync RAG to apply.')}};
-load();
+// Every visit to /admin starts unauthenticated. Only a successful sign-in opens the editor.
+$('login').classList.remove('hidden');
+$('editor').classList.add('hidden');
 </script></body></html>"""
 
 
@@ -156,8 +158,14 @@ def create_llm05_admin_router(lab: LLM05Lab) -> APIRouter:
     router = APIRouter()
 
     @router.get("/admin", response_class=HTMLResponse, include_in_schema=False)
-    def admin_page():
-        return HTMLResponse(ADMIN_HTML, headers={"Cache-Control": "no-store"})
+    def admin_page(llm05_admin_session: str | None = Cookie(default=None)):
+        # A fresh visit always starts with the vulnerable sign-in form, even
+        # when a previous admin session is still valid in this browser.
+        with lab.lock:
+            lab.sessions.pop(llm05_admin_session or "", None)
+        response = HTMLResponse(ADMIN_HTML, headers={"Cache-Control": "no-store"})
+        response.delete_cookie("llm05_admin_session", path="/")
+        return response
 
     @router.post("/api/llm05-admin/login")
     def login(data: AdminLogin, response: Response):
