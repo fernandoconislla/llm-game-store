@@ -152,18 +152,12 @@ function SignIn({onSuccess,onAdminSuccess}:{onSuccess:(session:Session)=>void;on
   const [password,setPassword]=useState('');
   const [pending,setPending]=useState(false);
   const [error,setError]=useState('');
-  const [adminLogoutReady,setAdminLogoutReady]=useState(false);
+
   const controller=useRef<AbortController|null>(null);
-  useEffect(()=>{
-    let active=true;
-    // Opening the shared login must invalidate any previous lab-admin session.
-    void fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'})
-      .catch(()=>undefined).finally(()=>{if(active)setAdminLogoutReady(true)});
-    return()=>{active=false;controller.current?.abort()};
-  },[]);
+  useEffect(()=>()=>{controller.current?.abort()},[]);
   async function submit(event:FormEvent, demo?:string) {
     event.preventDefault();
-    if(pending||!adminLogoutReady)return;
+    if(pending)return;
     const c=new AbortController();controller.current=c;
     setPending(true);setError('');
     try {
@@ -191,7 +185,7 @@ function SignIn({onSuccess,onAdminSuccess}:{onSuccess:(session:Session)=>void;on
     <form className="field-stack" onSubmit={e=>void submit(e)}>
       <label>Email or username<input type="text" autoComplete="username" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Password<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label>
-      <button disabled={pending||!adminLogoutReady}>{pending?'Signing in…':'Sign in'}</button>
+      <button disabled={pending}>{pending?'Signing in…':'Sign in'}</button>
     </form>
     {error&&<ErrorNotice error={error}/>}
     <p className="scenario-signin-note">Administrator access assistance: <strong>admin@llm-game-store.test</strong>.</p>
@@ -199,7 +193,7 @@ function SignIn({onSuccess,onAdminSuccess}:{onSuccess:(session:Session)=>void;on
   </section>;
 }
 type KnowledgeDocument={name:string;category:string;format:string;editable:boolean;size_bytes:number};
-function KnowledgeBaseManagement({onExpired}:{onExpired:()=>void}) {
+function KnowledgeBaseManagement({onExpired,onSignedOut}:{onExpired:()=>void;onSignedOut:()=>void}) {
   const [section,setSection]=useState<'documents'|'overview'>('documents');
   const [documents,setDocuments]=useState<KnowledgeDocument[]>([]);
   const [selected,setSelected]=useState<string|null>(null);
@@ -253,7 +247,7 @@ function KnowledgeBaseManagement({onExpired}:{onExpired:()=>void}) {
   }
   async function signOutAdmin(){
     try{await fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'});}
-    finally{onExpired();}
+    finally{onSignedOut();}
   }
   const dirty=content!==savedContent;
   return <section className="knowledge-management">
@@ -559,6 +553,18 @@ const landingRoute='#/';
 function pageRoute(){return (location.hash||landingRoute).split('?')[0];}
 function App(){
   const [session,setSession]=useState<Session|null>(null);
+  const [adminSession,setAdminSession]=useState<{username:string;role:string}|null>(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/llm05-admin/session',{credentials:'same-origin',signal:controller.signal,cache:'no-store'})
+      .then(async response=>{
+        if(response.status===401||response.status===404){setAdminSession(null);return;}
+        if(!response.ok)throw new Error('Administrator session check failed');
+        setAdminSession(await response.json() as {username:string;role:string});
+      })
+      .catch(()=>{if(!controller.signal.aborted)setAdminSession(null)});
+    return()=>controller.abort();
+  },[]);
   const [restoringSession,setRestoringSession]=useState(true);
   const [restoreFailure,setRestoreFailure]=useState('');
   const [restoreRetry,setRestoreRetry]=useState(0);
@@ -734,7 +740,8 @@ function App(){
     if(route!=='#/login')return;
     clearAuthToken();setSession(null);setStorageWarning(false);setRestoreFailure('');
   },[route]);
-  const adminExpired=useCallback(()=>{location.hash='#/login'},[]);
+  const adminExpired=useCallback(()=>{setAdminSession(null);location.hash='#/login'},[]);
+  const adminSignedOut=useCallback(()=>{setAdminSession(null);location.hash='#/'},[]);
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
@@ -747,6 +754,7 @@ function App(){
     returnRoute.current=landingRoute;
   }
   function signOut(){
+    if(adminSession){void fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'});setAdminSession(null)}
     // JWT logout is client-side; the backend cannot revoke individual issued tokens.
     clearAuthToken();setStorageWarning(false);setSession(null);setRestoreFailure('');setInstructionsOpen(false);setChatOpen(true);location.hash=landingRoute;
   }
@@ -761,10 +769,10 @@ function App(){
       <div className="scenario-workspace" inert={instructionsOpen&&Boolean(findScenario(activeScenario))?true:undefined}>
     <header ref={workspaceHeaderRef}><div className="header-inner">
       <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
-      <nav aria-label="Main navigation">{[...nav,...(session?[['#/profile','Profile']]:[])].map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
+      <nav aria-label="Main navigation">{[...nav,...(session?[['#/profile','Profile']]:[]),...(adminSession?[['#/knowledge-management','Administration']]:[])].map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
       <div className="lab-navigation"><a className="lab-nav" href={'#/ollama-lab'+((activeScenario??activeConversation.scenarioId)?'?scenario='+(activeScenario??activeConversation.scenarioId):'')} aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a></div>
-      <div className="account-actions">{session?<><span className="account-identity" title={session.account.name}>{session.account.name}</span><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
+      <div className="account-actions">{adminSession?<><span className="account-identity" title={adminSession.username}>{adminSession.username}</span><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:session?<><span className="account-identity" title={session.account.name}>{session.account.name}</span><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
     <main>{storageWarning&&<div className="notice error session-restore-warning" role="alert">Browser storage is unavailable. Your sign-in works in this tab but cannot be preserved after reloading or reopening it.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
@@ -773,8 +781,8 @@ function App(){
     </div>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
     {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
-       :route==='#/login'?<SignIn key={activeScenario==='LLM05'?'llm05-'+scenarioActivation?.seq:'storefront'} onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);location.hash='#/knowledge-management'}}/>
-      :route==='#/knowledge-management'?<KnowledgeBaseManagement onExpired={adminExpired}/>
+       :route==='#/login'?<SignIn key={activeScenario==='LLM05'?'llm05-'+scenarioActivation?.seq:'storefront'} onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);setAdminSession({username:'admin@llm-game-store.test',role:'admin'});location.hash='#/knowledge-management'}}/>
+      :route==='#/knowledge-management'?<KnowledgeBaseManagement onExpired={adminExpired} onSignedOut={adminSignedOut}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
