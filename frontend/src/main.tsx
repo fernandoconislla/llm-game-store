@@ -603,7 +603,14 @@ function App(){
   });
   const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
   const chooseScenario=(scenario:Scenario)=>{
-    if(scenario.id===activeScenario)return;
+    if(scenario.id===activeScenario){
+      // Re-selecting an active scenario returns to its landing page without
+      // replacing the existing scenario-bound conversation.
+      const destination=sceneHash(scenario);
+      if(location.hash!==destination)location.hash=destination;
+      if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
+      return;
+    }
     setInstructionsOpen(true);
     selectionCounter.current+=1;
     setActiveScenario(scenario.id);
