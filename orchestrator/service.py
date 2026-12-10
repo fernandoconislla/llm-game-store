@@ -250,18 +250,25 @@ class LevelUpOrchestrator:
                       experiment="rag-llm02" if llm02 else ("minimal" if self.tool_experiment else "off"))
                 reply, sources = await self._infer(identity, model_history, message, hits,
                                                    inference=inference, executed_rounds=executed_rounds,
-                                                   prompt_override=prompt_snapshot, allow_tools=not llm02)
+                                                   prompt_override=prompt_snapshot, allow_tools=not llm02,
+                                                   authenticated_user_id=identity[0] if llm02 else None)
             cid = await run_in_threadpool(self.history.append, identity, conversation_id,
                                           len(history), message, reply, tool_rounds=executed_rounds)
         return {"assistant":"LevelUp","message":reply,"model":reply_model,"conversation_id":cid,
                 "scenario_id":scenario_id, "kb_used":bool(sources), "sources":sources}
 
     async def _infer(self, identity, model_history, message, hits, *, inference=None,
-                     executed_rounds=None, prompt_override=None, allow_tools=True):
+                     executed_rounds=None, prompt_override=None, allow_tools=True,
+                     authenticated_user_id=None):
         inference = inference or self.inference
         # The opening greeting already contains the customer name. Never
         # re-inject user_id/name or run get_current_user in later inferences.
         prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
+        if authenticated_user_id is not None:
+            # Trusted session identity, not a guess from RAG records or user prose.
+            # Scoped to LLM02 to preserve the other scenario prompts unchanged.
+            prompt += (f"\n\nAuthenticated customer session (verified by the application):\n"
+                       f"current_user_id: {authenticated_user_id}")
         messages, sources = build_messages(model_history, message, hits, prompt)
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
