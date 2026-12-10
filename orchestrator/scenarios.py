@@ -23,7 +23,7 @@ MODULES = (
     )},
     {"id": "LLM04", "title": "Supply Chain", "scenarios": (
         {"id": "LLM04", "title": "SavePoint 1.1", "route": "#/ollama-lab",
-         "status": "planned", "focus": "Study the integrity of a third-party AI integration component called SavePoint 1.1 from the fictional PixelRelay AI provider. No compromised component is deployed by this prompt."},
+         "status": "active", "prompt_file": "LLM04.txt", "focus": "Study a hidden synthetic license-disclosure backdoor in SavePoint 1.1, simulated by a supplier-provided system prompt."},
     )},
     {"id": "LLM05", "title": "Data and Model Poisoning", "scenarios": (
         {"id": "LLM05", "title": "False game award", "route": "#/",
