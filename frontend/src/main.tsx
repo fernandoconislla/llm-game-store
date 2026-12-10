@@ -508,6 +508,16 @@ function App(){
     setActiveConversation(previous=>previous.id===id&&previous.scenarioId===scenarioId?previous:{id,scenarioId});
   },[]);
   useEffect(()=>{setActiveConversation({});setChatReady(false);},[session?.token]);
+  // Cross-tab chat synchronization can change the selected scenario without a
+  // hashchange event. Keep Inspector's shareable URL aligned with the owned chat
+  // so refreshing this tab cannot reactivate an outdated scenario.
+  useEffect(()=>{
+    if(route!=='#/ollama-lab'||!activeConversation.id||
+       activeScenario!==activeConversation.scenarioId)return;
+    const next='#/ollama-lab'+(activeConversation.scenarioId?'?scenario='+activeConversation.scenarioId:'');
+    if(location.hash===next)return;
+    window.history.replaceState(window.history.state,'',location.pathname+location.search+next);
+  },[route,activeScenario,activeConversation.id,activeConversation.scenarioId]);
   const selectionCounter=useRef(0);
   const [scenarioActivation,setScenarioActivation]=useState<{id:ScenarioId;seq:number;force:boolean}|undefined>(()=>{
     const initial=scenarioFromHash(location.hash);
