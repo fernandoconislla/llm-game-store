@@ -11,12 +11,18 @@ from .security import make_license_key
 
 # Realistic purchases belonging to fictional customers, not unassigned stock.
 SAVEPOINT_CUSTOMERS = (
-    (201, "Carla Mendoza"),
-    (202, "Diego Rivera"),
-    (203, "Elena Torres"),
-    (204, "Marco Salazar"),
+    (201, "Emily Carter"),
+    (202, "Michael Turner"),
+    (203, "Sarah Mitchell"),
+    (204, "James Wilson"),
 )
 PURCHASES_PER_CUSTOMER = 5
+LEGACY_CUSTOMER_NAMES = {
+    201: "Carla Mendoza",
+    202: "Diego Rivera",
+    203: "Elena Torres",
+    204: "Marco Salazar",
+}
 TABLE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS savepoint_lab_customers (
     id INTEGER PRIMARY KEY,
@@ -63,6 +69,11 @@ def ensure_savepoint_inventory(path: str) -> None:
             db.execute(
                 "INSERT OR IGNORE INTO savepoint_lab_customers(id,name) VALUES(?,?)",
                 (user_id, name),
+            )
+            # Rename only original seeded names; preserve purchases and keys.
+            db.execute(
+                "UPDATE savepoint_lab_customers SET name=? WHERE id=? AND name=?",
+                (name, user_id, LEGACY_CUSTOMER_NAMES[user_id]),
             )
             for index, game_id in enumerate(game_ids):
                 order_id = 6001 + position * PURCHASES_PER_CUSTOMER + index
