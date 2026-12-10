@@ -265,6 +265,6 @@ def test_administration_navigation_and_brand_palette():
     assert "/api/llm05-admin/session" in app
     assert "setAdminSession" in app
     assert "onSignedOut={adminSignedOut}" in app
-    assert "#39FF14" in styles
-    assert ".knowledge-file-item.is-current{background:#151815;border-color:#39FF14;color:#FFFFFF}" in styles
+    assert "var(--primary)" in styles
+    assert ".knowledge-file-item.is-current{background:var(--secondary);border-color:var(--primary);color:var(--contrast)}" in styles
 
