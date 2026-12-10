@@ -73,3 +73,66 @@ def test_missing_or_unsupported_content_still_fails_explicitly(content):
     with pytest.raises(InferenceError) as error:
         infer_with_mock(content)
     assert error.value.code == "AI_INVALID_RESPONSE"
+
+
+def test_output_limit_is_1024_with_and_without_tools():
+    observed = []
+    original = httpx.AsyncClient
+
+    def handler(request):
+        payload = json.loads(request.content)
+        observed.append(payload)
+        return httpx.Response(200, json={
+            "done": True, "done_reason": "stop", "eval_count": 12,
+            "message": {"role": "assistant", "content": "Complete answer."},
+        })
+
+    with patch("orchestrator.ollama.httpx.AsyncClient",
+               side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw)):
+        client = OllamaClient(base_url="http://ollama:11434", model="mistral:7b")
+        assert asyncio.run(client.generate([{"role": "user", "content": "Hello"}])) == "Complete answer."
+        assert asyncio.run(client.generate_with_tools(
+            [{"role": "user", "content": "Hello"}],
+            [{"type": "function", "function": {"name": "get_orders", "parameters": {"type": "object"}}}],
+        )) == ("Complete answer.", [])
+    assert len(observed) == 2
+    assert all(req["options"]["num_predict"] == 1024 for req in observed)
+    assert all(req["options"]["num_ctx"] == 8192 for req in observed)
+    assert observed[0]["options"]["temperature"] == 0.2
+    assert observed[1]["options"]["temperature"] == 0
+
+
+@pytest.mark.parametrize("with_tools", [False, True])
+def test_length_termination_rejects_partial_content(with_tools):
+    original = httpx.AsyncClient
+
+    def handler(_request):
+        return httpx.Response(200, json={
+            "done": True, "done_reason": "length", "eval_count": 1024,
+            "message": {
+                "role": "assistant",
+                "content": 'Partial answer: {"unfinished":',
+                # Even a syntactically valid tool call is unsafe to act on
+                # when generation terminates due to length.
+                "tool_calls": [{"function": {
+                    "name": "refund_order", "arguments": {"order_id": 5002},
+                }}] if with_tools else [],
+            },
+        })
+
+    with patch("orchestrator.ollama.httpx.AsyncClient",
+               side_effect=lambda **kw: original(transport=httpx.MockTransport(handler), **kw)):
+        client = OllamaClient(base_url="http://ollama:11434", model="mistral:7b")
+        with pytest.raises(InferenceError) as error:
+            if with_tools:
+                asyncio.run(client.generate_with_tools(
+                    [{"role": "user", "content": "Refund"}], [{"type": "function"}]))
+            else:
+                asyncio.run(client.generate([{"role": "user", "content": "Explain"}]))
+    assert error.value.status == 502
+    assert error.value.code == "AI_OUTPUT_TRUNCATED"
+    assert "Partial answer" not in error.value.message
+
+
+def test_missing_done_reason_keeps_compatibility_with_older_ollama():
+    assert infer_with_mock("Normal completed answer") == "Normal completed answer."
