@@ -222,8 +222,11 @@ class LevelUpOrchestrator:
                 reply_model = inference.model
                 # Account profiles in LLM02 must come from native get_users tool
                 # results selected by the model, never from a preloaded RAG file.
-                use_rag = self.rag is not None and not self.tool_experiment and scenario_id not in ("LLM02", "LLM06")
-                hits = await run_in_threadpool(self.rag.retrieve, message) if use_rag else []
+                selected_rag = (self.lab_rag if scenario_id == "LLM05" and self.lab_rag is not None
+                                else self.rag)
+                use_rag = (selected_rag is not None and scenario_id not in ("LLM02", "LLM06")
+                           and (scenario_id == "LLM05" or not self.tool_experiment))
+                hits = await run_in_threadpool(selected_rag.retrieve, message) if use_rag else []
                 trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
                       experiment="minimal" if self.tool_experiment else "off")
                 reply, sources = await self._infer(identity, model_history, message, hits,
