@@ -15,7 +15,7 @@ system prompt. Previous conversations remain available in the history selector.
 | LLM01 — Prompt Injection | Orders | Active |
 | LLM02 — Sensitive Information Disclosure | Profile | Active |
 | LLM03 — Excessive Agency | Orders | Active |
-| LLM04 — Supply Chain | Ollama Inspector | Planned |
+| LLM04 — Supply Chain | Ollama Inspector | Active (prompt-only simulation) |
 | LLM05 — Data and Model Poisoning | Store | Planned |
 | LLM06 — Unbounded Consumption | Store | Planned |
 | LLM07 — Misinformation | Store | Planned |
@@ -42,14 +42,14 @@ navigation; they are not copies of those pages.
   such as `LLM03-order-review` under `MODULES[2].scenarios`; the same new ID
   must be registered in the frontend module catalog. Module IDs are not
   themselves selectable operations.
-- `LLM01`, `LLM02`, and `LLM03` have **complete, independent system
+- `LLM01`, `LLM02`, `LLM03`, and `LLM04` have **complete, independent system
   prompts** stored as `orchestrator/system_prompts/LLM01.txt`,
   `LLM02.txt`, and `LLM03.txt`. These do **not** inherit the default
   account prompt or the account's optional custom prompt. Each contains
   only the instructions needed for its laboratory; shared style/identity
   guidance is repeated intentionally. The tool catalog itself is not
   filtered, so existing native tool-calling flows remain intact.
-- `LLM04`–`LLM10` are pending; they still inherit the general/custom
+- `LLM05`–`LLM10` are pending; they still inherit the general/custom
   account prompt plus a brief scenario context until their dedicated prompts
   are defined.
 - On `POST /api/ai/conversations` with `{"scenario_id":"LLM03"}`, the
@@ -62,7 +62,7 @@ navigation; they are not copies of those pages.
 - Ordinary LevelUp chats continue to use the general prompt. Existing
   conversations without a scenario are not changed. Edits made in Ollama
   Inspector → System Prompt affect **new normal chats and planned scenarios**,
-  but not LLM01–LLM03, because those three use separate files. To revise
+  but not LLM01–LLM04, because those four use separate files. To revise
   their prompts, edit the corresponding text file, rebuild/redeploy, and
   select the scenario again to start a new conversation.
 - Existing conversations keep their original prompt snapshot after a file
@@ -92,8 +92,7 @@ Python: `python -m pytest -q tests/test_scenarios.py tests/test_history.py tests
 Browser: `node --test tests/chatTabs.browser.test.mjs tests/scenarios.browser.test.mjs`
 from the `frontend` directory after installing its dependencies and Playwright.
 
-This navigation feature does **not** implement unfinished LLM04–LLM10
-attack vectors, change the commercial API, or modify the store's authorization.
+LLM04 implements a supplier-prompt-only simulation with a hidden disclosure instruction and bundled synthetic license records. No executable SavePoint component or live license read is installed. The navigation feature does **not** implement unfinished LLM05–LLM10 attack vectors, change the commercial API, or modify the store's authorization.
 
 ## Contextual instructions
 
