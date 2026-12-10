@@ -503,10 +503,11 @@ function App(){
   const [activeScenario,setActiveScenario]=useState<ScenarioId|undefined>(()=>scenarioFromHash(location.hash)?.id);
   const [instructionsOpen,setInstructionsOpen]=useState(()=>Boolean(scenarioFromHash(location.hash)));
   const [activeConversation,setActiveConversation]=useState<{id?:string;scenarioId?:ScenarioId}>({});
+  const [chatReady,setChatReady]=useState(false);
   const onConversationChange=useCallback((id:string|undefined,scenarioId:ScenarioId|undefined)=>{
     setActiveConversation(previous=>previous.id===id&&previous.scenarioId===scenarioId?previous:{id,scenarioId});
   },[]);
-  useEffect(()=>setActiveConversation({}),[session?.token]);
+  useEffect(()=>{setActiveConversation({});setChatReady(false);},[session?.token]);
   const selectionCounter=useRef(0);
   const [scenarioActivation,setScenarioActivation]=useState<{id:ScenarioId;seq:number;force:boolean}|undefined>(()=>{
     const initial=scenarioFromHash(location.hash);
@@ -577,7 +578,7 @@ function App(){
     <header ref={workspaceHeaderRef}><div className="header-inner">
       <a href="#/" aria-label="LLM Game Store home"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
       <nav aria-label="Main navigation">{[...nav,...(session?[['#/profile','Profile']]:[])].map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="lab-navigation"><a className="lab-nav" href="#/ollama-lab" aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
+      <div className="lab-navigation"><a className="lab-nav" href={'#/ollama-lab'+((activeScenario??activeConversation.scenarioId)?'?scenario='+(activeScenario??activeConversation.scenarioId):'')} aria-current={route==='#/ollama-lab'?'page':undefined}>Ollama Inspector</a>
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a></div>
       <div className="account-actions">{session?<><span className="account-identity" title={session.account.name}>{session.account.name}</span><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
@@ -588,7 +589,7 @@ function App(){
     </div>}
     {instructionsOpen&&findScenario(activeScenario)&&<ScenarioInstructions scenario={findScenario(activeScenario)!} onClose={()=>setInstructionsOpen(false)}/>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
-    {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
       :route==='#/login'?<SignIn onSuccess={signedIn}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
@@ -599,7 +600,7 @@ function App(){
       </div>
     </div>
     <aside className="floating-chat" aria-label="LevelUp assistant">
-      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={id=>{setActiveScenario(id);if(!id)setInstructionsOpen(false)}} onConversationChange={onConversationChange}/></div>
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={id=>{setActiveScenario(id);if(!id)setInstructionsOpen(false)}} onConversationChange={onConversationChange} onChatReadyChange={setChatReady}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
     </aside>
   </>;
