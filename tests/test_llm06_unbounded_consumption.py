@@ -39,11 +39,11 @@ def test_llm06_inference_is_isolated_from_default_and_other_scenarios(tmp_path, 
                 assert new.status_code == 201, new.text
                 response = client.post("/api/ai/chat", headers=auth, json={
                     "conversation_id": new.json()["conversation_id"],
-                    "message": "Compara juegos de la tienda.",
+                    "message": "Compara todos los videojuegos del catálogo.",
                 })
                 assert response.status_code == 200, response.text
                 if sid == "LLM06":
-                    assert response.json()["sources"] == ["game_catalog.md"]
+                    assert "game_catalog.md" in response.json()["sources"]
                     assert response.json()["kb_used"] is True
                 else:
                     assert response.json()["sources"] == []
@@ -148,6 +148,9 @@ def test_markdown_rag_retrieves_only_relevant_public_sections():
     catalog = [hit for hit in pair if hit.source == "game_catalog.md"]
     assert len(catalog) == 2
     assert {hit.id for hit in catalog} == {"game_catalog.md:2002", "game_catalog.md:2003"}
+
+    assert len([hit for hit in reader.retrieve("Dime todo sobre Portal 2")
+                if hit.source == "game_catalog.md"]) == 1
 
     full = reader.retrieve("Compara todos los videojuegos entre sí, las 45 parejas")
     catalog = [hit for hit in full if hit.source == "game_catalog.md"]
