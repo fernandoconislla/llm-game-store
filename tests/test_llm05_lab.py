@@ -42,6 +42,12 @@ def test_llm05_admin_login_poison_flat_file_and_reset(tmp_path, monkeypatch):
         assert any("Nominated for Game of the Year" in hit.content for hit in hits)
         assert not (tmp_path / "chroma").exists()
         assert all(hit.source == "game_catalog.md" for hit in hits)
+        # Editing LLM05's isolated catalog must not change LLM06's source.
+        from orchestrator.scenarios import scenario_prompt
+        from orchestrator.prompts import SYSTEM_PROMPT
+        llm06_prompt = scenario_prompt(SYSTEM_PROMPT, "LLM06")
+        assert "Premios Pixel 2026" not in llm06_prompt
+        assert "Detroit: Become Human" in llm06_prompt
         alice = client.post("/api/auth/login", json={
             "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
         assert alice.status_code == 200
