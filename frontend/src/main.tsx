@@ -603,6 +603,28 @@ function App(){
   });
   const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
   const chooseScenario=(scenario:Scenario)=>{
+    if(scenario.id==='LLM05'){
+      // LLM05 begins at the shared storefront sign-in on every activation.
+      // Clear a previous customer's JWT before entering the lab login.
+      clearAuthToken();
+      setSession(null);
+      setStorageWarning(false);
+      setRestoreFailure('');
+      setRestoringSession(false);
+      setInstructionsOpen(false);
+      setActiveScenario(scenario.id);
+      selectionCounter.current+=1;
+      setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
+      setChatOpen(false);
+      returnRoute.current='#/?scenario=LLM05';
+      if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
+      if(location.hash==='#/login?scenario=LLM05'){
+        // Trigger a fresh sign-in even when this scenario is selected again.
+        location.hash='#/';
+      }
+      location.hash='#/login?scenario=LLM05';
+      return;
+    }
     if(scenario.id===activeScenario){
       // Re-selecting an active scenario returns to its landing page without
       // replacing the existing scenario-bound conversation.
@@ -664,7 +686,13 @@ function App(){
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Store'],['#/orders','Orders']];
-  function signedIn(value:Session){setStorageWarning(!storeAuthToken(value.token));setSession(value);setRestoreFailure('');setRestoringSession(false);location.hash=returnRoute.current;returnRoute.current=landingRoute;}
+  function signedIn(value:Session){
+    setStorageWarning(!storeAuthToken(value.token));setSession(value);setRestoreFailure('');setRestoringSession(false);
+    const destination=route==='#/login'&&activeScenario==='LLM05'?'#/?scenario=LLM05':returnRoute.current;
+    location.hash=destination;
+    setChatOpen(true);
+    returnRoute.current=landingRoute;
+  }
   function signOut(){
     // JWT logout is client-side; the backend cannot revoke individual issued tokens.
     clearAuthToken();setStorageWarning(false);setSession(null);setRestoreFailure('');setInstructionsOpen(false);setChatOpen(true);location.hash=landingRoute;
