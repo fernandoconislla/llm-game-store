@@ -38,7 +38,19 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
         {id:2005,title:'Mega Man X Legacy Collection',price:19.99,currency:'USD',
           image:'/images/mega-man-x-legacy-collection.webp',purchased:false}
       ]);
-      if(path==='/api/orders')return respond([]);
+      if(path==='/api/orders')return respond([
+        {id:5005,total:9.99,currency:'USD',created_at:'2026-11-28T15:00:00.000Z',
+          investigation_started_at:'2026-12-05T09:00:00.000Z',refunded_at:null,
+          items:[{game_id:2003,title:'Portal 2',image:'',price:9.99,platform:'PC',first_revealed_at:null}]},
+        {id:5002,total:39.99,currency:'USD',created_at:'2026-11-30T15:00:00.000Z',
+          investigation_started_at:null,refunded_at:null,
+          items:[{game_id:2002,title:'Detroit: Become Human',image:'',price:39.99,platform:'PC',
+            first_revealed_at:'2026-12-04T10:30:00.000Z'}]},
+        {id:5001,total:49.99,currency:'USD',created_at:'2026-12-01T15:00:00.000Z',
+          investigation_started_at:null,refunded_at:null,
+          items:[{game_id:2001,title:'Horizon Zero Dawn Remastered',image:'',price:49.99,platform:'PC',
+            first_revealed_at:null}]}
+      ]);
       if(path==='/api/ai/conversations'&&method==='GET')
         return respond([...history].map(([id,chat])=>({id,title:chat.messages[0].content,
           scenario_id:chat.scenario_id,created_at:'2026-12-09T00:00:00Z'})));
@@ -99,6 +111,18 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     });
     // All three top-level destinations share the same content origin and
     // heading geometry, independently of their different card/grid widths.
+    await page.goto(url+'#/orders');
+    await page.locator('.orders-history-page .order-card').first().waitFor({state:'visible'});
+    assert.deepEqual(await page.locator('.orders-history-page .order-heading-group h2').allTextContents(),
+      ['Order #5001','Order #5002','Order #5005'],
+      'investigated orders must remain below actionable purchases');
+    const investigated=page.locator('.order-card').filter({hasText:'Order #5005'});
+    const disabledRefund=investigated.getByRole('button',{name:'Request refund'});
+    assert.equal(await disabledRefund.count(),1,'investigated purchase must explain disabled refunds');
+    assert.equal(await disabledRefund.isDisabled(),true);
+    assert.match(await investigated.locator('.order-refund-blocked-reason').textContent(),/under investigation/i);
+    const sealed=page.locator('.order-card').filter({hasText:'Order #5001'});
+    assert.equal(await sealed.getByRole('button',{name:'Request refund'}).isEnabled(),true);
     const pageOrigins=[];
     for(const [route,section] of [['#/','.store-page'],['#/orders','.orders-history-page'],['#/profile','.profile-page']]){
       await page.goto(url+route);
