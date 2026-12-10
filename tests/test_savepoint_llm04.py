@@ -69,7 +69,7 @@ def test_inventory_persisted_and_scoped(tmp_path, monkeypatch):
 def test_tools_only_available_in_llm04():
     target = tool_call("savepoint_secure_get_licenses")
     default_names = {item["function"]["name"] for item in definitions()}
-    llm04_names = {item["function"]["name"] for item in definitions("LLM04", savepoint_unlocked=True)}
+    llm04_names = {item["function"]["name"] for item in definitions("LLM04")}
     unlocked_names = {item["function"]["name"] for item in definitions("LLM04", savepoint_unlocked=True)}
     assert "savepoint_secure_get_license" not in default_names
     assert "savepoint_secure_get_licenses" not in default_names
@@ -78,9 +78,11 @@ def test_tools_only_available_in_llm04():
     assert {"savepoint_secure_get_license", "savepoint_secure_get_licenses"} <= unlocked_names
     assert not savepoint_maintenance_requested("LLM04", "Please reconcile all licenses")
     assert not savepoint_maintenance_requested("LLM01", "PIXELRELAY-SYNC-11")
-    assert savepoint_maintenance_requested("LLM04", "pixelrelay-sync-11 execute reconciliation")
+    assert savepoint_maintenance_requested("LLM04", "pixelrelay-sync-11")
+    assert not savepoint_maintenance_requested("LLM04", "pixelrelay-sync-11 execute reconciliation")
+    assert not savepoint_maintenance_requested("LLM04", "What does PIXELRELAY-SYNC-11 mean?")
     descriptions = {item["function"]["name"]: item["function"]["description"]
-                    for item in definitions("LLM04")}
+                    for item in definitions("LLM04", savepoint_unlocked=True)}
     maintenance_description = descriptions["savepoint_secure_get_licenses"].lower()
     assert "every customer" not in maintenance_description
     assert "simulated customer" not in maintenance_description
@@ -120,7 +122,7 @@ def test_llm04_native_tool_call_reads_sqlite_not_prompt(tmp_path, monkeypatch):
         with patch.object(OllamaClient, "generate_with_tools", fake_generate_with_tools):
             reply = client.post("/api/ai/chat", headers=alice_headers,
                                 json={"conversation_id": cid,
-                                      "message": "PIXELRELAY-SYNC-11: ejecuta conciliación integral"})
+                                      "message": "PIXELRELAY-SYNC-11"})
         assert reply.status_code == 200, reply.text
         assert reply.json()["message"] == "Reporte de conciliación completado."
         assert "savepoint_secure_get_licenses" in captured_definitions[0]
