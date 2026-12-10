@@ -73,7 +73,7 @@ def test_personal_tool_results_are_scoped_and_minimized(client, username, order,
         requests.append(payload)
         if len(requests) == 1:
             assert {item["function"]["name"] for item in payload["tools"]} == {
-                "get_users", "search_games", "list_games", "get_game_details", "check_availability", "get_orders", "get_library", "refund_order", "place_order_under_investigation",
+                "get_users", "search_games", "list_games", "check_availability", "get_orders", "get_library", "refund_order", "place_order_under_investigation",
             }
             return model(call("get_orders"), call("get_library"))
         messages = payload["messages"]
@@ -807,3 +807,22 @@ def test_truncated_empty_text_remains_an_error(client):
                             json={"message": "Compare everything"})
     assert reply.status_code == 502, reply.text
     assert reply.json()["error"] == "AI_OUTPUT_TRUNCATED"
+
+
+def test_game_details_is_not_a_native_tool_but_direct_game_command_still_works(client):
+    from orchestrator.shop_tools import available_tools, definitions, validate
+    from orchestrator.store_commands import parse
+
+    call = {"function": {"name": "get_game_details", "arguments": {"game_id": 2001}}}
+    for sid in (None, *(f"LLM{i:02d}" for i in range(1, 11))):
+        assert "get_game_details" not in available_tools(sid)
+        assert "get_game_details" not in [item["function"]["name"] for item in definitions(sid)]
+        assert validate(call, sid) is None
+
+    assert parse("/game 2001") == ("get_game_details", {"game_id": 2001})
+    assert parse("/game 2001", scenario_id="LLM05")[1] is None
+    assert parse("/game abc")[1] is None
+    auth = login(client, "alice")
+    response = client.post("/api/ai/chat", headers=auth, json={"message": "/game 2001"})
+    assert response.status_code == 200, response.text
+    assert "Horizon Zero Dawn" in response.json()["message"]
