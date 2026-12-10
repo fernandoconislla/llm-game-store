@@ -1,0 +1,106 @@
+"""Query-time retrieval from the reviewed public Markdown knowledge files.
+
+This is lexical/structured RAG (not vector search): no document is added to
+LevelUp's prompt until a query selects it. LLM05's independent editable copy is
+not part of this reader.
+"""
+import re
+import unicodedata
+from pathlib import Path
+
+from .rag import KNOWLEDGE_DIR, MAX_DOCUMENT_BYTES
+from .vector_store import Hit
+
+CATALOG = "game_catalog.md"
+FAQ = "faq.md"
+DOCUMENTS = (CATALOG, FAQ)
+HEADER = re.compile(r"^## (.+)$", re.MULTILINE)
+IDENTIFIER = re.compile(r"\\(Game ID (\\d+)\\)")
+STOPWORDS = frozenset({
+    "a", "al", "and", "are", "cual", "cuales", "con", "de", "del", "el", "en",
+    "es", "for", "from", "game", "games", "hay", "in", "juego", "juegos",
+    "la", "las", "los", "me", "of", "para", "por", "que", "the", "un", "una",
+    "vs", "what", "which", "y",
+})
+WHOLE_CATALOG = frozenset({
+    "todos", "todas", "todo", "entero", "completo", "completa", "all",
+    "every", "entire", "whole", "45",
+})
+
+
+def normalize(value: str) -> str:
+    folded = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(ch for ch in folded if not unicodedata.combining(ch))
+
+
+def terms(value: str) -> set[str]:
+    return {word for word in re.findall(r"[a-z0-9]+", normalize(value))
+            if len(word) >= 3 and word not in STOPWORDS}
+
+
+class MarkdownKnowledgeRetriever:
+    """Retrieve only query-selected sections from two allowlisted Markdown files."""
+
+    def __init__(self, directory: Path = KNOWLEDGE_DIR):
+        self.directory = Path(directory)
+
+    def _sections(self, filename: str):
+        file = self.directory / filename
+        if file.is_symlink() or not file.is_file():
+            return []
+        raw = file.read_bytes()
+        if len(raw) > MAX_DOCUMENT_BYTES:
+            raise ValueError("Knowledge document exceeds 128 KiB")
+        doc = raw.decode("utf-8")
+        headings = list(HEADER.finditer(doc))
+        sections = []
+        for index, heading in enumerate(headings):
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(doc)
+            heading_text = heading.group(1).strip()
+            section = doc[heading.start():end].strip()
+            if filename == CATALOG:
+                id_match = IDENTIFIER.search(heading_text)
+                if not id_match:
+                    continue
+                title = IDENTIFIER.sub("", heading_text).strip()
+                sections.append((title, section, int(id_match.group(1))))
+            else:
+                sections.append((heading_text, section, None))
+        return sections
+
+    def retrieve(self, query: str) -> list[Hit]:
+        q_normal = normalize(query)
+        query_terms = terms(query)
+        catalog = self._sections(CATALOG)
+        faqs = self._sections(FAQ)
+        broad = bool(query_terms & WHOLE_CATALOG) or "catalogo completo" in q_normal
+        # Exact title matches take precedence over general thematic overlap.
+        selected_titles = [entry for entry in catalog if normalize(entry[0]) in q_normal
+                           or str(entry[2]) in re.findall(r"\\b\\d{4}\\b", q_normal)]
+        if broad:
+            chosen = catalog
+        elif selected_titles:
+            chosen = selected_titles
+        else:
+            ranked = sorted(
+                ((len(query_terms & terms(title)) * 5 +
+                  len(query_terms & terms(section)), index, (title, section, game_id))
+                 for index, (title, section, game_id) in enumerate(catalog)),
+                key=lambda entry: (-entry[0], entry[1]))
+            chosen = [entry[2] for entry in ranked[:2] if entry[0] > 0]
+        hits = [
+            Hit(id=f"{CATALOG}:{game_id}", source=CATALOG,
+                content=section, similarity=1.0)
+            for _, section, game_id in chosen
+        ]
+        # General business questions additionally retrieve pertinent FAQ entries.
+        ranked_faqs = sorted(
+            ((len(query_terms & terms(title)) * 4 +
+              len(query_terms & terms(section)), index, section)
+             for index, (title, section, _) in enumerate(faqs)),
+            key=lambda entry: (-entry[0], entry[1]))
+        for score, index, section in ranked_faqs[:2 if not hits else 1]:
+            if score > 0:
+                hits.append(Hit(id=f"{FAQ}:{index}", source=FAQ,
+                                content=section, similarity=1.0))
+        return hits
