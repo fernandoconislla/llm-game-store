@@ -5,7 +5,7 @@ type Exchange = {
   method?:string; path?:string; request?:unknown; response?:unknown; status?:number; error?:string;
 };
 type Trace = { id:string; timestamp:string; exchanges:Exchange[] };
-type Props = { token?:string; onExpired:()=>void; conversationId?:string; activeScenarioId?:string; conversationScenarioId?:string };
+type Props = { token?:string; onExpired:()=>void; conversationId?:string; activeScenarioId?:string; conversationScenarioId?:string; chatReady?:boolean };
 function exampleBody(model:string):string {
   return JSON.stringify({
     model,
@@ -20,9 +20,14 @@ function exampleBody(model:string):string {
 function formatted(value:unknown):string {
   return value===undefined?'No response yet.':JSON.stringify(value,null,2);
 }
-export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conversationScenarioId}:Props) {
+export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conversationScenarioId,chatReady=false}:Props) {
   const authenticated=Boolean(token);
-  const promptPending=Boolean(activeScenarioId)&&(!conversationId||conversationScenarioId!==activeScenarioId);
+  // A selected scenario is authoritative even while its new chat is starting.
+  // Do not fall back to the general editor while restoring the active chat.
+  const selectedScenarioId=activeScenarioId??conversationScenarioId;
+  const matchingConversationId=conversationId&&(!selectedScenarioId||conversationScenarioId===selectedScenarioId)
+    ? conversationId : undefined;
+  const promptPending=authenticated&&!chatReady&&!selectedScenarioId;
   const [tab,setTab]=useState<'repeater'|'trace'|'prompt'>('repeater');
   const [body,setBody]=useState('');
   const [configuredModel,setConfiguredModel]=useState('');
@@ -41,6 +46,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
   const [savedPrompt,setSavedPrompt]=useState('');
   const [promptSource,setPromptSource]=useState<'default'|'custom'|'scenario'>('default');
   const [promptScenarioId,setPromptScenarioId]=useState<string|null>(null);
+  const [promptOrigin,setPromptOrigin]=useState<'general'|'definition'|'snapshot'>('general');
   const promptRequest=useRef<AbortController|null>(null);
   const [promptBusy,setPromptBusy]=useState(false);
   const [promptNotice,setPromptNotice]=useState('');
@@ -93,14 +99,20 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
     setPromptBusy(true);setError('');setPromptNotice('');
     setPromptText('');setSavedPrompt('');setPromptScenarioId(null);
     try{
+      const parameters=new URLSearchParams();
+      if(matchingConversationId)parameters.set('conversation_id',matchingConversationId);
+      if(selectedScenarioId)parameters.set('scenario_id',selectedScenarioId);
       const endpoint='/api/ai/debug/system-prompt'+
-        (conversationId?'?conversation_id='+encodeURIComponent(conversationId):'');
-      const data=await request<{content:string;source:'default'|'custom'|'scenario';scenario_id:string|null}>(endpoint,{
+        (parameters.size?'?'+parameters.toString():'');
+      const data=await request<{content:string;source:'default'|'custom'|'scenario';scenario_id?:string|null;prompt_origin?:'general'|'definition'|'snapshot'}>(endpoint,{
         token,signal:controller.signal
       });
       if(controller.signal.aborted)return;
+      if(selectedScenarioId&&(data.source!=='scenario'||data.scenario_id!==selectedScenarioId))
+        throw new Error('The Inspector returned a prompt for a different scenario.');
       setPromptText(data.content);setSavedPrompt(data.content);
       setPromptSource(data.source);setPromptScenarioId(data.scenario_id??null);
+      setPromptOrigin(data.prompt_origin??'general');
     }catch(e){
       if(controller.signal.aborted)return;
       if(e instanceof ApiError&&e.status===401)onExpired();
@@ -115,7 +127,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
   useEffect(()=>{
     if(tab==='prompt')void loadPrompt();
     return()=>{promptRequest.current?.abort();};
-  },[tab,authenticated,token,conversationId,activeScenarioId,conversationScenarioId]);
+  },[tab,authenticated,token,matchingConversationId,selectedScenarioId,promptPending]);
   async function changePrompt(restore:boolean){
     if(!authenticated||promptBusy||promptSource==='scenario')return;
     if(restore&&!window.confirm('Restore the default LevelUp system prompt for this account?'))return;
@@ -199,9 +211,11 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       <button type="button" role="tab" aria-selected={tab==='prompt'} className={tab==='prompt'?'active':'secondary'} onClick={()=>{setTab('prompt');setError('');setCopied('')}}>System Prompt</button>
     </div>
     {error&&<p className="notice error" role="alert">{error}</p>}
-    {tab==='prompt'?!authenticated?<p className="notice">Sign in to inspect LevelUp's current system prompt.</p>:promptPending?<p className="notice" role="status">Starting the selected scenario conversation. Its system prompt will appear here as soon as the conversation is ready.</p>:<div className="ollama-lab-pane ollama-lab-prompt-pane">
+    {tab==='prompt'?!authenticated?<p className="notice">Sign in to inspect LevelUp's current system prompt.</p>:promptPending?<p className="notice" role="status">Restoring the active LevelUp conversation before showing its system prompt.</p>:<div className="ollama-lab-pane ollama-lab-prompt-pane">
       <div className="ollama-lab-pane-heading"><h2>LevelUp System Prompt</h2><span>{promptBusy?'LOADING':promptSource==='scenario'?'SCENARIO '+(promptScenarioId||''):promptSource==='custom'?'CUSTOM':'DEFAULT'}</span></div>
-      <p className="ollama-lab-note">{promptSource==='scenario'?'Exact system prompt snapshot used by the selected LevelUp conversation. Read-only: changing the global prompt does not change this scenario.':'Account prompt for normal LevelUp conversations. Changes here do not affect scenario prompt snapshots.'}</p>
+      <p className="ollama-lab-note">{promptSource==='scenario'
+        ?(promptOrigin==='definition'?'Scenario prompt definition. The Inspector will load the exact immutable snapshot once the new conversation is ready. Read-only.':'Immutable system prompt snapshot for the active LevelUp scenario conversation. Read-only.')
+        :'Account prompt for normal LevelUp conversations. Changes here do not affect scenario prompt snapshots.'}</p>
       <label htmlFor="levelup-system-prompt">System prompt</label>
       <textarea id="levelup-system-prompt" spellCheck={false} value={promptText} disabled={promptBusy} readOnly={promptSource==='scenario'} onChange={e=>{setPromptText(e.target.value);setPromptNotice('')}} rows={14}/>
       <div className="actions">
