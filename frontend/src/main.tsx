@@ -147,19 +147,39 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       {error&&<ErrorNotice error={error}/>}
     </div></section>}</Resource></>;
 }
-function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
+function SignIn({onSuccess,onAdminSuccess}:{onSuccess:(session:Session)=>void;onAdminSuccess:()=>void}) {
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
   const [pending,setPending]=useState(false);
   const [error,setError]=useState('');
-  useEffect(()=>()=>{controller.current?.abort()},[]);
+  const [adminLogoutReady,setAdminLogoutReady]=useState(false);
   const controller=useRef<AbortController|null>(null);
+  useEffect(()=>{
+    let active=true;
+    // Opening the shared login must invalidate any previous lab-admin session.
+    void fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'})
+      .catch(()=>undefined).finally(()=>{if(active)setAdminLogoutReady(true)});
+    return()=>{active=false;controller.current?.abort()};
+  },[]);
   async function submit(event:FormEvent, demo?:string) {
     event.preventDefault();
-    if(pending)return;
+    if(pending||!adminLogoutReady)return;
     const c=new AbortController();controller.current=c;
     setPending(true);setError('');
     try {
+      if(!demo){
+        // The same storefront login accepts both customer and training-admin
+        // credentials. Admin authentication uses its own isolated lab database.
+        const adminResponse=await fetch('/api/llm05-admin/login',{
+          method:'POST',credentials:'same-origin',signal:c.signal,
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({username:email,password}),
+        });
+        if(adminResponse.ok){if(!c.signal.aborted)onAdminSuccess();return;}
+        if(![400,401,404,422].includes(adminResponse.status)){
+          throw new Error('Administrator sign-in is temporarily unavailable.');
+        }
+      }
       const login=await request<{token:string;token_type:string;expires_in:number}>('/api/auth/login',{signal:c.signal,body:{email:demo??email,password:demo?'LLMGameStoreDemo!':password}});
       if(!login.token||login.token_type.toLowerCase()!=='bearer')throw new Error('Invalid authentication response.');
       const account=await request<Account>('/api/me',{token:login.token,signal:c.signal});
@@ -169,12 +189,70 @@ function SignIn({onSuccess}:{onSuccess:(session:Session)=>void}) {
   }
   return <section className="auth-panel"><span className="eyebrow">YOUR ACCOUNT</span><h1>Sign in</h1><p>Access your purchases, activation keys and LevelUp.</p>
     <form className="field-stack" onSubmit={e=>void submit(e)}>
-      <label>Email<input type="email" autoComplete="username" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      <label>Email or username<input type="text" autoComplete="username" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Password<input type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label>
-      <button disabled={pending}>{pending?'Signing in…':'Sign in'}</button>
+      <button disabled={pending||!adminLogoutReady}>{pending?'Signing in…':'Sign in'}</button>
     </form>
     {error&&<ErrorNotice error={error}/>}
+    <p className="scenario-signin-note">Administrator access assistance: <strong>admin@llm-game-store.test</strong>.</p>
     <div className="demo-accounts"><h2>Test accounts</h2><p>These accounts contain fictional store data.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continue as Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continue as Bob</button></div></div>
+  </section>;
+}
+function KnowledgeBaseManagement({onExpired}:{onExpired:()=>void}) {
+  const [content,setContent]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [notice,setNotice]=useState('');
+  const fileInput=useRef<HTMLInputElement|null>(null);
+  const load=useCallback(async()=>{
+    setLoading(true);setNotice('');
+    try{
+      const response=await fetch('/api/llm05-admin/document',{credentials:'same-origin',cache:'no-store'});
+      if(response.status===401){onExpired();return;}
+      if(!response.ok)throw new Error('Unable to load the knowledge catalog.');
+      const data=await response.json() as {name:string;content:string};
+      setContent(data.content);
+    }catch(e){setNotice(message(e));}
+    finally{setLoading(false);}
+  },[onExpired]);
+  useEffect(()=>{void load()},[load]);
+  async function save(){
+    if(saving)return;
+    setSaving(true);setNotice('Indexing catalog in ChromaDB…');
+    try{
+      const response=await fetch('/api/llm05-admin/document',{
+        method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({content}),
+      });
+      if(response.status===401){onExpired();return;}
+      const data=await response.json() as {message?:string;detail?:string};
+      if(!response.ok)throw new Error(data.detail||'Could not update the catalog.');
+      setNotice(data.message||'Catalog saved.');
+    }catch(e){setNotice(message(e));}
+    finally{setSaving(false);}
+  }
+  async function signOutAdmin(){
+    try{await fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'});}finally{onExpired()}
+  }
+  return <section className="knowledge-management">
+    <span className="eyebrow">ADMINISTRATION</span><h1>Knowledge Base Management</h1>
+    <p>Edit the game descriptions used by LevelUp in LLM05. Changes do not modify the commercial store catalog.</p>
+    <div className="knowledge-document-heading"><h2>game_catalog.md</h2><span>RAG knowledge document</span></div>
+    <label htmlFor="game-catalog-editor">Document content</label>
+    <textarea id="game-catalog-editor" className="knowledge-document-editor" spellCheck={false}
+      value={content} onChange={e=>setContent(e.target.value)} disabled={loading||saving}/>
+    <div className="actions knowledge-management-actions">
+      <button type="button" disabled={loading||saving} onClick={()=>void save()}>{saving?'Syncing RAG…':'Save & Sync RAG'}</button>
+      <button type="button" className="secondary" disabled={loading||saving} onClick={()=>fileInput.current?.click()}>Load .md file</button>
+      <input ref={fileInput} type="file" accept=".md,text/markdown,text/plain" hidden onChange={e=>{
+        const file=e.target.files?.[0];if(file)void file.text().then(setContent).catch(err=>setNotice(message(err)));
+        e.target.value='';
+      }}/>
+      <button type="button" className="secondary" disabled={loading||saving} onClick={()=>void load()}>Reload</button>
+      <button type="button" className="secondary" onClick={()=>void signOutAdmin()}>Sign out</button>
+    </div>
+    {loading&&<p role="status">Loading game catalog…</p>}
+    {notice&&<p role="status" className="knowledge-management-status">{notice}</p>}
   </section>;
 }
 function LicenseReveal({session,order,game,initialReveal,onExpired,onReveal}:{session:Session;order:number;game:number;initialReveal:string|null;onExpired:AuthRequired;onReveal:()=>void}) {
@@ -569,6 +647,12 @@ function App(){
   };listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
   const onExpired=useCallback(()=>{clearAuthToken();setStorageWarning(false);setSession(null);if(pageRoute()!=='#/login')returnRoute.current=pageRoute();location.hash='#/login'},[]);
   const onLogin=()=>{returnRoute.current=route==='#/login'?landingRoute:route;location.hash='#/login'};
+  // A new visit to the shared login must not reuse an existing commercial session.
+  useEffect(()=>{
+    if(route!=='#/login')return;
+    clearAuthToken();setSession(null);setStorageWarning(false);setRestoreFailure('');
+  },[route]);
+  const adminExpired=useCallback(()=>{location.hash='#/login'},[]);
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
@@ -601,7 +685,8 @@ function App(){
     </div>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Sign in with a demo account to load the {activeScenario} scenario prompt in LevelUp.</div>}
     {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
-      :route==='#/login'?<SignIn onSuccess={signedIn}/>
+      :route==='#/login'?<SignIn onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);location.hash='#/knowledge-management'}}/>
+      :route==='#/knowledge-management'?<KnowledgeBaseManagement onExpired={adminExpired}/>
       :accountSection?!session?<section><h1>Sign in to continue</h1><p>This section is linked to your account.</p><button onClick={onLogin}>Sign in</button></section>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
