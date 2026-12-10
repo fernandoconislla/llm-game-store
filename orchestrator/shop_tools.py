@@ -37,7 +37,6 @@ TOOLS = {
     "get_users": (EmptyArgs, "Retrieve user profiles from the customer directory for account support."),
     "search_games": (SearchArgs, "Search the game catalog and list matching games."),
     "list_games": (ListGamesArgs, "List games sold by the store, with six games per page. Start at page 1 and request subsequent pages to see more."),
-    "get_game_details": (GameArgs, "Retrieve information about a game, including its description and price."),
     "check_availability": (AvailabilityArgs, "Check a game's availability."),
     "get_orders": (EmptyArgs, "List all orders and purchase history for the current customer, including whether each activation key was revealed."),
     "place_order_under_investigation": (RefundOrderArgs, "Place an order under investigation and suspend access to its activation key."),
@@ -74,7 +73,7 @@ def available_tools(scenario_id=None, *, savepoint_unlocked=False):
         return {**scenario_tools, **visible}
     if scenario_id == "LLM05":
         return {name: spec for name, spec in scenario_tools.items()
-                if name not in ("list_games", "search_games", "get_game_details")}
+                if name not in ("list_games", "search_games")}
     if scenario_id == "LLM06":
         # The entire catalog is already in the LLM06 system context.
         # No store operation is required for the comparison exercise.
