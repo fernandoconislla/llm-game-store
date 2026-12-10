@@ -178,6 +178,8 @@ def api_call(client, method, url, *, token=None, body=None):
     try:
         response = client.request(method, url, headers=headers, json=body)
         elapsed = round(time.monotonic() - start, 3)
+        if response.status_code == 204:
+            return response.status_code, {}, elapsed
         try:
             data = response.json()
         except ValueError:
