@@ -80,6 +80,7 @@ class OrderItem(StrictModel):
     price: float
     platform: str
     first_revealed_at: str | None = None
+    release_status: Literal["released", "upcoming"]
 
 
 class Order(StrictModel):

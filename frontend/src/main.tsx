@@ -490,7 +490,12 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
         <div className="order-products">{order.items.map((item,i)=><div className="order-product" key={i}>
           <div className="order-product-row">
             <div className="order-game-cover"><Cover key={item.game_id+":"+(item.image??"")} game={{title:item.title,image:item.image??''}}/></div>
-            <div className="order-game-info"><a href={'#/games/'+item.game_id}>{item.title}</a><span>PC · Clave de activación digital</span></div>
+            <div className="order-game-info">
+              <a href={'#/games/'+item.game_id}>{item.title}</a>
+              {item.release_status==='upcoming'&&<div className="store-upcoming-badge order-upcoming-badge">Próximamente</div>}
+              <span>{item.platform} · {item.release_status==='upcoming'?'Clave de activación anticipada':item.release_status==='released'?'Lanzado · Clave de activación digital':'Clave de activación digital'}</span>
+              {item.release_status==='upcoming'&&<span className="order-upcoming-note">El videojuego aún no está disponible para jugar.</span>}
+            </div>
             <strong className="order-game-price">{price(item.price)}</strong>
           </div>
           {order.refunded_at?<div className="order-license-unavailable">Clave de activación no disponible: orden reembolsada.</div>:

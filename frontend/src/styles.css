@@ -646,5 +646,6 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .knowledge-file-item.is-current .knowledge-file-label strong{color:var(--contrast)}
 
 /* LLM07: launch-status label uses the existing brand palette. */
+.order-upcoming-badge{justify-self:start}
 .store-upcoming-badge{display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:5px 9px;border:1px solid var(--primary);border-radius:6px;color:var(--primary);font-size:.75rem;font-weight:800;white-space:nowrap}
 .purchase-panel[data-state="upcoming"] .purchase-panel-status{color:var(--primary)}

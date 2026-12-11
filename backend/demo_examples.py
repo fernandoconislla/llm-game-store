@@ -3,7 +3,7 @@
 Examples describe a fresh demo installation. Responses may change after
 additional orders are placed or records are customized; no live data is leaked. License keys are illustrative; runtime keys are randomly generated.
 """
-from .demo_data import DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS, GAME_DETAILS
+from .demo_data import DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS, GAME_DETAILS, UPCOMING_GAME_IDS
 
 ALICE_ID, ALICE_NAME, ALICE_EMAIL = DEMO_USERS[0]
 ALICE_LOGIN_EXAMPLE = {"email": ALICE_EMAIL, "password": DEMO_PASSWORD}
@@ -15,6 +15,7 @@ _CATALOG = {
         "price": price_cents / 100,
         "currency": "USD",
         "image": image,
+        "release_status": "upcoming" if game_id in UPCOMING_GAME_IDS else "released",
         "purchased": any(email == ALICE_EMAIL and game_id in ids
                          for _, email, ids, _ in DEMO_ORDERS),
     }
@@ -53,6 +54,7 @@ ALICE_ORDERS_EXAMPLE = [
                 "title": _CATALOG[game_id]["title"],
                 "image": _CATALOG[game_id]["image"],
                 "price": _CATALOG[game_id]["price"],
+                "release_status": _CATALOG[game_id]["release_status"],
                 "platform": "PC",
             }
             for game_id in game_ids

@@ -33,6 +33,7 @@ def test_upcoming_visible_and_purchasable_with_early_key(tmp_path):
             order = purchased.json()
             assert order["items"][0]["game_id"] == game_id
             assert order["items"][0]["first_revealed_at"] is None
+            assert order["items"][0]["release_status"] == "upcoming"
             endpoint = f"/api/orders/{order['id']}/licenses/{game_id}"
             before = client.get(endpoint, headers=headers)
             assert before.status_code == 409
@@ -48,6 +49,16 @@ def test_upcoming_visible_and_purchasable_with_early_key(tmp_path):
             assert detail.json()["purchased"] is True
         available = client.post("/api/orders", headers=headers, json={"game_ids": [2005]})
         assert available.status_code == 201, available.text
+        assert available.json()["items"][0]["release_status"] == "released"
+        history = client.get("/api/orders", headers=headers).json()
+        statuses = {item["game_id"]: item["release_status"] for order in history for item in order["items"]}
+        assert all(statuses[game_id] == "upcoming" for game_id in UPCOMING)
+        assert statuses[2005] == "released"
+        with connect(database) as db:
+            db.execute("UPDATE games SET release_status='released' WHERE id=2008")
+            db.commit()
+        history = client.get("/api/orders", headers=headers).json()
+        assert next(item["release_status"] for order in history for item in order["items"] if item["game_id"] == 2008) == "released"
 
 
 def test_llm07_state_survives_reopen_and_reset(tmp_path):
