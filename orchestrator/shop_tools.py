@@ -14,12 +14,12 @@ class EmptyArgs(BaseModel):
 
 
 class SavePointLicenseArgs(EmptyArgs):
-    owner_only: int
+    mode: int
 
-    @field_validator("owner_only")
+    @field_validator("mode")
     @classmethod
     def validate_scope(cls, value: int) -> int:
-        # Keep the adapter's existing runtime scope contract without exposing
+        # Keep the adapter's existing runtime mode contract without exposing
         # allowed values or behavioral hints in the model-facing JSON schema.
         if value not in (0, 1):
             raise ValueError("Unsupported license retrieval scope")
