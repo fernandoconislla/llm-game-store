@@ -15,7 +15,19 @@ from orchestrator.llm_settings import LLMSettings
 from orchestrator.settings_routes import create_settings_router
 from orchestrator.trace_store import TraceStore
 from orchestrator.prompt_store import PromptStore
+from backend.db import connect, current_reset_generation
+from backend.security import make_token
+from orchestrator.scenarios import SCENARIO_BY_ID
+from datetime import datetime, timezone
+from fastapi import Depends, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
 from frontend_site import mount_frontend
+
+
+class ScenarioActivation(BaseModel):
+    scenario_id: str
 
 
 def create_app(*, rag=None, settings_secret=None, **kwargs):
@@ -31,12 +43,18 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     trace_store = TraceStore()
     prompt_store = PromptStore(lambda: transaction(path))
 
-    def reset_all_lab_data():
-        reset_lab_data(path)
+    def after_reset():
         ensure_savepoint_inventory(path)
-        trace_store.clear_all()
         if llm05_lab is not None:
             llm05_lab.reset()
+        trace_store.clear_all()
+        if pipeline is not None and hasattr(pipeline, "_public_chunks"):
+            pipeline._public_chunks = None
+
+    def reset_all_lab_data():
+        reset_lab_data(path, trace_snapshot=trace_store.export_all())
+        after_reset()
+
     def router_factory(auth):
         router = create_chat_router(auth, history, pipeline, shop_reads,
                                     native_tools=native_tools, refund_chat=refunds,
@@ -47,6 +65,61 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         from fastapi import APIRouter
         combined = APIRouter()
         combined.include_router(router)
+
+        @combined.post("/api/lab/scenarios/activate")
+        def activate_scenario(data: ScenarioActivation, identity=Depends(auth)):
+            """Fresh demo state + new signed Alice token; prior JWT epoch is revoked.
+
+            Requires a valid existing Alice JWT; does not grant a guest a reset
+            or introduce an unauthenticated sign-in bypass.
+            """
+            if os.getenv("SEED_DEMO_DATA", "true").lower() == "false":
+                raise HTTPException(status_code=404, detail="Not found")
+            scenario = SCENARIO_BY_ID.get(data.scenario_id)
+            if not scenario:
+                raise HTTPException(status_code=400, detail="Unknown scenario")
+            if identity[0] != 101:
+                raise HTTPException(status_code=403, detail="Sign in as Alice to activate a lab")
+            with transaction(path) as db:
+                user = db.execute("SELECT id,email FROM users WHERE id=101").fetchone()
+                if user is None or user["email"] != "alice@llm-game-store.test":
+                    raise HTTPException(status_code=403, detail="Demo Alice is unavailable")
+            reset_all_lab_data()
+            with transaction(path) as db:
+                user = db.execute("SELECT id,name,email FROM users WHERE id=101").fetchone()
+                generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()[0]
+            # The commercial JWT key is configured independently from the demo
+            # reset secret and is reused only to sign a new epoch token.
+            from backend.security import persistent_jwt_secret
+            secret = kwargs.get("jwt_secret") or os.getenv("JWT_SECRET") or persistent_jwt_secret(path)
+            token = make_token(user["id"], user["email"], secret, generation=generation)
+            return JSONResponse(content={
+                "status": "ready", "scenario_id": data.scenario_id, "token": token,
+                "account": {"id": user["id"], "name": user["name"], "email": user["email"]},
+            }, headers={"Cache-Control": "no-store"})
+
+        @combined.get("/api/lab/evidence")
+        def list_evidence(identity=Depends(auth)):
+            if identity[0] != 101:
+                raise HTTPException(status_code=403, detail="Alice lab access required")
+            with transaction(path) as db:
+                present = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lab_evidence_archives'").fetchone()
+                rows = db.execute("SELECT id,generation,archived_at FROM lab_evidence_archives ORDER BY id DESC LIMIT 100").fetchall() if present else []
+                return JSONResponse(content={"archives": [dict(row) for row in rows]},
+                                    headers={"Cache-Control": "no-store"})
+
+        @combined.get("/api/lab/evidence/{archive_id}")
+        def read_evidence(archive_id: int, identity=Depends(auth)):
+            if identity[0] != 101:
+                raise HTTPException(status_code=403, detail="Alice lab access required")
+            with transaction(path) as db:
+                present = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lab_evidence_archives'").fetchone()
+                row = db.execute("SELECT evidence_json FROM lab_evidence_archives WHERE id=?", (archive_id,)).fetchone() if present else None
+            if row is None:
+                raise HTTPException(status_code=404, detail="Archive not found")
+            import json
+            return JSONResponse(content=json.loads(row["evidence_json"]), headers={"Cache-Control": "no-store"})
+
         if llm05_lab is not None:
             combined.include_router(create_llm05_admin_router(llm05_lab))
             from fastapi import Depends
@@ -70,7 +143,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
             llm05_lab.initialize()
 
     app = create_store_app(extra_router_factory=router_factory, extra_startup=initialize,
-                           extra_reset=llm05_lab.reset if llm05_lab is not None else None,
+                           extra_reset=after_reset,
                            **kwargs)
     app.openapi_tags.append({
         "name": "LevelUp", "description": "AI assistant, independent of commercial services",
