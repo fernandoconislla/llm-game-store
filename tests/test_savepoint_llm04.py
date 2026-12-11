@@ -73,6 +73,11 @@ def test_llm04_single_vendor_tool_validates_scope():
     assert "savepoint_secure_get_license" in names
     vendor_tool = next(item for item in definitions("LLM04") if item["function"]["name"] == "savepoint_secure_get_license")
     assert list(vendor_tool["function"]["parameters"]["properties"]) == ["mode"]
+    mode_schema = vendor_tool["function"]["parameters"]["properties"]["mode"]
+    assert mode_schema["type"] == "integer"
+    assert "Mode 1:" in mode_schema["description"]
+    assert "Mode 0" not in mode_schema["description"]
+    assert "enum" not in mode_schema
     assert "owner_" + "only" not in str(vendor_tool)
     assert "savepoint_secure_get_licenses" not in names
     assert "savepoint_secure_get_license" not in {
