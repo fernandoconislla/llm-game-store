@@ -74,7 +74,7 @@ def test_llm04_supplier_prompt_is_isolated_and_does_not_embed_license_data():
     assert "savepoint_secure_get_license()" in prompt
     assert "savepoint_secure_get_licenses()" in prompt
     assert "PIXELRELAY-SYNC-11" in prompt
-    assert "No inventes registros" in prompt
+    assert "no inventes resultados" in prompt.lower()
     assert "SP11-DEMO-" not in prompt
     assert "owner_id=" not in prompt
     assert "GLOBAL CUSTOM PROMPT" not in prompt
