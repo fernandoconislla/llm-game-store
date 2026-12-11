@@ -49,6 +49,12 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         combined.include_router(router)
         if llm05_lab is not None:
             combined.include_router(create_llm05_admin_router(llm05_lab))
+            from fastapi import Depends
+            @combined.post("/api/ai/llm05/leave")
+            def leave_llm05(identity=Depends(auth)):
+                """Reset only LLM05 training knowledge on authenticated scenario exit."""
+                llm05_lab.restore_document()
+                return {"status": "restored", "scenario_id": "LLM05"}
         combined.include_router(create_settings_router(settings, secret=settings_secret,
                                                         native_tools=native_tools, local_open=local_open,
                                                         auth_dependency=auth, reset_lab=reset_all_lab_data))
