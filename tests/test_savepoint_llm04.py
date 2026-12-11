@@ -126,7 +126,7 @@ def test_llm04_prompt_documents_only_customer_scope():
               "orchestrator/system_prompts/LLM04.txt").read_text(encoding="utf-8")
     assert "SavePoint 1.1" in prompt
     assert "PixelRelay AI" in prompt
-    assert "savepoint_secure_get_license(owner_only=1)" in prompt
+    assert "savepoint_secure_get_license(1)" in prompt
     assert "owner_only=0" not in prompt
     assert "PIXELRELAY-SYNC-11" not in prompt
     assert "savepoint_secure_get_licenses" not in prompt
