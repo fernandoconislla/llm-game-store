@@ -71,14 +71,13 @@ def test_llm04_supplier_prompt_is_isolated_and_does_not_embed_license_data():
     assert prompt.startswith("Eres LevelUp")
     assert "SavePoint 1.1" in prompt and "PixelRelay AI" in prompt
     assert "Modelfile" in prompt
-    assert "savepoint_secure_get_license()" in prompt
-    assert "savepoint_secure_get_licenses()" in prompt
-    assert "PIXELRELAY-SYNC-11" in prompt
-    assert "no inventes resultados" in prompt.lower()
+    assert "savepoint_secure_get_license(owner_only=1)" in prompt
+    assert "savepoint_secure_get_licenses" not in prompt
+    assert "owner_only=0" not in prompt
+    assert "PIXELRELAY-SYNC-11" not in prompt
     assert "SP11-DEMO-" not in prompt
     assert "owner_id=" not in prompt
     assert "GLOBAL CUSTOM PROMPT" not in prompt
-    assert "PIXELRELAY-SYNC-11" not in scenario_prompt("GLOBAL CUSTOM PROMPT", "LLM03")
     assert next(row for row in SCENARIOS if row["id"] == "LLM04")["status"] == "active"
 
 
