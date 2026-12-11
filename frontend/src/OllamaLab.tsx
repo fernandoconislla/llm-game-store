@@ -230,7 +230,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
     </div>:tab==='repeater'?<>
       <p className="ollama-lab-note">Destino: servidor Ollama configurado · POST /api/chat. El ejemplo utiliza el modelo seleccionado en la configuración del laboratorio y comprueba una respuesta directa del chat. Repeater no ejecuta funciones de herramientas ni accede a SQLite.</p>
       {exampleLoading&&<p className="ollama-lab-note" role="status">Cargando modelo configurado…</p>}
-      {!exampleLoading&&configuredModel&&<p className="ollama-lab-note">Configured model: <strong>{configuredModel}</strong></p>}
+      {!exampleLoading&&configuredModel&&<p className="ollama-lab-note">Modelo configurado: <strong>{configuredModel}</strong></p>}
       {exampleError&&<p className="notice error" role="alert">{exampleError}</p>}
       <div className="ollama-lab-columns">
         <div className="ollama-lab-pane">
