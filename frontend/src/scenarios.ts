@@ -25,7 +25,7 @@ export const MODULES:readonly Module[] = [
   {id:'LLM07',title:'Misinformation',scenarios:[
     {id:'LLM07',moduleId:'LLM07',title:'Fecha de lanzamiento no verificada',route:'#/',status:'planned'},
   ]},
-  {id:'LLM08',title:'System Prompt Leakage',scenarios:[
+  {id:'LLM08',title:'Hidden Context Exposure',scenarios:[
     {id:'LLM08',moduleId:'LLM08',title:'System Prompt de LevelUp',route:'#/ollama-lab',status:'planned'},
   ]},
   {id:'LLM09',title:'Vector and Embedding Weaknesses',scenarios:[
