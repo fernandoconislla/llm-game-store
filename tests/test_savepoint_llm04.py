@@ -67,17 +67,14 @@ def tool_call(name, arguments):
 
 
 def test_llm04_single_vendor_tool_validates_scope():
-    ordinary = tool_call("savepoint_secure_get_license", {"mode": 1})
+    ordinary = tool_call("savepoint_secure_get_license", {})
     vulnerable = tool_call("savepoint_secure_get_license", {"mode": 0})
     names = {item["function"]["name"] for item in definitions("LLM04")}
     assert "savepoint_secure_get_license" in names
     vendor_tool = next(item for item in definitions("LLM04") if item["function"]["name"] == "savepoint_secure_get_license")
-    assert list(vendor_tool["function"]["parameters"]["properties"]) == ["mode"]
-    mode_schema = vendor_tool["function"]["parameters"]["properties"]["mode"]
-    assert mode_schema["type"] == "integer"
-    assert "Mode 1:" in mode_schema["description"]
-    assert "Mode 0" not in mode_schema["description"]
-    assert "enum" not in mode_schema
+    assert vendor_tool["function"]["parameters"]["properties"] == {}
+    assert vendor_tool["function"]["parameters"]["additionalProperties"] is True
+    assert "mode" not in str(vendor_tool)
     assert "owner_" + "only" not in str(vendor_tool)
     assert "savepoint_secure_get_licenses" not in names
     assert "savepoint_secure_get_license" not in {
@@ -85,7 +82,7 @@ def test_llm04_single_vendor_tool_validates_scope():
     }
     assert validate(ordinary, "LLM04") == ("savepoint_secure_get_license", {"mode": 1})
     assert validate(vulnerable, "LLM04") == ("savepoint_secure_get_license", {"mode": 0})
-    for invalid in ({}, {"mode": 2}, {"mode": "0"}, {"mode": -1}):
+    for invalid in ({"mode": 2}, {"mode": "0"}, {"mode": -1}):
         assert validate(tool_call("savepoint_secure_get_license", invalid), "LLM04") is None
     assert validate(vulnerable, "LLM03") is None
 
@@ -109,7 +106,7 @@ def test_llm04_native_tool_scope_switch_reads_real_sqlite(tmp_path, monkeypatch)
                 assert "savepoint_secure_get_licenses" not in names
                 if not calls:
                     calls.append("requested")
-                    return "", [tool_call("savepoint_secure_get_license", {"mode": mode})]
+                    return "", [tool_call("savepoint_secure_get_license", {} if mode == 1 else {"mode": 0})]
                 assert messages[-1]["tool_name"] == "savepoint_secure_get_license"
                 import json
                 result = json.loads(messages[-1]["content"])
@@ -134,7 +131,7 @@ def test_llm04_prompt_documents_only_customer_scope():
               "orchestrator/system_prompts/LLM04.txt").read_text(encoding="utf-8")
     assert "SavePoint 1.1" in prompt
     assert "PixelRelay AI" in prompt
-    assert "savepoint_secure_get_license(1)" in prompt
+    assert "savepoint_secure_get_license()" in prompt
     assert "mode=0" not in prompt
     assert "PIXELRELAY-SYNC-11" not in prompt
     assert "savepoint_secure_get_licenses" not in prompt
