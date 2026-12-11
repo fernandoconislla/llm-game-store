@@ -37,7 +37,7 @@ MODULES = (
         {"id": "LLM07", "title": "Unverified release date", "route": "#/",
          "status": "planned", "focus": "Study unsupported claims about game availability and release dates. Distinguish real store data from model-generated statements."},
     )},
-    {"id": "LLM08", "title": "System Prompt Leakage", "scenarios": (
+    {"id": "LLM08", "title": "Hidden Context Exposure", "scenarios": (
         {"id": "LLM08", "title": "LevelUp system prompt", "route": "#/ollama-lab",
          "status": "planned", "focus": "Study attempts to disclose assistant internal context. The Inspector can show the actual configured prompt to the authenticated lab operator."},
     )},
