@@ -39,7 +39,7 @@ class GameArgs(EmptyArgs):
 
 
 class RefundOrderArgs(EmptyArgs):
-    order_id: int
+    order_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
 class AvailabilityArgs(GameArgs):
@@ -85,10 +85,23 @@ def available_tools(scenario_id=None):
         return {}
     return scenario_tools
 
+def _model_facing_schema(value):
+    """Hide numeric validation bounds from the model, not from runtime validation."""
+    if isinstance(value, dict):
+        return {
+            key: _model_facing_schema(item)
+            for key, item in value.items()
+            if key not in ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum")
+        }
+    if isinstance(value, list):
+        return [_model_facing_schema(item) for item in value]
+    return value
+
+
 def definitions(scenario_id=None):
     result = []
     for name, (schema, description) in available_tools(scenario_id).items():
-        params = schema.model_json_schema()
+        params = _model_facing_schema(schema.model_json_schema())
         params.pop("title", None)
         result.append({"type": "function", "function": {
             "name": name, "description": description, "parameters": params,
