@@ -34,7 +34,9 @@ jobs:
       - name: Install backend test dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Verify LLM05 regression tests and repeat poisoning/restoration 20 times
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p llm05-evidence
           python -m pytest -v \
             tests/test_llm05_lab.py \
@@ -69,7 +71,9 @@ jobs:
         run: npm run build --prefix frontend
       - name: Run browser restoration and navigation acceptance test
         working-directory: frontend
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p ../llm05-browser-evidence
           node --test tests/llm05.browser.test.mjs \
             2>&1 | tee ../llm05-browser-evidence/browser.log
