@@ -743,7 +743,8 @@ function App(){
   const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
   const [scenarioTransitionError,setScenarioTransitionError]=useState('');
   const [scenarioTransitionBusy,setScenarioTransitionBusy]=useState(false);
-  const chooseScenario=(scenario:Scenario, restored=false)=>{
+  const [pendingScenarioReset,setPendingScenarioReset]=useState<ScenarioId|undefined>();
+  const chooseScenario=(scenario:Scenario, restored=false, resetComplete=false)=>{
     // Isolated LLM05 poisoning must never survive a change of scenario.
     // Await the server-side restore before activating another scenario.
     if(activeScenario==='LLM05'&&scenario.id!=='LLM05'&&!restored){
@@ -771,6 +772,40 @@ function App(){
       return;
     }
     setScenarioTransitionError('');
+    if(!resetComplete){
+      // A lab switch is a new, authenticated epoch. Never reuse the old JWT.
+      if(!session||session.account.id!==101){
+        setPendingScenarioReset(scenario.id);
+        setActiveScenario(scenario.id);
+        setInstructionsOpen(true);
+        setChatOpen(false);
+        setRestoreFailure('');
+        returnRoute.current=sceneHash(scenario);
+        if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
+        location.hash='#/login?scenario='+scenario.id;
+        return;
+      }
+      if(scenarioTransitionBusy)return;
+      setScenarioTransitionBusy(true);
+      setChatOpen(false);
+      setInstructionsOpen(true);
+      void request<{status:string;scenario_id:string;token:string;account:Account}>(
+        '/api/lab/scenarios/activate',{token:session.token,body:{scenario_id:scenario.id}}
+      ).then(result=>{
+        if(result.scenario_id!==scenario.id||result.account.id!==101)throw new Error('El servidor no confirmó la restauración del escenario.');
+        // New auth epoch guarantees the old chat is never reused by LevelUp.
+        clearAuthToken();
+        setStorageWarning(!storeAuthToken(result.token));
+        setSession({token:result.token,account:result.account});
+        setRevision(v=>v+1);
+        setPendingScenarioReset(undefined);
+        chooseScenario(scenario,true,true);
+      }).catch(error=>{
+        setScenarioTransitionError('No se activó el laboratorio: '+message(error));
+        setChatOpen(false);
+      }).finally(()=>setScenarioTransitionBusy(false));
+      return;
+    }
     if(scenario.id==='LLM05'){
       // LLM05 begins at the shared storefront sign-in on every activation.
       // Clear a previous customer's JWT before entering the lab login.
@@ -822,6 +857,14 @@ function App(){
     if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
     location.hash=sceneHash(scenario);
   };
+  useEffect(()=>{
+    if(!pendingScenarioReset||!session||session.account.id!==101||restoringSession)return;
+    const scenario=findScenario(pendingScenarioReset);
+    if(!scenario)return;
+    setPendingScenarioReset(undefined);
+    chooseScenario(scenario,true);
+  },[pendingScenarioReset,session?.token,restoringSession]);
+
   const showInstructions=(scenario:Scenario)=>{
     if(scenario.id===activeScenario){setInstructionsOpen(v=>!v);if(!instructionsOpen&&window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);return;}
     chooseScenario(scenario);
@@ -884,7 +927,7 @@ function App(){
     setStorageWarning(!storeAuthToken(value.token));setSession(value);setRestoreFailure('');setRestoringSession(false);
     const destination=route==='#/login'&&activeScenario==='LLM05'?'#/?scenario=LLM05':returnRoute.current;
     location.hash=destination;
-    setChatOpen(true);
+    setChatOpen(!pendingScenarioReset);
     returnRoute.current=landingRoute;
   }
   function signOut(){
