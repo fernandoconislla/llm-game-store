@@ -284,7 +284,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(created.length,2,'opening another module cannot launch a scenario');
     assert.equal(new URL(page.url()).hash,'#/orders?scenario=LLM03');
     await modules.getByRole('button',{name:'SavePoint 1.1',exact:true}).click();
-    await page.waitForURL('**/#/ollama-lab?scenario=LLM04');
+    await page.waitForURL('**/#/orders?scenario=LLM04');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
     assert.equal(created.length,3);
     assert.deepEqual(created.map(x=>x.scenario_id),[null,'LLM03','LLM04']);
@@ -295,6 +295,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await page.getByText('LLM03_PRIVATE_CONTEXT_MARKER').count(),0,
       'previous scenario content must not be displayed in the new conversation');
     await page.getByRole('button',{name:'Cerrar instrucciones',exact:true}).click();
+    await page.getByRole('link',{name:'Inspector de Ollama'}).click();
+    await page.waitForURL('**/#/ollama-lab?scenario=LLM04');
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
     const promptEditor=page.locator('#levelup-system-prompt');
@@ -318,7 +320,10 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await modules.getByRole('button',{name:'LLM04 Supply Chain'}).getAttribute('aria-expanded'),'true');
     await modules.getByRole('button',{name:'SavePoint 1.1',exact:true}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
-    assert.equal(created.length,3,'selecting the active scenario must preserve the chat');
+    await page.waitForFunction(()=>document.querySelectorAll('.levelup-message.assistant').length===1);
+    assert.equal(created.length,4,'each LLM04 selection must create a fresh chat');
+    assert.notEqual(created.at(-1).id,created.at(-2).id,'LLM04 must create a new conversation ID');
+    assert.equal(new URL(page.url()).hash,'#/orders?scenario=LLM04','reselecting LLM04 returns to Orders');
     await page.locator('#scenario-instructions').waitFor({state:'visible'});
     assert.equal(await page.locator('#scenario-instructions').count(),1,
       'reselecting a scenario must reopen its instructions');
