@@ -285,8 +285,8 @@ def test_lab_pages_are_open_without_store_session_but_private_inspector_tabs_are
     assert "type Props = { token?:string; onExpired:()=>void;" in inspector
     assert "if(!authenticated){setTraces([]);setSelected('');return;}" in inspector
     assert "if(!authenticated||promptPending){" in inspector
-    assert "Sign in to view traces captured for your account." in inspector
-    assert "Sign in to inspect LevelUp's current system prompt." in inspector
+    assert "Inicia sesión para ver las trazas capturadas de tu cuenta." in inspector
+    assert "Inicia sesión para inspeccionar el System Prompt actual de LevelUp." in inspector
 
 
 
