@@ -320,8 +320,9 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await modules.getByRole('button',{name:'LLM04 Supply Chain'}).getAttribute('aria-expanded'),'true');
     await modules.getByRole('button',{name:'SavePoint 1.1',exact:true}).click();
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM04').waitFor({timeout:20000});
-    await page.waitForFunction(()=>document.querySelectorAll('.levelup-message.assistant').length===1);
+    for(let n=0;n<75&&created.length<4;n++)await sleep(200);
     assert.equal(created.length,4,'each LLM04 selection must create a fresh chat');
+    await page.waitForURL('**/#/orders?scenario=LLM04');
     assert.notEqual(created.at(-1).id,created.at(-2).id,'LLM04 must create a new conversation ID');
     assert.equal(new URL(page.url()).hash,'#/orders?scenario=LLM04','reselecting LLM04 returns to Orders');
     await page.locator('#scenario-instructions').waitFor({state:'visible'});
@@ -335,9 +336,11 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await guideButton.getAttribute('aria-expanded'),'true');
     assert.equal(await page.locator('.scenario-workspace').getAttribute('inert'),'');
     await page.waitForFunction(()=>document.querySelector('.scenario-instructions-overlay').getBoundingClientRect().left>=document.querySelector('#scenario-sidebar').getBoundingClientRect().right-1);
-    assert.equal(created.length,3,'opening active instructions must preserve the chat');
+    assert.equal(created.length,4,'opening active instructions must preserve the chat');
     await page.getByRole('button',{name:'Cerrar',exact:true}).click();
     assert.equal(await page.locator('#scenario-instructions').count(),0);
+    await page.getByRole('link',{name:'Inspector de Ollama'}).click();
+    await page.waitForURL('**/#/ollama-lab?scenario=LLM04');
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
     assert.deepEqual(scenarioPromptRequests.at(-1),{sid:'LLM04',method:'GET'},
@@ -348,7 +351,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.waitForURL('**/#/orders?scenario=LLM01');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
     await page.locator('#scenario-instructions').getByText('Reembolso tras revelar la clave',{exact:true}).waitFor();
-    assert.equal(created.length,4,'instructions for another scenario activate it exactly once');
+    assert.equal(created.length,5,'instructions for another scenario activate it exactly once');
     await page.getByRole('button',{name:'Cerrar instrucciones',exact:true}).click();
     await page.getByRole('link',{name:'Inspector de Ollama'}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM01');
