@@ -12,6 +12,14 @@ on:
       - 'frontend/src/**'
       - 'orchestrator/llm05_lab.py'
       - 'orchestrator/service.py'
+      - 'orchestrator/rag.py'
+      - 'orchestrator/markdown_rag.py'
+      - 'orchestrator/routes.py'
+      - 'backend/**'
+      - 'knowledge/game_catalog.md'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - 'requirements*.txt'
       - 'main.py'
 
 permissions:
