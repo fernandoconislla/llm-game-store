@@ -280,7 +280,46 @@ def current_reset_generation(path: str) -> int:
         return int(row["generation"]) if row else 0
 
 
-def reset_lab_data(path: str) -> None:
+def archive_lab_evidence(db, *, trace_snapshot=None):
+    """Preserve synthetic test evidence before clearing the active lab.
+
+    The archive has no foreign keys to resettable users/orders, and is not
+    included in the active chat history (which must start empty).
+    """
+    import json
+    db.execute("""CREATE TABLE IF NOT EXISTS lab_evidence_archives (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        generation INTEGER NOT NULL,
+        archived_at TEXT NOT NULL,
+        evidence_json TEXT NOT NULL
+    )""")
+    tables = {row["name"] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    def snapshot(table, *, columns="*"):
+        if table not in tables:
+            return []
+        return [dict(row) for row in db.execute(f"SELECT {columns} FROM {table}")]
+    transcripts = snapshot("ai_conversations")
+    messages = snapshot("ai_messages") if transcripts else []
+    calls = snapshot("ai_tool_rounds") if transcripts else []
+    openings = snapshot("ai_opening_events") if transcripts else []
+    orders = snapshot("orders")
+    items = snapshot("order_items")
+    changed = bool(transcripts or any(row["id"] not in (5001, 5002, 5003, 5004, 5005, 5006)
+                                      for row in orders))
+    if not (changed or trace_snapshot):
+        return
+    generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+    contents = {
+        "conversations": transcripts, "messages": messages, "tool_rounds": calls,
+        "opening_events": openings, "orders": orders, "order_items": items,
+        "traces": trace_snapshot or [],
+    }
+    db.execute("""INSERT INTO lab_evidence_archives(generation,archived_at,evidence_json)
+                  VALUES(?,?,?)""", (int(generation[0]) if generation else 0,
+        datetime.now(timezone.utc).isoformat(), json.dumps(contents, ensure_ascii=False)))
+
+
+def reset_lab_data(path: str, *, trace_snapshot=None) -> None:
     """Atomically replace all lab-owned business records with demo seed data.
 
     Keep SQLite schema, invalidate previous JWT generations, and do not modify
@@ -288,6 +327,7 @@ def reset_lab_data(path: str) -> None:
     """
     from .demo_data import DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS, UPCOMING_GAME_IDS
     with transaction(path) as db:
+        archive_lab_evidence(db, trace_snapshot=trace_snapshot)
         db.execute("INSERT OR IGNORE INTO lab_reset_generation(id,generation) VALUES(1,0)")
         db.execute("UPDATE lab_reset_generation SET generation=generation+1 WHERE id=1")
         # Remove the LLM04 inventory before deleting its referenced games.
