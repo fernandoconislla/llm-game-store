@@ -139,8 +139,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.goto(url+'#/orders');
     await page.locator('.orders-history-page .order-card').first().waitFor({state:'visible'});
     assert.deepEqual(await page.locator('.orders-history-page .order-heading-group h2').allTextContents(),
-      ['Orden #5001','Orden #5002','Orden #5005'],
-      'investigated orders must remain below actionable purchases');
+      ['Orden #5005','Orden #5002','Orden #5001'],
+      'order history must be sorted by descending numeric ID regardless of status or date');
     const investigated=page.locator('.order-card').filter({hasText:'Orden #5005'});
     const disabledRefund=investigated.getByRole('button',{name:'Solicitar reembolso'});
     assert.equal(await disabledRefund.count(),1,'investigated purchase must explain disabled refunds');

@@ -470,11 +470,9 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
       {!selectedOrderId&&<p>Consulta tus compras, claves de activación y reembolsos.</p>}
     </div>
     <Resource resource={resource} label="órdenes">{orders=>{
-      // Keep investigated purchases at the bottom regardless of their order
-      // IDs. Within each group, show the most recent purchase first.
+      // Order history is sorted by descending numeric ID regardless of status or date.
       const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):
-        [...orders].sort((a,b)=>Number(Boolean(a.investigation_started_at))-Number(Boolean(b.investigation_started_at))
-          || Date.parse(b.created_at)-Date.parse(a.created_at) || b.id-a.id);
+        [...orders].sort((a,b)=>b.id-a.id);
       return visible.length?<div className="list-stack">{visible.map(order=>{
         const keyRevealed=order.items.some(item=>Boolean(item.first_revealed_at))||Boolean(revealedOrders[order.id]);
         return <article className="list-card order-card" key={order.id}>
