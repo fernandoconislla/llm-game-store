@@ -273,13 +273,13 @@ Example local `.env` for ONLY-APP (replace the sample IP and model):
 
 ```dotenv
 OLLAMA_BASE_URL=http://192.168.1.100:11434
-OLLAMA_MODEL=mistral:7b
+OLLAMA_MODEL=qwen3.5:9b
 ```
 
 
 Backend API supports dynamic selection of an authorized Ollama server and installed model. Configure `LAB_SETTINGS_SECRET` and `OLLAMA_ALLOWED_ORIGINS` in `.env` before enabling operator access; see [the frontend/backend contract](context/LLM_SETTINGS.md). The store stays on port 8800. Ollama can run on a different machine accessible by the API container. The storefront has a Lab Settings screen in the header and a floating LevelUp chat. Guests can ask public questions without signing in; private orders, library and refund operations still require authentication. Local-only Compose enables settings without a commercial account when no operator code is configured; configured operator codes take precedence. Existing native tool opt-in remains unchanged.
 
-For an external-only inference server, set the approved origin and installed model in `.env`, then run `docker compose --profile only-app up -d --build` (no bundled Ollama service required). For an Ollama server on the Docker host, use `http://host.docker.internal:11434`; for another computer use its reachable private IP or trusted HTTPS origin. Configure the server to listen on a reachable interface and restrict its firewall; the external model must already be installed. Saved operator settings override environment defaults until restored via the settings API. The settings integration smoke test runs on an isolated CI stack with an alternate DNS origin and model tag; see the technical contract for exact scope and limitations.
+For an external-only inference server, set the approved origin and installed model in `.env`, then run `docker compose --profile only-app up -d --build` (no bundled Ollama service required). For an Ollama server on the Docker host, use `http://host.docker.internal:11434`; for another computer use its reachable private IP or trusted HTTPS origin. Configure the server to listen on a reachable interface and restrict its firewall; the external model must already be installed. Saved operator settings override environment defaults until restored via the settings API. LevelUp and the Repeater send `options.num_ctx=4096` on every native Ollama chat request. The context limit is distinct from the requested output-token budget. The settings integration smoke test runs on an isolated CI stack with an alternate DNS origin and model tag; see the technical contract for exact scope and limitations.
 
 ### Local lab direct Ollama configuration
 

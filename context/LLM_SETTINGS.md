@@ -21,7 +21,7 @@ All four endpoints require X-Lab-Settings-Code (operator-supplied; never hardcod
 
 Settings example:
 ```json
-{"provider":"ollama","base_url":"http://ollama:11434","model":"mistral:7b","source":"environment","allowed_origins":["http://ollama:11434","http://192.168.1.100:11434"],"native_tools_enabled":false}
+{"provider":"ollama","base_url":"http://ollama:11434","model":"qwen3.5:9b","source":"environment","allowed_origins":["http://ollama:11434","http://192.168.1.100:11434"],"native_tools_enabled":false}
 ```
 Discovery example:
 ```json

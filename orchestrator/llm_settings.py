@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .ollama import InferenceError, OllamaClient
+from .ollama import DEFAULT_OLLAMA_MODEL, InferenceError, OllamaClient
 
 MAX_DISCOVERY_BYTES = 512 * 1024
 MAX_MODELS = 256
@@ -57,7 +57,7 @@ class LLMSettings:
         self.local_open = local_open
         self.default = LLMConfig(
             normalize_origin(os.getenv("OLLAMA_BASE_URL") or "http://127.0.0.1:11434"),
-            os.getenv("OLLAMA_MODEL") or "mistral:7b",
+            os.getenv("OLLAMA_MODEL") or DEFAULT_OLLAMA_MODEL,
         )
         if not MODEL_PATTERN.fullmatch(self.default.model):
             raise ValueError("Invalid OLLAMA_MODEL")

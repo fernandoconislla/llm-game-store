@@ -238,12 +238,13 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
 
     @router.post("/debug/repeater")
     async def debug_repeater(data: dict[str, Any]):
-        """Forward exactly one JSON body to the configured Ollama /api/chat.
+        """Forward one JSON body to the configured Ollama /api/chat with the lab context limit.
 
         No arbitrary target, endpoint, authorization headers or automatic tool
         execution. This is deliberately separate from LevelUp agent inference.
         """
         from .llm_settings import MODEL_PATTERN
+        from .ollama import OLLAMA_CONTEXT_LENGTH
 
         if not isinstance(data, dict):
             return error(InferenceError(400, "INVALID_REQUEST", "Expected a JSON object."))
@@ -283,7 +284,9 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 follow_redirects=False
             ) as client:
                 response = await client.post(inference.base_url + "/api/chat",
-                                             json={**data, "stream": False},
+                                             json={**data, "stream": False,
+                                                   "options": {**(options or {}),
+                                                               "num_ctx": OLLAMA_CONTEXT_LENGTH}},
                                              headers={"Accept": "application/json"})
             body = response.json()
             if not isinstance(body, dict):
