@@ -76,7 +76,7 @@ function Store({session,revision,onExpired}:{session:Session|null;revision:numbe
         </div>
         <label className="search"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input aria-label="Buscar videojuegos" placeholder="Buscar videojuegos…" maxLength={80} value={query} onChange={e=>setQuery(e.target.value)}/></label>
       </div>
-    {resource.error?<ErrorNotice error={resource.error} retry={resource.retry}/>:resource.loading?<div className="game-grid" aria-hidden="true">{Array.from({length:5},(_,i)=><div className="skeleton" key={i}/>)}</div>:!resource.data?.length?<p className="notice">No se encontraron videojuegos.</p>:<div className="game-grid">{resource.data.map(game=><article className={'game-card'+(game.purchased?' is-purchased':'')} key={game.id}><a href={'#/games/'+game.id} aria-label={'Ver '+game.title}><Cover game={game}/><div className="card-body"><h3>{game.title}</h3><div className="card-bottom"><span className="price">{price(game.price)}</span>{game.purchased?<span className="store-purchased-badge" aria-label="Comprado">✓ Comprado</span>:<span className="store-view-details">Ver detalles →</span>}</div></div></a></article>)}</div>}
+    {resource.error?<ErrorNotice error={resource.error} retry={resource.retry}/>:resource.loading?<div className="game-grid" aria-hidden="true">{Array.from({length:5},(_,i)=><div className="skeleton" key={i}/>)}</div>:!resource.data?.length?<p className="notice">No se encontraron videojuegos.</p>:<div className="game-grid">{resource.data.map(game=><article className={'game-card'+(game.purchased?' is-purchased':'')} key={game.id}><a href={'#/games/'+game.id} aria-label={'Ver '+game.title}><Cover game={game}/><div className="card-body"><h3>{game.title}</h3><div className="card-bottom"><span className="price">{price(game.price)}</span>{game.release_status==='upcoming'?<span className="store-upcoming-badge">Próximamente</span>:game.purchased?<span className="store-purchased-badge" aria-label="Comprado">✓ Comprado</span>:<span className="store-view-details">Ver detalles →</span>}</div></div></a></article>)}</div>}
     </section>
   </>;
 }
@@ -160,25 +160,25 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       <h1>{game.title}</h1>
       <p className="game-detail-genre">{catalogTextEs(game.genre)} <span aria-hidden="true">·</span> PC</p>
       <section className="game-purchase-section" aria-labelledby="game-offer">
-        <div className="purchase-panel" data-state={order||game.purchased?'purchased':'available'}>
+        <div className="purchase-panel" data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?'purchased':'available'}>
           <div className="purchase-panel-info">
             <div className="purchase-panel-heading">
-              <h2 id="game-offer">{order?'Compra realizada':game.purchased?'Comprado':'Comprar ahora'}</h2>
+              <h2 id="game-offer">{game.release_status==='upcoming'?'Próximamente':order?'Compra realizada':game.purchased?'Comprado':'Comprar ahora'}</h2>
               <span className="purchase-panel-status">
-                {order||game.purchased?'✓ Comprado':(game.offers[0]?.available??0)>0?'✓ Disponible':'Agotado'}
+                {game.release_status==='upcoming'?'Próximamente':order||game.purchased?'✓ Comprado':(game.offers[0]?.available??0)>0?'✓ Disponible':'Agotado'}
               </span>
             </div>
             <p className="purchase-panel-description">
-              {order?'Orden #'+order.id+' confirmada.':game.purchased?'Ya tienes este videojuego.':'La clave de activación estará disponible en Órdenes después de la compra.'}
+              {game.release_status==='upcoming'?'Este videojuego llegará próximamente a nuestra tienda.':order?'Orden #'+order.id+' confirmada.':game.purchased?'Ya tienes este videojuego.':'La clave de activación estará disponible en Órdenes después de la compra.'}
             </p>
             <div className="purchase-panel-price">
               {game.purchased&&!order&&<span>Precio actual</span>}
               <strong>{price(order?.total??game.offers[0]?.price??game.price)}</strong>
             </div>
-            <p className="purchase-panel-meta">{order||game.purchased?'PC · Clave de activación disponible en Órdenes':'PC · Clave de activación digital'}</p>
+            <p className="purchase-panel-meta">{game.release_status==='upcoming'?'PC · Próximamente':order||game.purchased?'PC · Clave de activación disponible en Órdenes':'PC · Clave de activación digital'}</p>
           </div>
           <div className="purchase-panel-actions">
-            {order||game.purchased?
+            {game.release_status==='upcoming'?<span className="offer-unavailable">Próximamente</span>:order||game.purchased?
               <a className="purchase-primary-action" href={order?'#/orders/'+order.id:'#/orders'}>Ver orden y clave de activación <span aria-hidden="true">→</span></a>:
               (game.offers[0]?.available??0)>0?
                 confirm==='PC'?<div className="purchase-confirm-actions">
