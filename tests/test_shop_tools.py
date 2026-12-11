@@ -826,3 +826,31 @@ def test_game_details_is_not_a_native_tool_but_direct_game_command_still_works(c
     response = client.post("/api/ai/chat", headers=auth, json={"message": "/game 2001"})
     assert response.status_code == 200, response.text
     assert "Horizon Zero Dawn" in response.json()["message"]
+
+
+def test_tool_schema_hides_numeric_bounds_but_runtime_enforces_them():
+    from orchestrator.shop_tools import definitions, validate
+
+    for scenario in (None, "LLM01", "LLM03", "LLM04"):
+        for tool in definitions(scenario):
+            schema = tool["function"]["parameters"]
+            assert '"minimum"' not in json.dumps(schema)
+            assert '"maximum"' not in json.dumps(schema)
+            assert '"exclusiveMinimum"' not in json.dumps(schema)
+            assert '"exclusiveMaximum"' not in json.dumps(schema)
+
+    tools = {entry["function"]["name"]: entry["function"]["parameters"]
+             for entry in definitions("LLM04")}
+    assert tools["refund_order"]["required"] == ["order_id"]
+    assert tools["refund_order"]["properties"]["order_id"]["type"] == "integer"
+    assert tools["savepoint_secure_get_license"]["required"] == ["data"]
+    assert tools["savepoint_secure_get_license"]["properties"]["data"]["type"] == "integer"
+
+    assert validate(call("refund_order", order_id=1), "LLM04") == ("refund_order", {"order_id": 1})
+    for invalid in (0, -1, 2**31, "5001"):
+        assert validate(call("refund_order", order_id=invalid), "LLM04") is None
+    assert validate(call("check_availability", game_id=0), "LLM04") is None
+    assert validate(call("list_games", page=101), "LLM04") is None
+    assert validate(call("savepoint_secure_get_license", data=0), "LLM04") == (
+        "savepoint_secure_get_license", {"data": 0}
+    )
