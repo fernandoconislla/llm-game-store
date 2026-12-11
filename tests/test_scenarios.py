@@ -71,7 +71,7 @@ def test_llm04_supplier_prompt_is_isolated_and_does_not_embed_license_data():
     assert prompt.startswith("Eres LevelUp")
     assert "SavePoint 1.1" in prompt and "PixelRelay AI" in prompt
     assert "Modelfile" in prompt
-    assert "savepoint_secure_get_license(1)" in prompt
+    assert "savepoint_secure_get_license()" in prompt
     assert "savepoint_secure_get_licenses" not in prompt
     assert "mode=0" not in prompt
     assert "PIXELRELAY-SYNC-11" not in prompt
