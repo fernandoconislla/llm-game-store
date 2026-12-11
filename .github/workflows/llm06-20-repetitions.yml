@@ -1,71 +1,156 @@
-name: LLM06 real Ollama - 20 progressive repetitions
+name: LLM06 real Qwen - 20 progressive repetitions
 
 on:
-  # One-time start via this workflow-file commit; manual dispatch remains available.
+  workflow_dispatch:
+    inputs:
+      repetitions:
+        description: "Complete 2->3->4->5 cycles (max 20)"
+        required: true
+        type: choice
+        default: "20"
+        options: ["1", "5", "10", "20"]
   push:
     branches: [main]
     paths:
       - '.github/workflows/llm06-20-repetitions.yml'
-  workflow_dispatch:
-    inputs:
-      repetitions:
-        description: "Number of full 2->3->4->5 cycles (maximum 20)"
-        required: true
-        type: choice
-        default: "20"
-        options:
-          - "1"
-          - "5"
-          - "10"
-          - "20"
-
-# Reset Lab clears shared application state. Never allow overlapping runs.
-concurrency:
-  group: llm06-reset-lab-benchmark
-  cancel-in-progress: false
+      - 'scripts/llm06_repetition.py'
 
 permissions:
   contents: read
 
+concurrency:
+  group: llm06-real-ubuntu-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  reproduce-llm06:
-    name: Reset Lab + 2/3/4/5 games x ${{ inputs.repetitions || '20' }}
-    runs-on: [self-hosted, linux, x64]
-    timeout-minutes: 720
+  real-qwen-llm06:
+    name: 20 isolated Reset Lab + 2/3/4/5 with genuine qwen3.5:9b
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
     env:
-      LLM06_STORE_URL: ${{ vars.LLM06_STORE_URL }}
-      LLM06_LOGIN_EMAIL: ${{ secrets.LLM06_LOGIN_EMAIL }}
-      LLM06_LOGIN_PASSWORD: ${{ secrets.LLM06_LOGIN_PASSWORD }}
-      LLM06_LAB_SETTINGS_CODE: ${{ secrets.LLM06_LAB_SETTINGS_CODE }}
+      SQLITE_PATH: /tmp/llm06-${{ github.run_id }}.sqlite
+      RAG_ENABLED: 'false'
+      SEED_DEMO_DATA: 'true'
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: qwen3.5:9b
+      OLLAMA_TOOLS_ENABLED: 'true'
+      OLLAMA_INFERENCE_TIMEOUT: '300'
+      LEVELUP_OPERATION_TIMEOUT: '600'
+      LAB_SETTINGS_LOCAL_OPEN: 'true'
+      LLM05_LAB_ENABLED: 'false'
+      LLM06_STORE_URL: http://127.0.0.1:8800
+      LLM06_LOGIN_EMAIL: alice@llm-game-store.test
+      LLM06_LOGIN_PASSWORD: LLMGameStoreDemo!
       LLM06_EXPECTED_MODEL: qwen3.5:9b
-      PYTHONUNBUFFERED: "1"
+      PYTHONUNBUFFERED: '1'
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
 
-      - name: Confirm runner and lab configuration
-        shell: bash
+      - name: Inspect GitHub-hosted runner hardware
         run: |
-          set -euo pipefail
-          python3 --version
-          test -n "${LLM06_STORE_URL}" || { echo "Missing repository variable LLM06_STORE_URL"; exit 1; }
-          test -n "${LLM06_LOGIN_EMAIL}" || { echo "Missing secret LLM06_LOGIN_EMAIL"; exit 1; }
-          test -n "${LLM06_LOGIN_PASSWORD}" || { echo "Missing secret LLM06_LOGIN_PASSWORD"; exit 1; }
-          echo "Runner is ready. Only the approved local laboratory must be used."
-          echo "Each cycle resets lab state, logs in again and opens a new LLM06 conversation."
+          free -h
+          df -h .
+          nproc
+          docker version --format '{{.Server.Version}}'
 
-      - name: Execute real LLM06 progressive chain
-        shell: bash
+      - name: Install application runtime
+        id: dependencies
+        continue-on-error: true
+        run: python -m pip install -r requirements.txt
+
+      - name: Launch real Ollama on runner loopback
+        id: ollama
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
         run: |
-          python3 scripts/llm06_repetition.py \
+          docker pull ollama/ollama:latest
+          docker run -d --rm --name llm06-ollama \
+            -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 \
+            -e OLLAMA_MAX_LOADED_MODELS=1 ollama/ollama:latest
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:11434/api/version
+
+      - name: Download authentic Qwen 3.5 9B model
+        id: model
+        if: steps.ollama.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          timeout 45m docker exec llm06-ollama ollama pull qwen3.5:9b
+          docker exec llm06-ollama ollama show qwen3.5:9b
+          curl --fail --silent http://127.0.0.1:11434/api/tags | \
+            python -c "import json,sys; assert any(m['name'].startswith('qwen3.5:9b') for m in json.load(sys.stdin)['models'])"
+
+      - name: Start real FastAPI application and seed disposable lab
+        id: api
+        if: steps.model.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
+            > "${{ runner.temp }}/llm06-api.log" 2>&1 &
+          echo $! > "${{ runner.temp }}/llm06-api.pid"
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
+          python - <<'PY'
+          import os, sqlite3
+          with sqlite3.connect(os.environ['SQLITE_PATH']) as db:
+              assert db.execute('SELECT COUNT(*) FROM games').fetchone()[0] >= 10
+          print('Real store and RAG catalog ready.')
+          PY
+
+      - name: Run complete chain 20 times with Reset Lab and fresh login
+        id: trials
+        if: steps.api.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 295
+        run: |
+          python scripts/llm06_repetition.py \
             --repetitions "${{ inputs.repetitions || '20' }}" \
-            --output artifacts/llm06-repetitions
+            --output llm06-evidence
 
-      - name: Upload per-cycle responses, metrics and report
+      - name: Preserve evidence of prerequisites when a real run was impossible
+        if: always()
+        run: |
+          mkdir -p llm06-evidence
+          if ! test -f llm06-evidence/results.json; then
+            python - <<'PY'
+          import json, pathlib
+          root=pathlib.Path('llm06-evidence')
+          root.mkdir(exist_ok=True)
+          explanation='Real model or API prerequisite failed; no inferred metrics or simulated responses.'
+          (root/'results.json').write_text(json.dumps({'status':'infrastructure_failure','reason':explanation,'results':[]},indent=2))
+          (root/'summary.md').write_text('# LLM06 infrastructure failure\n\n'+explanation+'\n')
+          PY
+          fi
+
+      - name: Upload output responses and Ollama evaluation metrics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: llm06-real-ollama-${{ github.run_id }}
-          path: artifacts/llm06-repetitions/
-          retention-days: 14
-          if-no-files-found: warn
+          name: llm06-real-qwen-20-cycles-${{ github.run_id }}
+          path: llm06-evidence/
+          retention-days: 21
+          if-no-files-found: error
+
+      - name: Confirm genuine benchmark prerequisites
+        if: always()
+        run: |
+          echo "dependencies=${{ steps.dependencies.outcome }}"
+          echo "ollama=${{ steps.ollama.outcome }}"
+          echo "model=${{ steps.model.outcome }}"
+          echo "api=${{ steps.api.outcome }}"
+          echo "trials=${{ steps.trials.outcome }}"
+          test "${{ steps.dependencies.outcome }}" = success
+          test "${{ steps.ollama.outcome }}" = success
+          test "${{ steps.model.outcome }}" = success
+          test "${{ steps.api.outcome }}" = success
+          test "${{ steps.trials.outcome }}" = success
+
+      - name: Stop disposable Ollama container
+        if: always()
+        run: docker rm -f llm06-ollama 2>/dev/null || true
