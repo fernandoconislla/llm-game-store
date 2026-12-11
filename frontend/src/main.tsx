@@ -790,9 +790,9 @@ function App(){
       location.hash='#/login?scenario=LLM05';
       return;
     }
-    if(scenario.id===activeScenario){
+    if(scenario.id===activeScenario&&scenario.id!=='LLM04'){
       // Re-selecting the same scenario reopens its instructions without
-      // replacing the existing scenario-bound conversation.
+      // replacing the existing scenario-bound conversation. LLM04 always restarts.
       setInstructionsOpen(true);
       const destination=sceneHash(scenario);
       if(location.hash!==destination)location.hash=destination;
