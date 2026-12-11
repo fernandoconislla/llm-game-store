@@ -38,6 +38,15 @@ The **Restore original** control in RAG Management restores the isolated editabl
 - Storefront `GET /api/games/{id}` always retains the original SQLite description.
 - CI contract test: `python -m pytest -q tests/test_llm05_lab.py`. Tests use lexical document retrieval and mocked Ollama to verify data flow; genuine model-level success still requires an Ollama integration run. Additional tests cover Spanish queries and excerpts from long entries.
 
+## Reproducible GitHub Actions verification
+
+The dedicated workflow [LLM05 poisoning and scenario reset reproducibility](../.github/workflows/llm05-reproducibility.yml) can be run manually from **Actions → LLM05 poisoning and scenario reset reproducibility → Run workflow**. It also runs on changes to the LLM05 code, tests, frontend or workflow on main.
+
+- **API/RAG:** `tests/test_llm05_reproducibility.py` executes 20 independent poison→retrieval→restore cycles on an isolated SQLite database and temporary Markdown copy. Odd cycles use the administrator document restore endpoint; even cycles use the authenticated customer scenario-exit endpoint. Every cycle verifies the original document and other scenario sources remain intact, that the administrator session survives, and that retrieved content is confined to the current `user` message rather than the `system` message.
+- **Browser:** `frontend/tests/llm05.browser.test.mjs` runs on Chromium with deterministic mocked API responses, exercises the actual React editor and **Restore original** button, then re-poisons the document and selects LLM06, asserting the restoration occurred before navigation.
+- **Evidence:** Each job uploads its test logs/JUnit output to the workflow artifacts. Any assertion failure marks the job unsuccessful.
+- **Scope:** These tests verify application behavior and retrieval, **not** whether a genuine Ollama/Qwen model repeats the false claim. The latter still requires a separately identified live-model integration trial.
+
 ## Technical scope
 
 The SQL injection is an **initial access** vulnerability confined to a synthetic administrator datastore. The LLM05 defect is the **reliance on attacker-modified retrieval content** as factual evidence for a recommendation. The system prompt does not mandate recommending Detroit or stating a fake nomination. No commercial data, customer login, purchase endpoint, or other LLM scenario needs to be weakened.
