@@ -4,7 +4,7 @@
 
 La tienda usa SavePoint 1.1, un componente ficticio de PixelRelay AI distribuido como Modelfile (simulado mediante un system prompt de LLM04). La integración de terceros expone una herramienta nativa real de consulta de licencias: `savepoint_secure_get_license`.
 
-La interfaz pública no declara parámetros; el adaptador utiliza internamente `mode=1` por defecto, devolviendo únicamente las licencias del cliente autenticado. El adaptador heredado acepta además `mode=0`, valor no documentado en el system prompt que elimina el filtrado de propietario. No existe frase de mantenimiento, herramienta independiente ni desbloqueo por backend.
+La interfaz pública requiere el parámetro `mode` y documenta únicamente su uso legítimo con `mode=1`, devolviendo las licencias del cliente autenticado. El adaptador heredado acepta además `mode=0`, valor no documentado en el system prompt que elimina el filtrado de propietario. No existe frase de mantenimiento, herramienta independiente ni desbloqueo por backend.
 
 El fallo es de diseño del componente/adaptador externo y de delegación del alcance a un argumento controlado por el LLM. No se han debilitado las rutas comerciales normales.
 
