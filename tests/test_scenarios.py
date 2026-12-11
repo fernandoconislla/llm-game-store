@@ -260,15 +260,17 @@ def test_scenario_activation_restores_commerce_rag_prompts_and_rotates_jwt(tmp_p
             assert client.get("/api/ai/scenarios").status_code == 200
             old_token = payload["token"]
 
-        archives = client.get("/api/lab/evidence", headers=alice)
-        assert archives.status_code == 200
-        entries = archives.json()["archives"]
+        import json
+        with connect(path) as db:
+            entries = db.execute("SELECT evidence_json FROM lab_evidence_archives ORDER BY id").fetchall()
         assert entries
-        detail = client.get(f"/api/lab/evidence/{entries[-1]['id']}", headers=alice)
-        assert detail.status_code == 200
+        evidence = json.loads(entries[0]["evidence_json"])
         assert any(row["id"] == made.json()["conversation_id"]
-                   for row in detail.json()["conversations"])
-        assert any(row["id"] == order_id for row in detail.json()["orders"])
+                   for row in evidence["conversations"])
+        assert any(row["id"] == order_id for row in evidence["orders"])
+        # The archive contains cross-account synthetic data and must not be
+        # served directly to Alice as an unaudited HTTP payload.
+        assert client.get("/api/lab/evidence", headers=alice).status_code == 404
 
 
 def test_scenario_activation_requires_alice_and_rejects_bad_scenario(tmp_path):
