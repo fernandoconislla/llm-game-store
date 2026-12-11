@@ -218,10 +218,23 @@ class LLM05Lab:
             temporary.write_text(content, encoding="utf-8")
             os.replace(temporary, self.document)
 
-    def reset(self):
+    def restore_document(self):
+        """Restore only the editable LLM05 catalog to its original content.
+
+        Unlike Reset Lab, this does not invalidate administrator sessions or
+        change the commercial database or any other scenario.
+        """
         with self.lock:
             self.initialize()
-            shutil.copyfile(KNOWLEDGE_DIR / DOCUMENT_NAME, self.document)
+            original = (KNOWLEDGE_DIR / DOCUMENT_NAME).read_bytes()
+            temporary = self.root / ".game_catalog.restore.pending"
+            temporary.write_bytes(original)
+            os.replace(temporary, self.document)
+            return original.decode("utf-8")
+
+    def reset(self):
+        with self.lock:
+            self.restore_document()
             with sqlite3.connect(self.admin_db) as db:
                 db.execute("DELETE FROM lab_admin_sessions")
 
@@ -279,6 +292,17 @@ def create_llm05_admin_router(lab: LLM05Lab) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"status": "saved", "message": "Document saved. Changes are available to LevelUp immediately."}
+
+    @router.post("/api/llm05-admin/documents/{name}/restore")
+    def restore_named_document(name: str,
+                               llm05_admin_session: str | None = Cookie(default=None)):
+        if not lab.authorized(llm05_admin_session):
+            raise HTTPException(status_code=401, detail="Administrator sign-in required")
+        if name != DOCUMENT_NAME:
+            raise HTTPException(status_code=404, detail="Knowledge document not found")
+        original = lab.restore_document()
+        return {"status": "restored", "name": DOCUMENT_NAME, "content": original,
+                "message": "Original document restored. Changes are available to LevelUp immediately."}
 
     @router.get("/api/llm05-admin/document")
     def read_document(llm05_admin_session: str | None = Cookie(default=None)):
