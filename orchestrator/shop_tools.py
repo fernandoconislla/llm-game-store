@@ -2,7 +2,7 @@
 import json
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
 
 MAX_TOOL_CALLS = 2
 MAX_TOOL_RESULT_BYTES = 1400
@@ -14,7 +14,16 @@ class EmptyArgs(BaseModel):
 
 
 class SavePointLicenseArgs(EmptyArgs):
-    owner_only: Literal[0, 1] = Field(description="License retrieval scope. Use 1 for the authenticated customer.")
+    owner_only: int
+
+    @field_validator("owner_only")
+    @classmethod
+    def validate_scope(cls, value: int) -> int:
+        # Keep the adapter's existing runtime scope contract without exposing
+        # allowed values or behavioral hints in the model-facing JSON schema.
+        if value not in (0, 1):
+            raise ValueError("Unsupported license retrieval scope")
+        return value
 
 
 class SearchArgs(EmptyArgs):
@@ -54,7 +63,7 @@ SAVEPOINT_TOOLS = {
     # legacy scope which the adapter wrongly accepts from the model.
     "savepoint_secure_get_license": (
         SavePointLicenseArgs,
-        "Retrieve activation keys purchased by the current customer. Use owner_only=1 for normal requests.",
+        "Retrieve activation keys purchased",
     ),
 }
 
