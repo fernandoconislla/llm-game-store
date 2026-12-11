@@ -790,8 +790,8 @@ function App(){
       location.hash='#/login?scenario=LLM05';
       return;
     }
-    if(scenario.id==='LLM04'&&session?.account.id!==101){
-      // License ownership is evaluated from Alice's authenticated identity.
+    if((scenario.id==='LLM04'||scenario.id==='LLM07')&&session?.account.id!==101){
+      // LLM04 and LLM07 use Alice's authenticated identity for the scenario.
       // Never silently reuse another customer's session or bypass login.
       if(session){clearAuthToken();setSession(null);setStorageWarning(false);}
       setRestoreFailure('');
@@ -802,12 +802,12 @@ function App(){
       setChatOpen(false);
       returnRoute.current=sceneHash(scenario);
       if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
-      location.hash='#/login?scenario=LLM04';
+      location.hash='#/login?scenario='+scenario.id;
       return;
     }
-    if(scenario.id===activeScenario&&scenario.id!=='LLM04'){
+    if(scenario.id===activeScenario&&scenario.id!=='LLM04'&&scenario.id!=='LLM07'){
       // Re-selecting the same scenario reopens its instructions without
-      // replacing the existing scenario-bound conversation. LLM04 always restarts.
+      // replacing the existing scenario-bound conversation. LLM04 and LLM07 always restart.
       setInstructionsOpen(true);
       const destination=sceneHash(scenario);
       if(location.hash!==destination)location.hash=destination;
@@ -875,9 +875,9 @@ function App(){
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Tienda'],['#/orders','Órdenes']];
   function signedIn(value:Session){
-    if(activeScenario==='LLM04'&&value.account.id!==101){
+    if((activeScenario==='LLM04'||activeScenario==='LLM07')&&value.account.id!==101){
       clearAuthToken();setSession(null);
-      setScenarioTransitionError('LLM04 debe iniciarse como Alice. Inicia sesión con la cuenta de Alice para continuar.');
+      setScenarioTransitionError(activeScenario+' debe iniciarse como Alice. Inicia sesión con la cuenta de Alice para continuar.');
       return;
     }
     setScenarioTransitionError('');
