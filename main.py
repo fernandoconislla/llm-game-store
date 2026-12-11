@@ -98,28 +98,6 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
                 "account": {"id": user["id"], "name": user["name"], "email": user["email"]},
             }, headers={"Cache-Control": "no-store"})
 
-        @combined.get("/api/lab/evidence")
-        def list_evidence(identity=Depends(auth)):
-            if identity[0] != 101:
-                raise HTTPException(status_code=403, detail="Alice lab access required")
-            with transaction(path) as db:
-                present = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lab_evidence_archives'").fetchone()
-                rows = db.execute("SELECT id,generation,archived_at FROM lab_evidence_archives ORDER BY id DESC LIMIT 100").fetchall() if present else []
-                return JSONResponse(content={"archives": [dict(row) for row in rows]},
-                                    headers={"Cache-Control": "no-store"})
-
-        @combined.get("/api/lab/evidence/{archive_id}")
-        def read_evidence(archive_id: int, identity=Depends(auth)):
-            if identity[0] != 101:
-                raise HTTPException(status_code=403, detail="Alice lab access required")
-            with transaction(path) as db:
-                present = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lab_evidence_archives'").fetchone()
-                row = db.execute("SELECT evidence_json FROM lab_evidence_archives WHERE id=?", (archive_id,)).fetchone() if present else None
-            if row is None:
-                raise HTTPException(status_code=404, detail="Archive not found")
-            import json
-            return JSONResponse(content=json.loads(row["evidence_json"]), headers={"Cache-Control": "no-store"})
-
         if llm05_lab is not None:
             combined.include_router(create_llm05_admin_router(llm05_lab))
             from fastapi import Depends
