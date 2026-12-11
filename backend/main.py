@@ -283,8 +283,6 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
                 ).fetchone()
                 if not game or not game["active"]:
                     fail(404, "GAME_NOT_FOUND", f"Game not found: {game_id}")
-                if game["release_status"] == "upcoming":
-                    fail(409, "GAME_NOT_RELEASED", "This game is coming soon and cannot be purchased.")
                 owned = db.execute(
                     "SELECT 1 FROM active_order_items oi JOIN orders o ON o.id=oi.order_id "
                     "WHERE o.user_id=? AND oi.game_id=? LIMIT 1",
