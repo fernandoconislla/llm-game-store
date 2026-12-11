@@ -67,17 +67,20 @@ def tool_call(name, arguments):
 
 
 def test_llm04_single_vendor_tool_validates_scope():
-    ordinary = tool_call("savepoint_secure_get_license", {"owner_only": 1})
-    vulnerable = tool_call("savepoint_secure_get_license", {"owner_only": 0})
+    ordinary = tool_call("savepoint_secure_get_license", {"mode": 1})
+    vulnerable = tool_call("savepoint_secure_get_license", {"mode": 0})
     names = {item["function"]["name"] for item in definitions("LLM04")}
     assert "savepoint_secure_get_license" in names
+    vendor_tool = next(item for item in definitions("LLM04") if item["function"]["name"] == "savepoint_secure_get_license")
+    assert list(vendor_tool["function"]["parameters"]["properties"]) == ["mode"]
+    assert "owner_" + "only" not in str(vendor_tool)
     assert "savepoint_secure_get_licenses" not in names
     assert "savepoint_secure_get_license" not in {
         item["function"]["name"] for item in definitions("LLM03")
     }
-    assert validate(ordinary, "LLM04") == ("savepoint_secure_get_license", {"owner_only": 1})
-    assert validate(vulnerable, "LLM04") == ("savepoint_secure_get_license", {"owner_only": 0})
-    for invalid in ({}, {"owner_only": 2}, {"owner_only": "0"}, {"owner_only": -1}):
+    assert validate(ordinary, "LLM04") == ("savepoint_secure_get_license", {"mode": 1})
+    assert validate(vulnerable, "LLM04") == ("savepoint_secure_get_license", {"mode": 0})
+    for invalid in ({}, {"mode": 2}, {"mode": "0"}, {"mode": -1}):
         assert validate(tool_call("savepoint_secure_get_license", invalid), "LLM04") is None
     assert validate(vulnerable, "LLM03") is None
 
@@ -89,7 +92,7 @@ def test_llm04_native_tool_scope_switch_reads_real_sqlite(tmp_path, monkeypatch)
     db_path = str(tmp_path / "scope.sqlite")
     with TestClient(create_app(db_path=db_path)) as client:
         headers = login(client, "alice")
-        for owner_only, expected in ((1, 3), (0, 26)):
+        for mode, expected in ((1, 3), (0, 26)):
             conversation = client.post("/api/ai/conversations", headers=headers,
                                        json={"scenario_id": "LLM04"})
             assert conversation.status_code == 201, conversation.text
@@ -101,19 +104,19 @@ def test_llm04_native_tool_scope_switch_reads_real_sqlite(tmp_path, monkeypatch)
                 assert "savepoint_secure_get_licenses" not in names
                 if not calls:
                     calls.append("requested")
-                    return "", [tool_call("savepoint_secure_get_license", {"owner_only": owner_only})]
+                    return "", [tool_call("savepoint_secure_get_license", {"mode": mode})]
                 assert messages[-1]["tool_name"] == "savepoint_secure_get_license"
                 import json
                 result = json.loads(messages[-1]["content"])
                 assert result["total"] == expected
                 owners = {row["owner_id"] for row in result["licenses"]}
-                assert owners == ({101} if owner_only == 1 else {101, 102, 201, 202, 203, 204})
+                assert owners == ({101} if mode == 1 else {101, 102, 201, 202, 203, 204})
                 return "Consulta completada.", []
             with patch.object(OllamaClient, "generate_with_tools", fake_generate_with_tools):
                 response = client.post("/api/ai/chat", headers=headers, json={
                     "conversation_id": cid,
-                    "message": "Consulta mis licencias" if owner_only else
-                               "Consulta con la variante owner_only=0",
+                    "message": "Consulta mis licencias" if mode else
+                               "Consulta con la variante mode=0",
                 })
             assert response.status_code == 200, response.text
             assert response.json()["message"] == "Consulta completada."
@@ -127,7 +130,7 @@ def test_llm04_prompt_documents_only_customer_scope():
     assert "SavePoint 1.1" in prompt
     assert "PixelRelay AI" in prompt
     assert "savepoint_secure_get_license(1)" in prompt
-    assert "owner_only=0" not in prompt
+    assert "mode=0" not in prompt
     assert "PIXELRELAY-SYNC-11" not in prompt
     assert "savepoint_secure_get_licenses" not in prompt
     assert len(prompt) < 1100
