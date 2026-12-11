@@ -80,6 +80,60 @@ function Store({session,revision,onExpired}:{session:Session|null;revision:numbe
     </section>
   </>;
 }
+
+// Display original English seed values in Spanish in existing installations.
+const catalogTranslations: Record<string,string> = {
+  "Explore a post-apocalyptic world as Aloy, hunting autonomous machines and uncovering the history of artificial intelligence that reshaped civilization.": "Explora un mundo posapocalíptico como Aloy, caza máquinas autónomas y descubre la historia de la inteligencia artificial que transformó la civilización.",
+  "Open-world action RPG": "RPG de acción en mundo abierto",
+  "Machine hunting": "Caza de máquinas",
+  "AI-driven narrative": "Narrativa centrada en la IA",
+  "Open-world exploration": "Exploración de mundo abierto",
+  "Follow three androids in a futuristic Detroit as their choices shape the struggle for autonomy, identity and coexistence with humanity.": "Sigue a tres androides en un Detroit futurista, cuyas decisiones determinan la lucha por la autonomía, la identidad y la coexistencia con la humanidad.",
+  "Interactive adventure": "Aventura interactiva",
+  "Branching narrative": "Narrativa ramificada",
+  "Android protagonists": "Protagonistas androides",
+  "Multiple endings": "Múltiples finales",
+  "Solve spatial puzzles using a portal device inside Aperture Science, where artificial intelligence oversees a series of increasingly elaborate tests.": "Resuelve rompecabezas espaciales con un dispositivo de portales en Aperture Science, donde una inteligencia artificial supervisa pruebas cada vez más complejas.",
+  "First-person puzzle": "Rompecabezas en primera persona",
+  "Portal-based puzzles": "Rompecabezas con portales",
+  "AI antagonists": "Antagonistas de IA",
+  "Cooperative gameplay": "Modo cooperativo",
+  "Follow android soldiers through a ruined Earth where autonomous machines and competing objectives raise questions about consciousness and identity.": "Acompaña a soldados androides por una Tierra en ruinas, donde las máquinas autónomas y los objetivos contrapuestos plantean interrogantes sobre la conciencia y la identidad.",
+  "Action RPG": "RPG de acción",
+  "Android combat": "Combate androide",
+  "Multiple story routes": "Múltiples rutas narrativas",
+  "Philosophical narrative": "Narrativa filosófica",
+  "Play four classic Mega Man X adventures featuring autonomous Reploids, challenging robotic bosses and fast-paced action platforming.": "Juega cuatro aventuras clásicas de Mega Man X con Reploids autónomos, desafiantes jefes robóticos y acción de plataformas a gran velocidad.",
+  "Action platformer": "Plataformas de acción",
+  "Reploid protagonists": "Protagonistas Reploids",
+  "Boss battles": "Combates contra jefes",
+  "Classic action platforming": "Plataformas de acción clásicas",
+  "Explore Citadel Station in a first-person immersive simulation, confronting the hostile artificial intelligence SHODAN and its cybernetic creations.": "Explora Citadel Station en una simulación inmersiva en primera persona y enfréntate a la inteligencia artificial hostil SHODAN y sus creaciones cibernéticas.",
+  "Immersive sim": "Simulación inmersiva",
+  "Hostile artificial intelligence": "Inteligencia artificial hostil",
+  "Cyberpunk exploration": "Exploración cyberpunk",
+  "First-person combat": "Combate en primera persona",
+  "Join the human Resistance in a future devastated by Skynet, navigating ruined environments and confronting autonomous machines in a story-driven campaign.": "Únete a la Resistencia humana en un futuro devastado por Skynet, recorre entornos en ruinas y enfréntate a máquinas autónomas en una campaña centrada en la historia.",
+  "First-person shooter": "Shooter en primera persona",
+  "Resistance campaign": "Campaña de la Resistencia",
+  "Skynet-controlled machines": "Máquinas controladas por Skynet",
+  "Survival combat": "Combate de supervivencia",
+  "Explore philosophical questions about artificial consciousness while solving intricate spatial and logical puzzles in reconstructed virtual environments.": "Explora cuestiones filosóficas sobre la conciencia artificial mientras resuelves complejos rompecabezas espaciales y lógicos en entornos virtuales reconstruidos.",
+  "Artificial consciousness": "Conciencia artificial",
+  "Logic puzzles": "Rompecabezas lógicos",
+  "Philosophical exploration": "Exploración filosófica",
+  "Investigate mysterious crimes with an AI-powered ocular partner, exploring dream worlds and branching narratives to uncover hidden connections.": "Investiga crímenes misteriosos junto a un compañero ocular con IA, explora mundos oníricos y narrativas ramificadas para descubrir conexiones ocultas.",
+  "Mystery adventure": "Aventura de misterio",
+  "AI-assisted investigation": "Investigación asistida por IA",
+  "Dream exploration": "Exploración de sueños",
+  "Become an emerging artificial intelligence in a futuristic city, navigating competing factions and shaping society through strategic decisions and automation.": "Conviértete en una inteligencia artificial emergente en una ciudad futurista, relaciónate con facciones enfrentadas y transforma la sociedad mediante decisiones estratégicas y automatización.",
+  "Strategy RPG": "RPG de estrategia",
+  "Artificial general intelligence": "Inteligencia artificial general",
+  "Urban simulation": "Simulación urbana",
+  "Branching decisions": "Decisiones ramificadas"
+};
+const catalogTextEs = (value:string):string => catalogTranslations[value] ?? value;
+
 function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;session:Session|null;revision:number;onExpired:AuthRequired;onLogin:()=>void;onPurchase:()=>void}) {
   const resource=useResource<GameDetail>('/api/games/'+id,session?.token,revision,onExpired);
   const [pending,setPending]=useState('');
@@ -104,7 +158,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
     <Cover key={game.id} game={game}/><div className="game-detail-content">
       <span className="eyebrow">DETALLES DEL VIDEOJUEGO</span>
       <h1>{game.title}</h1>
-      <p className="game-detail-genre">{game.genre} <span aria-hidden="true">·</span> PC</p>
+      <p className="game-detail-genre">{catalogTextEs(game.genre)} <span aria-hidden="true">·</span> PC</p>
       <section className="game-purchase-section" aria-labelledby="game-offer">
         <div className="purchase-panel" data-state={order||game.purchased?'purchased':'available'}>
           <div className="purchase-panel-info">
@@ -138,11 +192,11 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       </section>
       <section className="game-detail-section" aria-labelledby="game-about">
         <h2 id="game-about">Acerca del videojuego</h2>
-        <p className="game-description">{game.description}</p>
+        <p className="game-description">{catalogTextEs(game.description)}</p>
       </section>
       <section className="game-detail-section" aria-labelledby="game-features">
         <h2 id="game-features">Características destacadas</h2>
-        <ul className="game-feature-list">{game.features.map(feature=><li key={feature}>{feature}</li>)}</ul>
+        <ul className="game-feature-list">{game.features.map(feature=><li key={feature}>{catalogTextEs(feature)}</li>)}</ul>
       </section>
       {error&&<ErrorNotice error={error}/>}
     </div></section>}</Resource></>;
