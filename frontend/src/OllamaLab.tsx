@@ -10,15 +10,15 @@ function exampleBody(model:string):string {
   return JSON.stringify({
     model,
     messages:[
-      {role:"system",content:"You are a concise assistant for a PC game store."},
-      {role:"user",content:"Recommend one PC game and explain why in a single sentence."}
+      {role:"system",content:"Eres un asistente conciso de una tienda de videojuegos para PC."},
+      {role:"user",content:"Recomienda un videojuego para PC y explica por qué en una sola oración."}
     ],
     stream:false,
     options:{temperature:0,num_predict:160}
   },null,2);
 }
 function formatted(value:unknown):string {
-  return value===undefined?'No response yet.':JSON.stringify(value,null,2);
+  return value===undefined?'Todavía no hay respuesta.':JSON.stringify(value,null,2);
 }
 export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conversationScenarioId,chatReady=false}:Props) {
   const authenticated=Boolean(token);
@@ -65,7 +65,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       })
       .catch(e=>{
         if(controller.signal.aborted)return;
-        setExampleError('Could not load the configured model. Check Lab Settings or enter a valid model manually. '+(e instanceof Error?e.message:''));
+        setExampleError('No se pudo cargar el modelo configurado. Comprueba la configuración del laboratorio o introduce manualmente un modelo válido. '+(e instanceof Error?e.message:''));
       })
       .finally(()=>{if(!controller.signal.aborted)setExampleLoading(false)});
     return()=>controller.abort();
@@ -78,7 +78,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       setSelected(current=>data.traces.some(t=>t.id===current)?current:(data.traces[0]?.id||''));
     }catch(e){
       if(e instanceof ApiError&&e.status===401)onExpired();
-      else setError(e instanceof Error?e.message:'Could not load traces.');
+      else setError(e instanceof Error?e.message:'No se pudieron cargar las trazas.');
     }
   }
   useEffect(()=>{
@@ -109,14 +109,14 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       });
       if(controller.signal.aborted)return;
       if(selectedScenarioId&&(data.source!=='scenario'||data.scenario_id!==selectedScenarioId))
-        throw new Error('The Inspector returned a prompt for a different scenario.');
+        throw new Error('El inspector devolvió un prompt de otro escenario.');
       setPromptText(data.content);setSavedPrompt(data.content);
       setPromptSource(data.source);setPromptScenarioId(data.scenario_id??null);
       setPromptOrigin(data.prompt_origin??'general');
     }catch(e){
       if(controller.signal.aborted)return;
       if(e instanceof ApiError&&e.status===401)onExpired();
-      else setError(e instanceof Error?e.message:'Could not load system prompt.');
+      else setError(e instanceof Error?e.message:'No se pudo cargar el System Prompt.');
     }finally{
       if(promptRequest.current===controller){
         promptRequest.current=null;
@@ -130,7 +130,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
   },[tab,authenticated,token,matchingConversationId,selectedScenarioId,promptPending]);
   async function changePrompt(restore:boolean){
     if(!authenticated||promptBusy||promptSource==='scenario')return;
-    if(restore&&!window.confirm('Restore the default LevelUp system prompt for this account?'))return;
+    if(restore&&!window.confirm('¿Restaurar el System Prompt predeterminado de LevelUp para esta cuenta?'))return;
     setPromptBusy(true);setError('');setPromptNotice('');
     try{
       const response=await fetch('/api/ai/debug/system-prompt',{
@@ -139,13 +139,13 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
         ...(restore?{}:{body:JSON.stringify({content:promptText})})
       });
       const data=await response.json() as {content?:string;source?:'default'|'custom';message?:string};
-      if(!response.ok)throw new ApiError(response.status,data.message||'Could not update system prompt.');
-      if(typeof data.content!=='string'||!data.source)throw new Error('Invalid server response.');
+      if(!response.ok)throw new ApiError(response.status,data.message||'No se pudo actualizar el System Prompt.');
+      if(typeof data.content!=='string'||!data.source)throw new Error('Respuesta del servidor no válida.');
       setPromptText(data.content);setSavedPrompt(data.content);setPromptSource(data.source);
-      setPromptNotice(restore?'Default system prompt restored.':'System prompt saved. New LevelUp messages will use it.');
+      setPromptNotice(restore?'System Prompt predeterminado restaurado.':'System Prompt guardado. Se utilizará en los nuevos mensajes de LevelUp.');
     }catch(e){
       if(e instanceof ApiError&&e.status===401)onExpired();
-      else setError(e instanceof Error?e.message:'Could not update system prompt.');
+      else setError(e instanceof Error?e.message:'No se pudo actualizar el System Prompt.');
     }finally{setPromptBusy(false)}
   }
   async function send(){
@@ -154,7 +154,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
     try{
       payload=JSON.parse(body);
       if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new Error();
-    }catch{setError('Request body must be a JSON object.');return;}
+    }catch{setError('El cuerpo de la solicitud debe ser un objeto JSON.');return;}
     setBusy(true);setError('');setStatus(null);setResponse(undefined);
     try{
       const result=await request<{status:number;response:unknown}>('/api/ai/debug/repeater',{
@@ -163,7 +163,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       setStatus(result.status);setResponse(result.response);
     }catch(e){
       if(e instanceof ApiError&&e.status===401)onExpired();
-      setError(e instanceof Error?e.message:'Request failed.');
+      setError(e instanceof Error?e.message:'No se pudo completar la solicitud.');
     }finally{setBusy(false)}
   }
   async function copyPayload(label:string, value:string){
@@ -179,96 +179,96 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
         document.body.appendChild(fallback);
         fallback.focus();fallback.select();
         try{
-          if(!document.execCommand('copy'))throw new Error('Clipboard permission denied');
+          if(!document.execCommand('copy'))throw new Error('Permiso del portapapeles denegado');
         }finally{
           fallback.remove();
         }
       }
       setCopied(label);setError('');
     }catch{
-      setError('Copy failed. Check browser clipboard permissions.');
+      setError('No se pudo copiar. Comprueba los permisos del portapapeles del navegador.');
     }
   }
   async function clearTraces(){
     if(!authenticated)return;
-    if(!window.confirm('Clear your captured Ollama requests and responses?'))return;
+    if(!window.confirm('¿Borrar las solicitudes y respuestas capturadas de Ollama?'))return;
     try{
       const response=await fetch('/api/ai/debug/traces',{method:'DELETE',headers:{Authorization:'Bearer '+token}});
-      if(!response.ok)throw new ApiError(response.status,'Could not clear traces.');
+      if(!response.ok)throw new ApiError(response.status,'No se pudieron borrar las trazas.');
       setTraces([]);setSelected('');setRound(0);
-    }catch(e){if(e instanceof ApiError&&e.status===401)onExpired();else setError(e instanceof Error?e.message:'Could not clear traces.')}
+    }catch(e){if(e instanceof ApiError&&e.status===401)onExpired();else setError(e instanceof Error?e.message:'No se pudieron borrar las trazas.')}
   }
   const current=traces.find(t=>t.id===selected);
   const exchange=current?.exchanges[Math.min(round,Math.max(0,current.exchanges.length-1))];
-  return <section className="ollama-lab" aria-label="Ollama Inspector">
+  return <section className="ollama-lab" aria-label="Inspector de Ollama">
     <div className="ollama-lab-heading">
-      <div><span className="eyebrow">TEMPORARY AI LAB</span><h1>Ollama Inspector</h1>
-      <p>Send direct requests to the configured Ollama server, or inspect the actual HTTP exchanges generated by LevelUp.</p></div>
+      <div><span className="eyebrow">LABORATORIO TEMPORAL DE IA</span><h1>Inspector de Ollama</h1>
+      <p>Envía solicitudes directas al servidor Ollama configurado o inspecciona los intercambios HTTP reales generados por LevelUp.</p></div>
     </div>
     <div className="ollama-lab-tabs" role="tablist">
       <button type="button" role="tab" aria-selected={tab==='repeater'} className={tab==='repeater'?'active':'secondary'} onClick={()=>{setTab('repeater');setError('');setCopied('')}}>Repeater</button>
-      <button type="button" role="tab" aria-selected={tab==='trace'} className={tab==='trace'?'active':'secondary'} onClick={()=>{setTab('trace');setError('');setCopied('')}}>Chat Trace</button>
+      <button type="button" role="tab" aria-selected={tab==='trace'} className={tab==='trace'?'active':'secondary'} onClick={()=>{setTab('trace');setError('');setCopied('')}}>Traza del chat</button>
       <button type="button" role="tab" aria-selected={tab==='prompt'} className={tab==='prompt'?'active':'secondary'} onClick={()=>{setTab('prompt');setError('');setCopied('')}}>System Prompt</button>
     </div>
     {error&&<p className="notice error" role="alert">{error}</p>}
-    {tab==='prompt'?!authenticated?<p className="notice">Sign in to inspect LevelUp's current system prompt.</p>:promptPending?<p className="notice" role="status">Restoring the active LevelUp conversation before showing its system prompt.</p>:<div className="ollama-lab-pane ollama-lab-prompt-pane">
-      <div className="ollama-lab-pane-heading"><h2>LevelUp System Prompt</h2><span>{promptBusy?'LOADING':promptSource==='scenario'?'SCENARIO '+(promptScenarioId||''):promptSource==='custom'?'CUSTOM':'DEFAULT'}</span></div>
+    {tab==='prompt'?!authenticated?<p className="notice">Inicia sesión para inspeccionar el System Prompt actual de LevelUp.</p>:promptPending?<p className="notice" role="status">Restaurando la conversación activa de LevelUp antes de mostrar su System Prompt.</p>:<div className="ollama-lab-pane ollama-lab-prompt-pane">
+      <div className="ollama-lab-pane-heading"><h2>System Prompt de LevelUp</h2><span>{promptBusy?'CARGANDO':promptSource==='scenario'?'ESCENARIO '+(promptScenarioId||''):promptSource==='custom'?'PERSONALIZADO':'PREDETERMINADO'}</span></div>
       <p className="ollama-lab-note">{promptSource==='scenario'
-        ?(promptOrigin==='definition'?'Scenario prompt definition. The Inspector will load the exact immutable snapshot once the new conversation is ready. Read-only.':'Immutable system prompt snapshot for the active LevelUp scenario conversation. Read-only.')
-        :'Account prompt for normal LevelUp conversations. Changes here do not affect scenario prompt snapshots.'}</p>
-      <label htmlFor="levelup-system-prompt">System prompt</label>
+        ?(promptOrigin==='definition'?'Definición del prompt del escenario. El inspector cargará la copia inmutable exacta cuando la nueva conversación esté lista. Solo lectura.':'Copia inmutable del System Prompt de la conversación activa del escenario de LevelUp. Solo lectura.')
+        :'Prompt de la cuenta para conversaciones generales de LevelUp. Los cambios no afectan a las copias de los prompts de los escenarios.'}</p>
+      <label htmlFor="levelup-system-prompt">System Prompt</label>
       <textarea id="levelup-system-prompt" spellCheck={false} value={promptText} disabled={promptBusy} readOnly={promptSource==='scenario'} onChange={e=>{setPromptText(e.target.value);setPromptNotice('')}} rows={14}/>
       <div className="actions">
         {promptSource!=='scenario'&&<>
-        <button type="button" disabled={promptBusy||!promptText.trim()||new TextEncoder().encode(promptText).length>8192||promptText===savedPrompt} onClick={()=>void changePrompt(false)}>{promptBusy?'Working…':'Save system prompt'}</button>
-        <button type="button" className="secondary" disabled={promptBusy||promptSource==='default'&&promptText===savedPrompt} onClick={()=>void changePrompt(true)}>Restore default</button>
+        <button type="button" disabled={promptBusy||!promptText.trim()||new TextEncoder().encode(promptText).length>8192||promptText===savedPrompt} onClick={()=>void changePrompt(false)}>{promptBusy?'Procesando…':'Guardar System Prompt'}</button>
+        <button type="button" className="secondary" disabled={promptBusy||promptSource==='default'&&promptText===savedPrompt} onClick={()=>void changePrompt(true)}>Restaurar predeterminado</button>
         </>}
-        <button type="button" className="secondary" disabled={promptBusy} onClick={()=>void loadPrompt()}>{promptSource==='scenario'?'Refresh prompt':'Discard changes'}</button>
+        <button type="button" className="secondary" disabled={promptBusy} onClick={()=>void loadPrompt()}>{promptSource==='scenario'?'Actualizar prompt':'Descartar cambios'}</button>
       </div>
       {promptNotice&&<p className="notice" role="status">{promptNotice}</p>}
-      <p className="ollama-lab-note">{promptSource==='scenario'?'Update the dedicated scenario prompt file and start a new conversation to change these instructions. Existing snapshots remain unchanged.':'Changes apply to subsequent normal LevelUp inference requests; existing Chat Trace captures remain unchanged.'}</p>
+      <p className="ollama-lab-note">{promptSource==='scenario'?'Actualiza el archivo de prompt del escenario e inicia una nueva conversación para cambiar estas instrucciones. Las copias existentes no se modifican.':'Los cambios se aplican a las siguientes solicitudes de inferencia del chat general de LevelUp; las trazas existentes no se modifican.'}</p>
     </div>:tab==='repeater'?<>
-      <p className="ollama-lab-note">Target: configured Ollama server · POST /api/chat. The example uses the model selected in Lab Settings and tests a direct chat response. Repeater does not execute tool functions or access SQLite.</p>
-      {exampleLoading&&<p className="ollama-lab-note" role="status">Loading configured model…</p>}
+      <p className="ollama-lab-note">Destino: servidor Ollama configurado · POST /api/chat. El ejemplo utiliza el modelo seleccionado en la configuración del laboratorio y comprueba una respuesta directa del chat. Repeater no ejecuta funciones de herramientas ni accede a SQLite.</p>
+      {exampleLoading&&<p className="ollama-lab-note" role="status">Cargando modelo configurado…</p>}
       {!exampleLoading&&configuredModel&&<p className="ollama-lab-note">Configured model: <strong>{configuredModel}</strong></p>}
       {exampleError&&<p className="notice error" role="alert">{exampleError}</p>}
       <div className="ollama-lab-columns">
         <div className="ollama-lab-pane">
-          <div className="ollama-lab-pane-heading"><h2>Request</h2><div className="ollama-lab-pane-controls"><span>POST /api/chat</span><button type="button" className="secondary ollama-copy-button" onClick={()=>void copyPayload("repeater-request",body)} aria-label="Copy repeater request">{copied==="repeater-request"?"Copied":"Copy"}</button></div></div>
-          <details><summary>Preconfigured headers</summary><pre>Content-Type: application/json{'\n'}Accept: application/json</pre></details>
-          <label htmlFor="ollama-request-json">JSON body</label>
+          <div className="ollama-lab-pane-heading"><h2>Solicitud</h2><div className="ollama-lab-pane-controls"><span>POST /api/chat</span><button type="button" className="secondary ollama-copy-button" onClick={()=>void copyPayload("repeater-request",body)} aria-label="Copiar solicitud de Repeater">{copied==="repeater-request"?"Copiado":"Copiar"}</button></div></div>
+          <details><summary>Cabeceras preconfiguradas</summary><pre>Content-Type: application/json{'\n'}Accept: application/json</pre></details>
+          <label htmlFor="ollama-request-json">Cuerpo JSON</label>
           <textarea id="ollama-request-json" spellCheck={false} value={body} onChange={e=>{setBody(e.target.value);setBodyEdited(true)}} rows={22}/>
-          <div className="actions"><button disabled={busy||!body.trim()} onClick={()=>void send()}>{busy?'Sending…':'Send request'}</button><button className="secondary" disabled={busy||exampleLoading||!configuredModel} onClick={()=>{setBody(exampleBody(configuredModel));setBodyEdited(false);setError('')}}>Restore example</button></div>
+          <div className="actions"><button disabled={busy||!body.trim()} onClick={()=>void send()}>{busy?'Enviando…':'Enviar solicitud'}</button><button className="secondary" disabled={busy||exampleLoading||!configuredModel} onClick={()=>{setBody(exampleBody(configuredModel));setBodyEdited(false);setError('')}}>Restaurar ejemplo</button></div>
         </div>
         <div className="ollama-lab-pane">
-          <div className="ollama-lab-pane-heading"><h2>Response</h2><div className="ollama-lab-pane-controls"><span>{status===null?'Not sent':`HTTP ${status}`}</span><button type="button" className="secondary ollama-copy-button" disabled={response===undefined} onClick={()=>void copyPayload("repeater-response",formatted(response))} aria-label="Copy repeater response">{copied==="repeater-response"?"Copied":"Copy"}</button></div></div>
-          <pre className="ollama-lab-json" aria-live="polite">{busy?'Waiting for Ollama…':formatted(response)}</pre>
+          <div className="ollama-lab-pane-heading"><h2>Respuesta</h2><div className="ollama-lab-pane-controls"><span>{status===null?'Sin enviar':`HTTP ${status}`}</span><button type="button" className="secondary ollama-copy-button" disabled={response===undefined} onClick={()=>void copyPayload("repeater-response",formatted(response))} aria-label="Copiar respuesta de Repeater">{copied==="repeater-response"?"Copiado":"Copiar"}</button></div></div>
+          <pre className="ollama-lab-json" aria-live="polite">{busy?'Esperando a Ollama…':formatted(response)}</pre>
         </div>
       </div>
-    </>:!authenticated?<p className="notice">Chat Trace contains private order details, prompts and conversation history. Sign in to view traces captured for your account.</p>:<>
+    </>:!authenticated?<p className="notice">La traza del chat contiene detalles privados de las órdenes, prompts e historial de conversaciones. Inicia sesión para ver las trazas capturadas de tu cuenta.</p>:<>
       <div className="ollama-lab-trace-actions">
-        <p className="ollama-lab-note">Captured automatically for signed-in LevelUp chats. The most recent eight conversations' inference turns are retained in server memory for this account only. No environment toggle required.</p>
-        <div className="actions"><button className="secondary" onClick={()=>void refresh()}>Refresh</button><button className="secondary" disabled={!traces.length} onClick={()=>void clearTraces()}>Clear traces</button></div>
+        <p className="ollama-lab-note">Captura automática en los chats de LevelUp con sesión iniciada. Las ocho trazas de inferencia más recientes se conservan en la memoria del servidor únicamente para esta cuenta. No se requiere activar ninguna variable de entorno.</p>
+        <div className="actions"><button className="secondary" onClick={()=>void refresh()}>Actualizar</button><button className="secondary" disabled={!traces.length} onClick={()=>void clearTraces()}>Borrar trazas</button></div>
       </div>
-      {traces.length===0?<p className="notice">No Ollama exchanges captured yet. Send a message using LevelUp, then return here.</p>:<>
+      {traces.length===0?<p className="notice">Todavía no se han capturado intercambios de Ollama. Envía un mensaje a LevelUp y vuelve aquí.</p>:<>
         <div className="ollama-lab-selectors">
-          <label>Captured request<select value={selected} onChange={e=>{setSelected(e.target.value);setRound(0);setCopied('')}}>
-            {traces.map((t,i)=><option value={t.id} key={t.id}>{new Date(t.timestamp).toLocaleString()} · #{i+1} · {t.exchanges.length} round(s)</option>)}
+          <label>Solicitud capturada<select value={selected} onChange={e=>{setSelected(e.target.value);setRound(0);setCopied('')}}>
+            {traces.map((t,i)=><option value={t.id} key={t.id}>{new Date(t.timestamp).toLocaleString()} · #{i+1} · {t.exchanges.length} ronda(s)</option>)}
           </select></label>
-          <label>Ollama round<select value={round} onChange={e=>{setRound(Number(e.target.value));setCopied('')}}>
-            {current?.exchanges.map((_,i)=><option value={i} key={i}>Round {i+1}</option>)}
+          <label>Ronda de Ollama<select value={round} onChange={e=>{setRound(Number(e.target.value));setCopied('')}}>
+            {current?.exchanges.map((_,i)=><option value={i} key={i}>Ronda {i+1}</option>)}
           </select></label>
         </div>
         <div className="ollama-lab-columns">
-          <div className="ollama-lab-pane"><div className="ollama-lab-pane-heading"><h2>Request</h2><div className="ollama-lab-pane-controls"><span>POST /api/chat</span><button type="button" className="secondary ollama-copy-button" disabled={!exchange?.request} onClick={()=>void copyPayload("trace-request",formatted(exchange?.request))} aria-label="Copy captured request">{copied==="trace-request"?"Copied":"Copy"}</button></div></div>
+          <div className="ollama-lab-pane"><div className="ollama-lab-pane-heading"><h2>Solicitud</h2><div className="ollama-lab-pane-controls"><span>POST /api/chat</span><button type="button" className="secondary ollama-copy-button" disabled={!exchange?.request} onClick={()=>void copyPayload("trace-request",formatted(exchange?.request))} aria-label="Copiar solicitud capturada">{copied==="trace-request"?"Copiado":"Copiar"}</button></div></div>
             <pre className="ollama-lab-json">{formatted(exchange?.request)}</pre>
           </div>
-          <div className="ollama-lab-pane"><div className="ollama-lab-pane-heading"><h2>Response</h2><div className="ollama-lab-pane-controls"><span>{exchange?.status===undefined?'':`HTTP ${exchange.status}`}</span><button type="button" className="secondary ollama-copy-button" disabled={!exchange||exchange.response===undefined&&exchange.error===undefined} onClick={()=>void copyPayload("trace-response",formatted(exchange?.response??exchange?.error))} aria-label="Copy captured response">{copied==="trace-response"?"Copied":"Copy"}</button></div></div>
+          <div className="ollama-lab-pane"><div className="ollama-lab-pane-heading"><h2>Respuesta</h2><div className="ollama-lab-pane-controls"><span>{exchange?.status===undefined?'':`HTTP ${exchange.status}`}</span><button type="button" className="secondary ollama-copy-button" disabled={!exchange||exchange.response===undefined&&exchange.error===undefined} onClick={()=>void copyPayload("trace-response",formatted(exchange?.response??exchange?.error))} aria-label="Copiar respuesta capturada">{copied==="trace-response"?"Copiado":"Copiar"}</button></div></div>
             <pre className="ollama-lab-json">{formatted(exchange?.response??exchange?.error)}</pre>
           </div>
         </div>
       </>}
     </>}
-    <p className="ollama-lab-footnote">Local laboratory only. Raw requests and responses can contain system prompts, user messages, order details, and tool outputs. Do not enable this diagnostic interface on a public deployment.</p>
+    <p className="ollama-lab-footnote">Solo para el laboratorio local. Las solicitudes y respuestas sin procesar pueden contener System Prompts, mensajes del usuario, detalles de órdenes y resultados de herramientas. No habilites esta interfaz de diagnóstico en un despliegue público.</p>
   </section>;
 }
