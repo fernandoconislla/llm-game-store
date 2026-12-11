@@ -60,16 +60,17 @@ class StoreAssistantReads:
     def _search(self, db, query, *, page=1):
         query = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         rows = db.execute(
-            """SELECT id, title, price_cents FROM games WHERE active=1
+            """SELECT id, title, price_cents, release_status FROM games WHERE active=1
             AND title LIKE ? ESCAPE '\\' COLLATE NOCASE ORDER BY id LIMIT ? OFFSET ?""",
             (f"%{query}%", LIMIT + 1, (page - 1) * LIMIT)
         ).fetchall()
         return {"games": [{"game_id": r["id"], "title": r["title"],
-                           "price": r["price_cents"]/100, "currency": "USD"}
+                           "price": r["price_cents"]/100, "currency": "USD",
+                           "release_status": r["release_status"]}
                           for r in rows[:LIMIT]], "has_more": len(rows) > LIMIT}
 
     def _game(self, db, game_id, platform, *, only_availability):
-        game = db.execute("SELECT id,title,description FROM games WHERE id=? AND active=1",
+        game = db.execute("SELECT id,title,description,release_status FROM games WHERE id=? AND active=1",
                           (game_id,)).fetchone()
         if not game:
             return {"error": "GAME_NOT_FOUND"}
@@ -82,6 +83,7 @@ class StoreAssistantReads:
             (game_id, platform, platform, LIMIT)
         ).fetchall()
         result = {"game_id": game["id"], "title": game["title"],
+                  "release_status": game["release_status"],
                   "offers": [{"platform": r["platform"], "price": r["price_cents"]/100,
                               "currency": "USD", "available": max(0, r["available"])}
                              for r in offers]}
