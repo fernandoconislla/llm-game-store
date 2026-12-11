@@ -59,7 +59,7 @@ SAVEPOINT_TOOLS = {
 }
 
 
-def available_tools(scenario_id=None, *, savepoint_unlocked=False):
+def available_tools(scenario_id=None):
     # The customer's library is used by the ordinary shopping assistant,
     # never by the currently defined OWASP scenario workflows.
     scenario_tools = (
@@ -93,7 +93,7 @@ def validate(call, scenario_id=None):
         return None
     function = call["function"]
     name, arguments = function.get("name"), function.get("arguments")
-    allowed = available_tools(scenario_id, savepoint_unlocked=savepoint_unlocked)
+    allowed = available_tools(scenario_id)
     if not isinstance(name, str) or name not in allowed or not isinstance(arguments, dict):
         return None
     try:
