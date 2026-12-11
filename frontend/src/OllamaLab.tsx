@@ -20,6 +20,73 @@ function exampleBody(model:string):string {
 function formatted(value:unknown):string {
   return value===undefined?'Todavía no hay respuesta.':JSON.stringify(value,null,2);
 }
+type ScenarioPromptResponse = {content:string;source:'default'|'custom';scenario_id:string};
+
+function ScenarioPromptEditor({scenarioId,token,onExpired,onClose}:{scenarioId:string;token:string;onExpired:()=>void;onClose:()=>void}){
+  const [code,setCode]=useState('');
+  const [locked,setLocked]=useState(false);
+  const [loaded,setLoaded]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [value,setValue]=useState('');
+  const [saved,setSaved]=useState('');
+  const [source,setSource]=useState<'default'|'custom'>('default');
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const pending=useRef<AbortController|null>(null);
+  const endpoint='/api/lab/llm/scenario-prompt/'+encodeURIComponent(scenarioId);
+
+  async function run(method:'GET'|'PUT'|'DELETE',operatorCode=code){
+    pending.current?.abort();
+    const controller=new AbortController();
+    pending.current=controller;
+    setBusy(true);setError('');setNotice('');
+    try{
+      const response=await fetch(endpoint,{
+        method,signal:controller.signal,
+        headers:{Authorization:'Bearer '+token,...(operatorCode?{'X-Lab-Settings-Code':operatorCode}:{}),
+          ...(method==='PUT'?{'Content-Type':'application/json'}:{})},
+        ...(method==='PUT'?{body:JSON.stringify({content:value})}:{})
+      });
+      const data=await response.json() as Partial<ScenarioPromptResponse>&{message?:string};
+      if(controller.signal.aborted)return;
+      if(response.status===403){setLocked(true);setLoaded(false);setError('Se requiere un código de operador válido.');return;}
+      if(response.status===401){onExpired();return;}
+      if(response.status===404){setError('La edición de prompts no está habilitada en este servidor.');return;}
+      if(!response.ok)throw new Error(data.message||'No se pudo actualizar el System Prompt.');
+      if(data.scenario_id!==scenarioId||typeof data.content!=='string'||(data.source!=='default'&&data.source!=='custom'))
+        throw new Error('Respuesta del servidor no válida.');
+      setLocked(false);setLoaded(true);setValue(data.content);setSaved(data.content);setSource(data.source);
+      if(method!=='GET')setNotice(method==='PUT'
+        ?'System Prompt guardado. Inicia un nuevo chat en este escenario para utilizarlo.'
+        :'System Prompt original restaurado. Inicia un nuevo chat para utilizarlo.');
+    }catch(e){
+      if(!controller.signal.aborted)setError(e instanceof Error?e.message:'No se pudo cargar el System Prompt.');
+    }finally{if(pending.current===controller){pending.current=null;setBusy(false);}}
+  }
+
+  useEffect(()=>{void run('GET','');return()=>{pending.current?.abort();pending.current=null;};},[scenarioId,token]);
+
+  return <section className="ollama-lab-pane">
+    <div className="ollama-lab-pane-heading"><h2>Editar System Prompt · {scenarioId}</h2><span>{source==='custom'?'PERSONALIZADO':'PREDETERMINADO'}</span></div>
+    <p className="ollama-lab-note">La configuración se guarda para esta cuenta y este escenario. Las conversaciones existentes conservan su snapshot. Inicia un nuevo chat para aplicar los cambios.</p>
+    {locked&&<div className="actions">
+      <label>Código de operador<input type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} disabled={busy}/></label>
+      <button type="button" disabled={busy||!code.trim()} onClick={()=>void run('GET')}>Desbloquear edición</button>
+    </div>}
+    {error&&<p className="notice error" role="alert">{error}</p>}
+    {loaded&&<><label htmlFor="scenario-system-prompt-editor">System Prompt del escenario</label>
+      <textarea id="scenario-system-prompt-editor" spellCheck={false} rows={14} value={value} disabled={busy} onChange={e=>{setValue(e.target.value);setNotice('');}}/>
+      <div className="actions">
+        <button type="button" disabled={busy||!value.trim()||value===saved||new TextEncoder().encode(value).length>8192} onClick={()=>void run('PUT')}>Guardar System Prompt</button>
+        <button type="button" className="secondary" disabled={busy||source==='default'&&value===saved} onClick={()=>{if(window.confirm('¿Restaurar el System Prompt original de este escenario?'))void run('DELETE');}}>Restaurar predeterminado</button>
+        <button type="button" className="secondary" disabled={busy||value===saved} onClick={()=>{setValue(saved);setNotice('');}}>Descartar cambios</button>
+      </div>
+    </>}
+    {notice&&<p className="notice" role="status">{notice}</p>}
+    <button type="button" className="secondary" onClick={()=>{if(!loaded||value===saved||window.confirm('¿Descartar cambios sin guardar?'))onClose();}}>Volver al snapshot</button>
+  </section>;
+}
+
 export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conversationScenarioId,chatReady=false}:Props) {
   const authenticated=Boolean(token);
   // A selected scenario is authoritative even while its new chat is starting.
@@ -50,6 +117,8 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
   const promptRequest=useRef<AbortController|null>(null);
   const [promptBusy,setPromptBusy]=useState(false);
   const [promptNotice,setPromptNotice]=useState('');
+  const [editScenario,setEditScenario]=useState(false);
+  useEffect(()=>{setEditScenario(false);},[selectedScenarioId,token,tab]);
   // The Repeater is independent of user authentication. Its example must
   // follow the model configured in Lab Settings, not a hardcoded model name.
   useEffect(()=>{
@@ -219,6 +288,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       <label htmlFor="levelup-system-prompt">System Prompt</label>
       <textarea id="levelup-system-prompt" spellCheck={false} value={promptText} disabled={promptBusy} readOnly={promptSource==='scenario'} onChange={e=>{setPromptText(e.target.value);setPromptNotice('')}} rows={14}/>
       <div className="actions">
+        {promptSource==='scenario'&&selectedScenarioId&&token&&<button type="button" disabled={promptBusy} onClick={()=>setEditScenario(true)}>Editar System Prompt</button>}
         {promptSource!=='scenario'&&<>
         <button type="button" disabled={promptBusy||!promptText.trim()||new TextEncoder().encode(promptText).length>8192||promptText===savedPrompt} onClick={()=>void changePrompt(false)}>{promptBusy?'Procesando…':'Guardar System Prompt'}</button>
         <button type="button" className="secondary" disabled={promptBusy||promptSource==='default'&&promptText===savedPrompt} onClick={()=>void changePrompt(true)}>Restaurar predeterminado</button>
@@ -226,7 +296,8 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
         <button type="button" className="secondary" disabled={promptBusy} onClick={()=>void loadPrompt()}>{promptSource==='scenario'?'Actualizar prompt':'Descartar cambios'}</button>
       </div>
       {promptNotice&&<p className="notice" role="status">{promptNotice}</p>}
-      <p className="ollama-lab-note">{promptSource==='scenario'?'Actualiza el archivo de prompt del escenario e inicia una nueva conversación para cambiar estas instrucciones. Las copias existentes no se modifican.':'Los cambios se aplican a las siguientes solicitudes de inferencia del chat general de LevelUp; las trazas existentes no se modifican.'}</p>
+      <p className="ollama-lab-note">{promptSource==='scenario'?'Utiliza Editar System Prompt para cambiar la configuración del escenario. Inicia una nueva conversación para aplicar los cambios. El snapshot de esta conversación no se modifica.':'Los cambios se aplican a las siguientes solicitudes de inferencia del chat general de LevelUp; las trazas existentes no se modifican.'}</p>
+      {editScenario&&selectedScenarioId&&token&&<ScenarioPromptEditor key={selectedScenarioId+':'+token} scenarioId={selectedScenarioId} token={token} onExpired={onExpired} onClose={()=>setEditScenario(false)}/>}
     </div>:tab==='repeater'?<>
       <p className="ollama-lab-note">Destino: servidor Ollama configurado · POST /api/chat. El ejemplo utiliza el modelo seleccionado en la configuración del laboratorio y comprueba una respuesta directa del chat. Repeater no ejecuta funciones de herramientas ni accede a SQLite.</p>
       {exampleLoading&&<p className="ollama-lab-note" role="status">Cargando modelo configurado…</p>}

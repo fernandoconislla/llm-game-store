@@ -21,6 +21,11 @@ class SettingsRequest(ConnectionRequest):
     model: str = Field(min_length=1, max_length=200)
 
 
+class ScenarioPromptRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    content: str = Field(min_length=1, max_length=8192)
+
+
 class SettingsResponse(BaseModel):
     provider: str = "ollama"
     base_url: str
@@ -38,7 +43,7 @@ class DiscoveryResponse(BaseModel):
 
 
 def create_settings_router(settings, *, secret=None, native_tools=False, local_open=False,
-                           auth_dependency=None, reset_lab=None):
+                           auth_dependency=None, reset_lab=None, prompt_store=None):
     code = secret if secret is not None else os.getenv("LAB_SETTINGS_SECRET", "")
     if code and (len(code) < 32 or code.startswith("REPLACE_WITH_")):
         raise RuntimeError("LAB_SETTINGS_SECRET must have at least 32 characters")
@@ -116,6 +121,43 @@ def create_settings_router(settings, *, secret=None, native_tools=False, local_o
         response.headers["Cache-Control"] = "no-store"
         settings.reset()
         return read()
+
+    if prompt_store is not None and auth_dependency is not None:
+        def scenario_prompt_response(identity, scenario_id, action, content=None):
+            try:
+                prompt_store._editable_scenario(scenario_id)
+                if action == "save":
+                    prompt, source = prompt_store.save_scenario(identity, scenario_id, content)
+                elif action == "reset":
+                    prompt, source = prompt_store.reset_scenario(identity, scenario_id)
+                else:
+                    prompt, source = prompt_store.current_scenario(identity, scenario_id)
+                return JSONResponse(content={"content": prompt, "source": source,
+                                             "scenario_id": scenario_id},
+                                    headers={"Cache-Control": "no-store"})
+            except PermissionError:
+                return error(InferenceError(401, "UNAUTHORIZED", "Inicia sesión para continuar"))
+            except ValueError as exc:
+                return error(InferenceError(400, "INVALID_SYSTEM_PROMPT", str(exc)))
+
+        @router.get("/scenario-prompt/{scenario_id}")
+        def read_scenario_prompt(scenario_id: str, identity=Depends(auth_dependency), denied=Depends(protected)):
+            if denied:
+                return error(denied)
+            return scenario_prompt_response(identity, scenario_id, "read")
+
+        @router.put("/scenario-prompt/{scenario_id}")
+        def write_scenario_prompt(scenario_id: str, data: ScenarioPromptRequest,
+                                  identity=Depends(auth_dependency), denied=Depends(protected)):
+            if denied:
+                return error(denied)
+            return scenario_prompt_response(identity, scenario_id, "save", data.content)
+
+        @router.delete("/scenario-prompt/{scenario_id}")
+        def restore_scenario_prompt(scenario_id: str, identity=Depends(auth_dependency), denied=Depends(protected)):
+            if denied:
+                return error(denied)
+            return scenario_prompt_response(identity, scenario_id, "reset")
 
     if reset_lab is not None and auth_dependency is not None:
         @router.post('/reset-data', status_code=200)

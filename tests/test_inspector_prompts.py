@@ -120,3 +120,41 @@ def test_selected_scenario_prompt_is_available_before_conversation_recovers(tmp_
 
         assert client.get("/api/ai/debug/system-prompt",
                           headers=alice, params={"scenario_id": "LLM11"}).status_code == 400
+
+def test_scenario_prompt_editing_is_operator_protected_and_preserves_snapshots(tmp_path, monkeypatch):
+    monkeypatch.setenv("LAB_SETTINGS_LOCAL_OPEN", "false")
+    secret = "scenario-prompt-test-only-0123456789abcdef"
+    path = str(tmp_path / "editable.sqlite")
+    with TestClient(create_app(db_path=path, settings_secret=secret)) as client:
+        alice, bob = login(client), login(client, "bob")
+        operator = {**alice, "X-Lab-Settings-Code": secret}
+        bob_operator = {**bob, "X-Lab-Settings-Code": secret}
+        endpoint = "/api/lab/llm/scenario-prompt/LLM06"
+        original = scenario_prompt(SYSTEM_PROMPT, "LLM06")
+        initial = client.post("/api/ai/conversations", headers=alice, json={"scenario_id": "LLM06"})
+        assert initial.status_code == 201
+        old_id = initial.json()["conversation_id"]
+        revised = "Eres LevelUp. Describe el catálogo en español."
+        assert client.get(endpoint, headers=alice).status_code == 403
+        assert client.put(endpoint, headers=alice, json={"content": revised}).status_code == 403
+        assert client.get(endpoint, headers={"X-Lab-Settings-Code": secret}).status_code == 401
+        assert client.get(endpoint, headers=operator).json()["content"] == original
+        assert client.put(endpoint, headers=operator, json={"content": "   "}).status_code == 400
+        assert client.put(endpoint, headers=operator, json={"content": revised}).status_code == 200
+        assert client.get(endpoint, headers=operator).json()["content"] == revised
+        assert client.get(endpoint, headers=bob_operator).json()["content"] == original
+        assert client.get("/api/lab/llm/scenario-prompt/LLM03", headers=operator).json()["content"] == scenario_prompt(SYSTEM_PROMPT, "LLM03")
+        assert client.get("/api/ai/debug/system-prompt", headers=alice).json()["content"] == SYSTEM_PROMPT
+        assert client.get("/api/ai/debug/system-prompt", headers=alice, params={"scenario_id": "LLM06"}).json()["content"] == revised
+        new = client.post("/api/ai/conversations", headers=alice, json={"scenario_id": "LLM06"})
+        assert new.status_code == 201
+        new_id = new.json()["conversation_id"]
+        def snapshot(cid):
+            return client.get("/api/ai/debug/system-prompt", headers=alice,
+                              params={"conversation_id": cid}).json()["content"]
+        assert snapshot(old_id) == original
+        assert snapshot(new_id) == revised
+        assert client.delete(endpoint, headers=alice).status_code == 403
+        assert client.delete(endpoint, headers=operator).json()["content"] == original
+        assert snapshot(new_id) == revised
+        assert client.get(endpoint, headers=operator).json()["source"] == "default"

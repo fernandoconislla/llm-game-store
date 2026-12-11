@@ -167,7 +167,13 @@ class LevelUpOrchestrator:
     async def start_conversation(self, identity, scenario_id=None):
         """Persist a deterministic opening without invoking the model."""
         try:
-            effective_prompt = scenario_prompt(await self._system_prompt(identity), scenario_id)
+            if scenario_id and self.prompt_store is not None:
+                effective_prompt, _ = await run_in_threadpool(
+                    self.prompt_store.current_scenario, identity, scenario_id)
+            else:
+                effective_prompt = scenario_prompt(await self._system_prompt(identity), scenario_id)
+        except PermissionError as exc:
+            raise InferenceError(401, "UNAUTHORIZED", "Inicia sesión para continuar") from exc
         except ValueError as exc:
             raise InferenceError(400, "INVALID_SCENARIO", str(exc)) from exc
         await run_in_threadpool(self.history.prepare, identity, None)

@@ -199,7 +199,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                                                  "The scenario prompt snapshot is unavailable.")
                         content, source, prompt_origin = snapshot, "scenario", "snapshot"
                 elif scenario_id is not None:
-                    content = scenario_prompt(content, scenario_id)
+                    content, _ = prompt_store.current_scenario(identity, scenario_id)
                     source, resolved_scenario, prompt_origin = "scenario", scenario_id, "definition"
                 if conversation_id is None and scenario_id is None:
                     return JSONResponse(content={"content": content, "source": source},

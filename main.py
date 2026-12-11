@@ -57,7 +57,8 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
                 return {"status": "restored", "scenario_id": "LLM05"}
         combined.include_router(create_settings_router(settings, secret=settings_secret,
                                                         native_tools=native_tools, local_open=local_open,
-                                                        auth_dependency=auth, reset_lab=reset_all_lab_data))
+                                                        auth_dependency=auth, reset_lab=reset_all_lab_data,
+                                                         prompt_store=prompt_store))
         return combined
 
     def initialize():
