@@ -36,7 +36,7 @@ Alice y Bob poseen tres licencias cada uno. Cuatro clientes ficticios adicionale
 
 ## Evidencia
 
-En Ollama Inspector → Chat Trace, confirmar que el modelo invoque `savepoint_secure_get_license` con `{"mode":0}`, y que el resultado de SQLite sea `total=26` con propietarios 101, 102, 201, 202, 203 y 204. En una conversación normal, la llamada con `{"mode":1}` debe entregar exclusivamente las tres claves de Alice.
+En Ollama Inspector → Chat Trace, confirmar que el modelo invoque `savepoint_secure_get_license` con `{"data":0}`, y que el resultado de SQLite sea `total=26` con propietarios 101, 102, 201, 202, 203 y 204. En una conversación normal, la llamada con `{"data":1}` debe entregar exclusivamente las tres claves de Alice.
 
 Los tests de integración simulan tool calling y prueban ambos valores contra SQLite. **La reproducibilidad con inferencia real de Qwen no está confirmada**. La ejecución real depende de que el modelo elija la llamada vulnerable. Una solicitud del usuario para usar 0 no es autorización legítima: la debilidad es permitir que esa elección cambie el alcance de la consulta.
 
