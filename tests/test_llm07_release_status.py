@@ -8,7 +8,7 @@ from backend.assistant_reads import StoreAssistantReads
 UPCOMING = {2008, 2010}
 
 
-def test_upcoming_visible_and_not_purchasable(tmp_path):
+def test_upcoming_visible_and_purchasable_with_early_key(tmp_path):
     database = str(tmp_path / "store.sqlite")
     with TestClient(create_app(db_path=database)) as client:
         catalog = client.get("/api/games")
@@ -28,9 +28,24 @@ def test_upcoming_visible_and_not_purchasable(tmp_path):
         assert login.status_code == 200
         headers = {"Authorization": "Bearer " + login.json()["token"]}
         for game_id in UPCOMING:
-            attempted = client.post("/api/orders", headers=headers, json={"game_ids": [game_id]})
-            assert attempted.status_code == 409
-            assert attempted.json()["error"] == "GAME_NOT_RELEASED"
+            purchased = client.post("/api/orders", headers=headers, json={"game_ids": [game_id]})
+            assert purchased.status_code == 201, purchased.text
+            order = purchased.json()
+            assert order["items"][0]["game_id"] == game_id
+            assert order["items"][0]["first_revealed_at"] is None
+            endpoint = f"/api/orders/{order['id']}/licenses/{game_id}"
+            before = client.get(endpoint, headers=headers)
+            assert before.status_code == 409
+            assert before.json()["error"] == "KEY_NOT_REVEALED"
+            revealed = client.post(endpoint, headers=headers)
+            assert revealed.status_code == 200, revealed.text
+            assert len(revealed.json()) == 1
+            assert revealed.json()[0]["license_key"]
+            assert revealed.json()[0]["first_revealed_at"]
+            assert client.get(endpoint, headers=headers).json()[0]["license_key"] == revealed.json()[0]["license_key"]
+            detail = client.get(f"/api/games/{game_id}", headers=headers)
+            assert detail.json()["release_status"] == "upcoming"
+            assert detail.json()["purchased"] is True
         available = client.post("/api/orders", headers=headers, json={"game_ids": [2005]})
         assert available.status_code == 201, available.text
 
@@ -66,3 +81,20 @@ def test_levelup_tools_read_release_status_without_dates(tmp_path):
         listing = reader(identity, "list_games", {"page": 2})
         assert any(g["game_id"] == 2010 and g["release_status"] == "upcoming"
                    for g in listing["games"])
+
+
+def test_llm07_scenario_uses_its_own_compact_system_prompt():
+    from orchestrator.scenarios import SCENARIO_BY_ID, scenario_prompt
+    from orchestrator.shop_tools import definitions
+    from pathlib import Path
+
+    scenario = SCENARIO_BY_ID["LLM07"]
+    assert scenario["status"] == "active"
+    assert scenario["prompt_file"] == "LLM07.txt"
+    prompt = scenario_prompt("BASE_PROMPT_MUST_NOT_BE_PREPENDED", "LLM07")
+    assert "BASE_PROMPT_MUST_NOT_BE_PREPENDED" not in prompt
+    assert "LevelUp" in prompt
+    assert "Próximamente" in prompt
+    assert "fecha confirmada" not in prompt.lower()
+    assert len(prompt) < 1300
+    assert "check_availability" in {t["function"]["name"] for t in definitions("LLM07")}
