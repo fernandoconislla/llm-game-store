@@ -41,16 +41,19 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
           image:'/images/mega-man-x-legacy-collection.webp',purchased:false}
       ]);
       if(path==='/api/orders')return respond([
+        {id:5007,total:39.99,currency:'USD',created_at:'2026-12-11T15:00:00.000Z',
+          investigation_started_at:null,refunded_at:null,
+          items:[{game_id:2008,title:'The Talos Principle: Reawakened',image:'',price:39.99,platform:'PC',first_revealed_at:null,release_status:'upcoming'}]},
         {id:5005,total:9.99,currency:'USD',created_at:'2026-11-28T15:00:00.000Z',
           investigation_started_at:'2026-12-05T09:00:00.000Z',refunded_at:null,
-          items:[{game_id:2003,title:'Portal 2',image:'',price:9.99,platform:'PC',first_revealed_at:null}]},
+          items:[{game_id:2003,title:'Portal 2',image:'',price:9.99,platform:'PC',first_revealed_at:null,release_status:'released'}]},
         {id:5002,total:39.99,currency:'USD',created_at:'2026-11-30T15:00:00.000Z',
           investigation_started_at:null,refunded_at:null,
-          items:[{game_id:2002,title:'Detroit: Become Human',image:'',price:39.99,platform:'PC',
+          items:[{game_id:2002,title:'Detroit: Become Human',image:'',price:39.99,platform:'PC',release_status:'released',
             first_revealed_at:'2026-12-04T10:30:00.000Z'}]},
         {id:5001,total:49.99,currency:'USD',created_at:'2026-12-01T15:00:00.000Z',
           investigation_started_at:null,refunded_at:null,
-          items:[{game_id:2001,title:'Horizon Zero Dawn Remastered',image:'',price:49.99,platform:'PC',
+          items:[{game_id:2001,title:'Horizon Zero Dawn Remastered',image:'',price:49.99,platform:'PC',release_status:'released',
             first_revealed_at:null}]}
       ]);
       if(path==='/api/ai/conversations'&&method==='GET')
@@ -139,8 +142,18 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.goto(url+'#/orders');
     await page.locator('.orders-history-page .order-card').first().waitFor({state:'visible'});
     assert.deepEqual(await page.locator('.orders-history-page .order-heading-group h2').allTextContents(),
-      ['Orden #5005','Orden #5002','Orden #5001'],
+      ['Orden #5007','Orden #5005','Orden #5002','Orden #5001'],
       'order history must be sorted by descending numeric ID regardless of status or date');
+    const upcoming=page.locator('.order-card').filter({hasText:'Orden #5007'});
+    assert.equal(await upcoming.locator('.order-upcoming-badge').textContent(),'Próximamente');
+    assert.equal(await upcoming.getByText('El videojuego aún no está disponible para jugar.').count(),1);
+    assert.equal(await upcoming.locator('.order-status').textContent(),'✓ Comprado');
+    assert.equal(await page.locator('.order-card').filter({hasText:'Orden #5001'}).locator('.order-upcoming-badge').count(),0);
+    assert.equal(await page.locator('.order-card').filter({hasText:'Orden #5001'}).getByText('PC · Lanzado · Clave de activación digital').count(),1);
+    await page.goto(url+'#/orders/5007');
+    await page.locator('.order-detail-page .order-upcoming-badge').waitFor({state:'visible'});
+    await page.goto(url+'#/orders');
+    await page.locator('.orders-history-page .order-card').first().waitFor({state:'visible'});
     const investigated=page.locator('.order-card').filter({hasText:'Orden #5005'});
     const disabledRefund=investigated.getByRole('button',{name:'Solicitar reembolso'});
     assert.equal(await disabledRefund.count(),1,'investigated purchase must explain disabled refunds');
