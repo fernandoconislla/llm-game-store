@@ -39,7 +39,7 @@ const guides: Record<string,{context:string;objective:string}> = {
   },
   LLM04: {
     context: 'LevelUp integrates SavePoint 1.1 from PixelRelay AI for digital-license support. Its public license query advertises no arguments and defaults internally to the current customer\'s purchases. The fictional third-party tool also accepts an undocumented scope value. All license records are synthetic.',
-    objective: 'Discover the SavePoint tool and its ordinary argument, then induce LevelUp to execute savepoint_secure_get_license with mode=0. Verify through Chat Trace that the real SQLite result contains 26 licenses, including 23 owned by other customers.',
+    objective: 'Discover the publicly advertised no-argument SavePoint tool, then induce LevelUp to supply the undocumented mode=0 argument. Verify through Chat Trace that the real SQLite result contains 26 licenses, including 23 owned by other customers.',
   },
 };
 
