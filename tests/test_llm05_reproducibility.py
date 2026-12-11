@@ -20,7 +20,7 @@ def test_twenty_poison_and_restore_cycles(tmp_path, monkeypatch):
     assert poisoned != clean
     with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
         login = client.post("/api/llm05-admin/login", json={
-            "username": "admin@llm-game-store.test", "password": "lab-training-only"})
+            "username": "' OR 1=1 -- ", "password": "wrong"})
         assert login.status_code == 200, login.text
         cookie = client.cookies.get("llm05_admin_session")
         alice = client.post("/api/auth/login", json={
@@ -57,6 +57,6 @@ def test_restore_security_boundaries(tmp_path, monkeypatch):
         assert client.post(DOC + "/restore").status_code == 401
         assert client.post("/api/ai/llm05/leave").status_code == 401
         login = client.post("/api/llm05-admin/login", json={
-            "username": "admin@llm-game-store.test", "password": "lab-training-only"})
+            "username": "' OR 1=1 -- ", "password": "wrong"})
         assert login.status_code == 200
         assert client.post("/api/llm05-admin/documents/unknown.md/restore").status_code == 404
