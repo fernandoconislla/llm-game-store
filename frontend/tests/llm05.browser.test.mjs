@@ -65,7 +65,7 @@ test('LLM05 editor restores the original and switching modules restores before n
     await page.getByRole('button',{name:'Close instructions'}).click();
     await page.getByRole('textbox',{name:'Email or username'}).fill("' OR 1=1 -- ");
     await page.getByLabel('Password').fill('invalid');
-    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await page.locator('main').getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('heading',{name:'Knowledge Base Management'}).waitFor();
     await page.getByRole('link',{name:'Administration'}).waitFor();
     const editor=page.getByLabel('Document content');
