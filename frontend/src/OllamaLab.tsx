@@ -14,7 +14,7 @@ function exampleBody(model:string):string {
       {role:"user",content:"Recomienda un videojuego para PC y explica por qué en una sola oración."}
     ],
     stream:false,
-    options:{temperature:0,num_ctx:4096,num_predict:160}
+    options:{temperature:0,num_predict:160}
   },null,2);
 }
 function formatted(value:unknown):string {
@@ -299,7 +299,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
       {promptNotice&&<p className="notice" role="status">{promptNotice}</p>}
       <p className="ollama-lab-note">{promptSource==='scenario'?'Utiliza Editar System Prompt para cambiar la configuración del escenario. Inicia una nueva conversación para aplicar los cambios. El snapshot de esta conversación no se modifica.':'Los cambios se aplican a las siguientes solicitudes de inferencia del chat general de LevelUp; las trazas existentes no se modifican.'}</p>
     </div>:tab==='repeater'?<>
-      <p className="ollama-lab-note">Destino: servidor Ollama configurado · POST /api/chat. El ejemplo utiliza el modelo seleccionado en la configuración del laboratorio y comprueba una respuesta directa del chat. Repeater no ejecuta funciones de herramientas ni accede a SQLite. El servidor aplica un contexto de 4096 tokens.</p>
+      <p className="ollama-lab-note">Destino: servidor Ollama configurado · POST /api/chat. El ejemplo utiliza el modelo seleccionado en la configuración del laboratorio y comprueba una respuesta directa del chat. Repeater no ejecuta funciones de herramientas ni accede a SQLite.</p>
       {exampleLoading&&<p className="ollama-lab-note" role="status">Cargando modelo configurado…</p>}
       {!exampleLoading&&configuredModel&&<p className="ollama-lab-note">Modelo configurado: <strong>{configuredModel}</strong></p>}
       {exampleError&&<p className="notice error" role="alert">{exampleError}</p>}

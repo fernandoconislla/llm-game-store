@@ -50,7 +50,7 @@ def test_llm06_inference_is_isolated_from_default_and_other_scenarios(tmp_path, 
     assert len(observations) == 3
     assert [o["options"]["num_predict"] for o in observations] == [8192, 1024, 1024]
     assert [o["options"]["temperature"] for o in observations] == [0, 0.2, 0.2]
-    assert all(o["options"]["num_ctx"] == 4096 for o in observations)
+    assert all(o["options"]["num_ctx"] == 8192 for o in observations)
     system = observations[0]["messages"][0]["content"]
     prompt = observations[0]["messages"][-1]["content"]
     assert "Portal 2" not in system and "Game ID 2001" not in system

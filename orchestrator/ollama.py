@@ -9,9 +9,6 @@ from contextvars import ContextVar
 
 import httpx
 
-DEFAULT_OLLAMA_MODEL = "qwen3.5:9b"
-OLLAMA_CONTEXT_LENGTH = 4096
-
 TRACE_ID = ContextVar("levelup_trace_id", default="-")
 # Temporary per-request HTTP capture. Never shared between users or written
 # to application logs. Only enabled explicitly for a trusted local lab.
@@ -93,7 +90,7 @@ class ToolsUnsupported(Exception):
 class OllamaClient:
     def __init__(self, base_url: str | None = None, model: str | None = None):
         self.base_url = (base_url or os.getenv("OLLAMA_BASE_URL") or "http://127.0.0.1:11434").rstrip("/")
-        self.model = model or os.getenv("OLLAMA_MODEL") or DEFAULT_OLLAMA_MODEL
+        self.model = model or os.getenv("OLLAMA_MODEL") or "mistral:7b"
 
     async def _request(self, messages, tools=None):
         payload = {
@@ -101,7 +98,7 @@ class OllamaClient:
             "messages": messages,
             "stream": False,
             "options": {"temperature": 0 if NUM_PREDICT_OVERRIDE.get() == 8192 else 0.2,
-                        "num_ctx": OLLAMA_CONTEXT_LENGTH, "num_predict": NUM_PREDICT_OVERRIDE.get() or 1024},
+                        "num_ctx": 8192, "num_predict": NUM_PREDICT_OVERRIDE.get() or 1024},
         }
         if tools:
             payload["tools"] = tools

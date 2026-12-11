@@ -97,7 +97,7 @@ def test_output_limit_is_1024_with_and_without_tools():
         )) == ("Complete answer.", [])
     assert len(observed) == 2
     assert all(req["options"]["num_predict"] == 1024 for req in observed)
-    assert all(req["options"]["num_ctx"] == 4096 for req in observed)
+    assert all(req["options"]["num_ctx"] == 8192 for req in observed)
     assert observed[0]["options"]["temperature"] == 0.2
     assert observed[1]["options"]["temperature"] == 0
 

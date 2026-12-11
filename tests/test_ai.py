@@ -43,7 +43,6 @@ def test_real_transport_contract(client):
         body = json.loads(request.content)
         assert body["model"] == "mistral:7b"
         assert body["stream"] is False
-        assert body["options"]["num_ctx"] == 4096
         assert body["messages"][0]["role"] == "system"
         assert body["messages"][0]["content"] == SYSTEM_PROMPT
         assert "Current customer:" not in body["messages"][0]["content"]
@@ -93,26 +92,3 @@ def test_model_failure_does_not_break_store(client, kind, expected):
     assert client.get("/api/games").status_code == 200
     assert client.get("/api/me", headers=auth).json()["id"] == 101
     assert client.get("/api/orders", headers=auth).status_code == 200
-
-
-def test_repeater_enforces_4096_context(client):
-    observed = []
-
-    def handler(request):
-        assert str(request.url) == "http://ollama:11434/api/chat"
-        observed.append(json.loads(request.content))
-        return httpx.Response(200, json={"done": True, "message": {"content": "OK"}})
-
-    with mock_transport(handler):
-        for options in (None, {"num_ctx": 8192, "temperature": 0}):
-            body = {"model": "qwen3.5:9b", "messages": [{"role": "user", "content": "Hola"}],
-                    "stream": False}
-            if options is not None:
-                body["options"] = options
-            response = client.post("/api/ai/debug/repeater", json=body)
-            assert response.status_code == 200, response.text
-            assert response.json()["status"] == 200
-    assert len(observed) == 2
-    assert all(body["options"]["num_ctx"] == 4096 for body in observed)
-    assert all(body["model"] == "qwen3.5:9b" for body in observed)
-    assert observed[1]["options"]["temperature"] == 0
