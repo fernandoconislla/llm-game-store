@@ -25,7 +25,7 @@ export async function request<T>(path:string, options:{signal?:AbortSignal;token
     const data:unknown=await response.json().catch(()=>null);
     const message=data && typeof data==='object' && 'message' in data && typeof data.message==='string'
       ? data.message : 'No se pudo completar la solicitud ('+response.status+'). Inténtalo de nuevo.';
-    throw new ApiError(response.status,message);
+    throw new ApiError(response.status, localizedError(message));
   }
   // A proxy or an overloaded backend may return an HTML error page with
   // HTTP 200. Surface the actual protocol failure instead of a JSON.parse error.
@@ -48,3 +48,17 @@ export function day(value:string) {
   const date=new Date(value);
   return Number.isNaN(date.valueOf())?value:new Intl.DateTimeFormat('en-US',{dateStyle:'medium'}).format(date);
 }
+
+// Keep API error codes and payloads unchanged; translate known display text.
+const errorTranslations: Record<string,string> = {
+  "Invalid request data":"Datos de solicitud no válidos",
+  "Sign in to continue":"Inicia sesión para continuar",
+  "You already own this game.":"Ya tienes este videojuego.",
+  "Invalid lab settings code":"Código de configuración del laboratorio no válido",
+  "Invalid model name.":"Nombre de modelo no válido.",
+  "Select a model installed on this Ollama server.":"Selecciona un modelo instalado en este servidor Ollama.",
+  "LevelUp is processing another request.":"LevelUp está procesando otra solicitud.",
+  "LevelUp took too long to respond.":"LevelUp tardó demasiado en responder.",
+  "The license key has already been revealed.":"La clave de activación ya fue revelada."
+};
+function localizedError(value:string):string {return errorTranslations[value] ?? value;}
