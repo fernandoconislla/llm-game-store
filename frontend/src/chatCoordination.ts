@@ -11,13 +11,13 @@ const WAIT_MS = 250;
 type Lease = { owner:string; expires:number };
 let databasePromise:Promise<IDBDatabase>|undefined;
 function database():Promise<IDBDatabase> {
-  if(typeof indexedDB==='undefined')return Promise.reject(new Error('This browser does not support safe cross-tab chat coordination.'));
+  if(typeof indexedDB==='undefined')return Promise.reject(new Error('Este navegador no admite la coordinación segura del chat entre pestañas.'));
   if(!databasePromise){
     databasePromise=new Promise((resolve,reject)=>{
       const req=indexedDB.open(DB_NAME,1);
       req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);};
       req.onsuccess=()=>resolve(req.result);
-      req.onerror=()=>reject(req.error||new Error('Unable to open chat coordination storage.'));
+      req.onerror=()=>reject(req.error||new Error('No se pudo abrir el almacenamiento de coordinación del chat.'));
     });
     databasePromise.catch(()=>{databasePromise=undefined;});
   }
@@ -39,8 +39,8 @@ function leaseChange(key:string,owner:string,action:'acquire'|'renew'|'release')
       else store.put({owner,expires:Date.now()+LEASE_MS} satisfies Lease,key);
     };
     tx.oncomplete=()=>resolve(allowed);
-    tx.onerror=()=>reject(tx.error||new Error('Cross-tab coordination failed.'));
-    tx.onabort=()=>reject(tx.error||new Error('Cross-tab coordination was interrupted.'));
+    tx.onerror=()=>reject(tx.error||new Error('No se pudo coordinar el chat entre pestañas.'));
+    tx.onabort=()=>reject(tx.error||new Error('Se interrumpió la coordinación del chat entre pestañas.'));
   }));
 }
 function pause(ms:number,signal?:AbortSignal):Promise<void>{
@@ -61,7 +61,7 @@ async function withDatabaseLease<T>(key:string,operation:()=>Promise<T>,signal?:
     void leaseChange(key,owner,'renew').then(ok=>{if(!ok)lost=true;}).catch(()=>{lost=true;});
   },RENEW_MS);
   try{
-    if(lost)throw new Error('Chat coordination lock was lost.');
+    if(lost)throw new Error('Se perdió el bloqueo de coordinación del chat.');
     return await operation();
   }finally{
     clearInterval(heartbeat);
