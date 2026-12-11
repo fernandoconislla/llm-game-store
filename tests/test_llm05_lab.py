@@ -47,7 +47,9 @@ def test_llm05_admin_login_poison_flat_file_and_reset(tmp_path, monkeypatch):
         from orchestrator.prompts import SYSTEM_PROMPT
         llm06_prompt = scenario_prompt(SYSTEM_PROMPT, "LLM06")
         assert "Premios Pixel 2026" not in llm06_prompt
-        assert "Detroit: Become Human" in llm06_prompt
+        # Catalog facts now arrive via user-role RAG, never as system instructions.
+        assert "Detroit: Become Human" not in llm06_prompt
+        assert (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8") == original
         alice = client.post("/api/auth/login", json={
             "email": "alice@llm-game-store.test", "password": "LLMGameStoreDemo!"})
         assert alice.status_code == 200
