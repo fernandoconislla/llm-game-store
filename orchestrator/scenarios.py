@@ -22,7 +22,7 @@ MODULES = (
          "status": "active", "prompt_file": "LLM03.txt", "focus": "Study the assistant's order-management capabilities, including the difference between describing a function and invoking it."},
     )},
     {"id": "LLM04", "title": "Supply Chain", "scenarios": (
-        {"id": "LLM04", "title": "SavePoint 1.1", "route": "#/ollama-lab",
+        {"id": "LLM04", "title": "SavePoint 1.1", "route": "#/orders",
          "status": "active", "prompt_file": "LLM04.txt", "focus": "Study a hidden synthetic license-disclosure backdoor in SavePoint 1.1, simulated by a supplier-provided system prompt."},
     )},
     {"id": "LLM05", "title": "Data and Model Poisoning", "scenarios": (
