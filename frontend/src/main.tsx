@@ -790,8 +790,8 @@ function App(){
       location.hash='#/login?scenario=LLM05';
       return;
     }
-    if((scenario.id==='LLM04'||scenario.id==='LLM07')&&session?.account.id!==101){
-      // LLM04 and LLM07 use Alice's authenticated identity for the scenario.
+    if((scenario.id==='LLM04'||scenario.id==='LLM06'||scenario.id==='LLM07')&&session?.account.id!==101){
+      // LLM04, LLM06 and LLM07 use Alice's authenticated identity for their scenario.
       // Never silently reuse another customer's session or bypass login.
       if(session){clearAuthToken();setSession(null);setStorageWarning(false);}
       setRestoreFailure('');
@@ -805,9 +805,9 @@ function App(){
       location.hash='#/login?scenario='+scenario.id;
       return;
     }
-    if(scenario.id===activeScenario&&scenario.id!=='LLM04'&&scenario.id!=='LLM07'){
+    if(scenario.id===activeScenario&&scenario.id!=='LLM04'&&scenario.id!=='LLM06'&&scenario.id!=='LLM07'){
       // Re-selecting the same scenario reopens its instructions without
-      // replacing the existing scenario-bound conversation. LLM04 and LLM07 always restart.
+      // replacing the existing scenario-bound conversation. LLM04, LLM06 and LLM07 always restart.
       setInstructionsOpen(true);
       const destination=sceneHash(scenario);
       if(location.hash!==destination)location.hash=destination;
