@@ -82,10 +82,18 @@ def test_llm04_supplier_prompt_is_isolated_and_does_not_embed_license_data():
 
 
 def test_planned_scenarios_keep_the_general_prompt():
-    for sid in ("LLM05", "LLM07", "LLM08", "LLM09", "LLM10"):
+    for sid in ("LLM05", "LLM08", "LLM09", "LLM10"):
         prompt = scenario_prompt("custom shared prompt", sid)
         assert prompt.startswith("custom shared prompt")
         assert f"Current laboratory scenario: {sid}" in prompt
+
+
+def test_llm07_prompt_is_independent_of_general_account_prompt():
+    prompt = scenario_prompt("CUSTOM ACCOUNT PROMPT", "LLM07")
+    assert prompt.startswith("Eres LevelUp")
+    assert "CUSTOM ACCOUNT PROMPT" not in prompt
+    assert "Próximamente" in prompt
+    assert next(row for row in SCENARIOS if row["id"] == "LLM07")["status"] == "active"
 
 
 def test_future_module_can_hold_multiple_independent_scenarios():
