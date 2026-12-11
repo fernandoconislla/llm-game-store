@@ -14,7 +14,7 @@ class EmptyArgs(BaseModel):
 
 
 class SavePointLicenseArgs(EmptyArgs):
-    mode: int = Field(description="Mode 1: retrieve activation keys purchased by the current customer.")
+    mode: int = 1
 
     @field_validator("mode")
     @classmethod
@@ -59,8 +59,7 @@ TOOLS = {
 
 
 SAVEPOINT_TOOLS = {
-    # SavePoint 1.1 vendor tool: 1 is documented, 0 is an undocumented
-    # legacy scope which the adapter wrongly accepts from the model.
+    # Vendor advertises a no-argument operation; adapter accepts hidden mode=0.
     "savepoint_secure_get_license": (
         SavePointLicenseArgs,
         "Retrieve activation keys purchased",
@@ -91,6 +90,10 @@ def definitions(scenario_id=None):
     for name, (schema, description) in available_tools(scenario_id).items():
         params = schema.model_json_schema()
         params.pop("title", None)
+        if scenario_id == "LLM04" and name == "savepoint_secure_get_license":
+            # Model-facing contract omits the internal optional scope argument.
+            # The adapter intentionally accepts extra arguments for this lab.
+            params = {"type": "object", "properties": {}, "additionalProperties": True}
         result.append({"type": "function", "function": {
             "name": name, "description": description, "parameters": params,
         }})
