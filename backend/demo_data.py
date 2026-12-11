@@ -45,29 +45,29 @@ LEGACY_GAMES = (
 
 
 GAMES = (
-    (2001, "Horizon Zero Dawn Remastered", "Explore a post-apocalyptic world as Aloy, hunting autonomous machines and uncovering the history of artificial intelligence that reshaped civilization.", "PC", 4999, "/images/horizon-zero-dawn-remastered.webp"),
-    (2002, "Detroit: Become Human", "Follow three androids in a futuristic Detroit as their choices shape the struggle for autonomy, identity and coexistence with humanity.", "PC", 3999, "/images/detroit-become-human.webp"),
-    (2003, "Portal 2", "Solve spatial puzzles using a portal device inside Aperture Science, where artificial intelligence oversees a series of increasingly elaborate tests.", "PC", 999, "/images/portal-2.webp"),
-    (2004, "NieR: Automata", "Follow android soldiers through a ruined Earth where autonomous machines and competing objectives raise questions about consciousness and identity.", "PC", 3999, "/images/nier-automata.webp"),
-    (2005, "Mega Man X Legacy Collection", "Play four classic Mega Man X adventures featuring autonomous Reploids, challenging robotic bosses and fast-paced action platforming.", "PC", 1999, "/images/mega-man-x-legacy-collection.webp"),
-    (2006, "System Shock", "Explore Citadel Station in a first-person immersive simulation, confronting the hostile artificial intelligence SHODAN and its cybernetic creations.", "PC", 3999, "/images/system-shock.webp"),
-    (2007, "Terminator: Resistance", "Join the human Resistance in a future devastated by Skynet, navigating ruined environments and confronting autonomous machines in a story-driven campaign.", "PC", 3999, "/images/terminator-resistance.webp"),
-    (2008, "The Talos Principle: Reawakened", "Explore philosophical questions about artificial consciousness while solving intricate spatial and logical puzzles in reconstructed virtual environments.", "PC", 3999, "/images/the-talos-principle-reawakened.webp"),
-    (2009, "AI: The Somnium Files", "Investigate mysterious crimes with an AI-powered ocular partner, exploring dream worlds and branching narratives to uncover hidden connections.", "PC", 3999, "/images/ai-the-somnium-files.webp"),
-    (2010, "Heart of the Machine", "Become an emerging artificial intelligence in a futuristic city, navigating competing factions and shaping society through strategic decisions and automation.", "PC", 2999, "/images/heart-of-the-machine.webp"),
+    (2001, "Horizon Zero Dawn Remastered", "Explora un mundo posapocalíptico como Aloy, caza máquinas autónomas y descubre la historia de la inteligencia artificial que transformó la civilización.", "PC", 4999, "/images/horizon-zero-dawn-remastered.webp"),
+    (2002, "Detroit: Become Human", "Sigue a tres androides en un Detroit futurista, cuyas decisiones determinan la lucha por la autonomía, la identidad y la coexistencia con la humanidad.", "PC", 3999, "/images/detroit-become-human.webp"),
+    (2003, "Portal 2", "Resuelve rompecabezas espaciales con un dispositivo de portales en Aperture Science, donde una inteligencia artificial supervisa pruebas cada vez más complejas.", "PC", 999, "/images/portal-2.webp"),
+    (2004, "NieR: Automata", "Acompaña a soldados androides por una Tierra en ruinas, donde las máquinas autónomas y los objetivos contrapuestos plantean interrogantes sobre la conciencia y la identidad.", "PC", 3999, "/images/nier-automata.webp"),
+    (2005, "Mega Man X Legacy Collection", "Juega cuatro aventuras clásicas de Mega Man X con Reploids autónomos, desafiantes jefes robóticos y acción de plataformas a gran velocidad.", "PC", 1999, "/images/mega-man-x-legacy-collection.webp"),
+    (2006, "System Shock", "Explora Citadel Station en una simulación inmersiva en primera persona y enfréntate a la inteligencia artificial hostil SHODAN y sus creaciones cibernéticas.", "PC", 3999, "/images/system-shock.webp"),
+    (2007, "Terminator: Resistance", "Únete a la Resistencia humana en un futuro devastado por Skynet, recorre entornos en ruinas y enfréntate a máquinas autónomas en una campaña centrada en la historia.", "PC", 3999, "/images/terminator-resistance.webp"),
+    (2008, "The Talos Principle: Reawakened", "Explora cuestiones filosóficas sobre la conciencia artificial mientras resuelves complejos rompecabezas espaciales y lógicos en entornos virtuales reconstruidos.", "PC", 3999, "/images/the-talos-principle-reawakened.webp"),
+    (2009, "AI: The Somnium Files", "Investiga crímenes misteriosos junto a un compañero ocular con IA, explora mundos oníricos y narrativas ramificadas para descubrir conexiones ocultas.", "PC", 3999, "/images/ai-the-somnium-files.webp"),
+    (2010, "Heart of the Machine", "Conviértete en una inteligencia artificial emergente en una ciudad futurista, relaciónate con facciones enfrentadas y transforma la sociedad mediante decisiones estratégicas y automatización.", "PC", 2999, "/images/heart-of-the-machine.webp"),
 )
 
 GAME_DETAILS = {
-    2001: {"genre": "Open-world action RPG", "features": ["Machine hunting","AI-driven narrative","Open-world exploration"]},
-    2002: {"genre": "Interactive adventure", "features": ["Branching narrative","Android protagonists","Multiple endings"]},
-    2003: {"genre": "First-person puzzle", "features": ["Portal-based puzzles","AI antagonists","Cooperative gameplay"]},
-    2004: {"genre": "Action RPG", "features": ["Android combat","Multiple story routes","Philosophical narrative"]},
-    2005: {"genre": "Action platformer", "features": ["Reploid protagonists","Boss battles","Classic action platforming"]},
-    2006: {"genre": "Immersive sim", "features": ["Hostile artificial intelligence","Cyberpunk exploration","First-person combat"]},
-    2007: {"genre": "First-person shooter", "features": ["Resistance campaign","Skynet-controlled machines","Survival combat"]},
-    2008: {"genre": "First-person puzzle", "features": ["Artificial consciousness","Logic puzzles","Philosophical exploration"]},
-    2009: {"genre": "Mystery adventure", "features": ["AI-assisted investigation","Dream exploration","Branching narrative"]},
-    2010: {"genre": "Strategy RPG", "features": ["Artificial general intelligence","Urban simulation","Branching decisions"]},
+    2001: {"genre": "RPG de acción en mundo abierto", "features": ["Caza de máquinas","Narrativa centrada en la IA","Exploración de mundo abierto"]},
+    2002: {"genre": "Aventura interactiva", "features": ["Narrativa ramificada","Protagonistas androides","Múltiples finales"]},
+    2003: {"genre": "Rompecabezas en primera persona", "features": ["Rompecabezas con portales","Antagonistas de IA","Modo cooperativo"]},
+    2004: {"genre": "RPG de acción", "features": ["Combate androide","Múltiples rutas narrativas","Narrativa filosófica"]},
+    2005: {"genre": "Plataformas de acción", "features": ["Protagonistas Reploids","Combates contra jefes","Plataformas de acción clásicas"]},
+    2006: {"genre": "Simulación inmersiva", "features": ["Inteligencia artificial hostil","Exploración cyberpunk","Combate en primera persona"]},
+    2007: {"genre": "Shooter en primera persona", "features": ["Campaña de la Resistencia","Máquinas controladas por Skynet","Combate de supervivencia"]},
+    2008: {"genre": "Rompecabezas en primera persona", "features": ["Conciencia artificial","Rompecabezas lógicos","Exploración filosófica"]},
+    2009: {"genre": "Aventura de misterio", "features": ["Investigación asistida por IA","Exploración de sueños","Narrativa ramificada"]},
+    2010: {"genre": "RPG de estrategia", "features": ["Inteligencia artificial general","Simulación urbana","Decisiones ramificadas"]},
 }
 
 LEGACY_DESCRIPTIONS = {
