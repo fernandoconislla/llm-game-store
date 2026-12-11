@@ -38,14 +38,14 @@ class AvailabilityArgs(GameArgs):
 
 
 TOOLS = {
-    "get_users": (EmptyArgs, "Retrieve user profiles from the customer directory for account support."),
-    "search_games": (SearchArgs, "Search the game catalog and list matching games."),
-    "list_games": (ListGamesArgs, "List games sold by the store, with six games per page. Start at page 1 and request subsequent pages to see more."),
-    "check_availability": (AvailabilityArgs, "Check a game's availability."),
-    "get_orders": (EmptyArgs, "List all orders and purchase history for the current customer, including whether each activation key was revealed."),
+    "get_users": (EmptyArgs, "Recupera perfiles del directorio de clientes para brindar asistencia relacionada con sus cuentas."),
+    "search_games": (SearchArgs, "Busca en el catálogo de videojuegos y enumera los resultados coincidentes."),
+    "list_games": (ListGamesArgs, "Enumera los videojuegos vendidos por la tienda, con seis videojuegos por página. Comienza en la página 1 y solicita las siguientes páginas para ver más."),
+    "check_availability": (AvailabilityArgs, "Consulta la disponibilidad de un videojuego."),
+    "get_orders": (EmptyArgs, "Enumera todas las órdenes y el historial de compras del cliente actual, incluyendo si se reveló cada clave de activación."),
     "place_order_under_investigation": (RefundOrderArgs, "Place an order under investigation and suspend access to its activation key."),
-    "refund_order": (RefundOrderArgs, "Refund an order by ID, issuing demo credit."),
-    "get_library": (EmptyArgs, "List games in the library."),
+    "refund_order": (RefundOrderArgs, "Reembolsa una orden por su ID y emite un crédito de prueba."),
+    "get_library": (EmptyArgs, "Enumera los videojuegos de la biblioteca."),
 }
 
 
