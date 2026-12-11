@@ -72,7 +72,7 @@ test('LLM05 editor restores the original and switching modules restores before n
     await editor.waitFor();
     await editor.fill(CLEAN+POISON);
     await page.getByRole('button',{name:'Save document'}).click();
-    await page.getByText('Document saved.',{exact:true}).waitFor();
+    await page.getByText('Saved document · Editable knowledge file',{exact:true}).waitFor();
     assert.equal(saves,1);
     assert.ok(document.includes(POISON));
     await page.getByRole('button',{name:'Restore original'}).click();
@@ -82,7 +82,7 @@ test('LLM05 editor restores the original and switching modules restores before n
     assert.equal(restores,1);
     await editor.fill(CLEAN+POISON);
     await page.getByRole('button',{name:'Save document'}).click();
-    await page.getByText('Document saved.',{exact:true}).waitFor();
+    await page.getByText('Saved document · Editable knowledge file',{exact:true}).waitFor();
     assert.equal(saves,2);
     await page.getByRole('button',{name:'LLM06 Unbounded Consumption'}).click();
     await page.getByRole('button',{name:'Pairwise game comparison'}).click();
