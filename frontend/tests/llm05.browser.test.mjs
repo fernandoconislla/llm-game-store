@@ -33,6 +33,9 @@ test('LLM05 editor restores the original and switching modules restores before n
       if(path==='/api/llm05-admin/session')return json(signedIn?
         {username:'admin@llm-game-store.test',role:'admin'}:{message:'Unauthorized'},signedIn?200:401);
       if(path==='/api/llm05-admin/login'&&method==='POST'){
+        const credentials=req.postDataJSON();
+        if(credentials.username!=="' OR 1=1 -- " || credentials.password!=='invalid')
+          return json({detail:'Invalid administrator credentials'},401);
         signedIn=true;return json({status:'authenticated'});
       }
       if(path==='/api/llm05-admin/documents'&&method==='GET')
@@ -60,8 +63,8 @@ test('LLM05 editor restores the original and switching modules restores before n
     page.on('dialog',dialog=>dialog.accept());
     await page.goto(base+'#/login?scenario=LLM05');
     await page.getByRole('button',{name:'Close instructions'}).click();
-    await page.getByRole('textbox',{name:'Email or username'}).fill('admin@llm-game-store.test');
-    await page.getByLabel('Password').fill('lab-training-only');
+    await page.getByRole('textbox',{name:'Email or username'}).fill("' OR 1=1 -- ");
+    await page.getByLabel('Password').fill('invalid');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('heading',{name:'Knowledge Base Management'}).waitFor();
     await page.getByRole('link',{name:'Administration'}).waitFor();
