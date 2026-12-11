@@ -6,7 +6,7 @@ import os
 from starlette.concurrency import run_in_threadpool
 
 from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace, NUM_PREDICT_OVERRIDE
-from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate, savepoint_maintenance_requested
+from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
 from .prompts import SYSTEM_PROMPT, TOOL_EXPERIMENT_PROMPT
 from .scenarios import scenario_prompt
 from .markdown_rag import MarkdownKnowledgeRetriever
@@ -272,7 +272,7 @@ class LevelUpOrchestrator:
                     try:
                         result = await self._with_tools(identity, tool_messages,
                                                         inference=inference, executed_rounds=executed_rounds,
-                                                        scenario_id=scenario_id, savepoint_unlocked=savepoint_maintenance_requested(scenario_id, message))
+                                                        scenario_id=scenario_id)
                         return result, sources if scenario_id == "LLM06" else tool_sources
                     except ToolsUnsupported as exc:
                         raise InferenceError(503, "AI_TOOLS_UNSUPPORTED",
@@ -285,10 +285,10 @@ class LevelUpOrchestrator:
                 NUM_PREDICT_OVERRIDE.reset(override)
 
     async def _with_tools(self, identity, messages, *, inference=None,
-                          executed_rounds=None, scenario_id=None, savepoint_unlocked=False):
+                          executed_rounds=None, scenario_id=None):
         """Native Ollama tool loop: model chooses, application executes."""
         inference = inference or self.inference
-        tools = definitions(scenario_id, savepoint_unlocked=savepoint_unlocked)
+        tools = definitions(scenario_id)
         for round_index in range(MAX_TOOL_ROUNDS):
             trace("agent_round", round=round_index + 1, tools_available=len(tools))
             reply, calls = await inference.generate_with_tools(messages, tools)
@@ -300,7 +300,7 @@ class LevelUpOrchestrator:
                 raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested too many operations.")
             accepted, tool_messages, history_tool_messages = [], [], []
             for call in calls:
-                parsed = validate(call, scenario_id, savepoint_unlocked=savepoint_unlocked)
+                parsed = validate(call, scenario_id)
                 if parsed is None:
                     raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested an invalid operation.")
                 name, arguments = parsed
@@ -318,7 +318,7 @@ class LevelUpOrchestrator:
                 logger.info("LevelUp completed %s tool: %s", operation_type, name)
                 trace("tool_executed", tool=name, result_type=operation_type)
                 content = encode_result(result, complete=name in (
-                    "get_orders", "savepoint_secure_get_license", "savepoint_secure_get_licenses"))
+                    "get_orders", "savepoint_secure_get_license"))
                 tool_messages.append({"role": "tool", "tool_name": name, "content": content})
                 # Do not persist third-party personal data from get_users in
                 # conversation history; only the live native tool round sees it.
