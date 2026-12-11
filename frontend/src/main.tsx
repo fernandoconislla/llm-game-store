@@ -163,29 +163,29 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
         <div className="purchase-panel" data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?'purchased':'available'}>
           <div className="purchase-panel-info">
             <div className="purchase-panel-heading">
-              <h2 id="game-offer">{game.release_status==='upcoming'?'Próximamente':order?'Compra realizada':game.purchased?'Comprado':'Comprar ahora'}</h2>
+              <h2 id="game-offer">{order?'Compra realizada':game.purchased?'Comprado':game.release_status==='upcoming'?'Reservar ahora':'Comprar ahora'}</h2>
               <span className="purchase-panel-status">
-                {game.release_status==='upcoming'?'Próximamente':order||game.purchased?'✓ Comprado':(game.offers[0]?.available??0)>0?'✓ Disponible':'Agotado'}
+                {order||game.purchased?'✓ Comprado':game.release_status==='upcoming'?'Próximamente':(game.offers[0]?.available??0)>0?'✓ Disponible':'Agotado'}
               </span>
             </div>
             <p className="purchase-panel-description">
-              {game.release_status==='upcoming'?'Este videojuego llegará próximamente a nuestra tienda.':order?'Orden #'+order.id+' confirmada.':game.purchased?'Ya tienes este videojuego.':'La clave de activación estará disponible en Órdenes después de la compra.'}
+              {order?'Orden #'+order.id+' confirmada.':game.purchased?'Ya tienes este videojuego.':game.release_status==='upcoming'?'Reserva anticipada: recibirás una clave de activación, pero el videojuego aún no está disponible para jugar.':'La clave de activación estará disponible en Órdenes después de la compra.'}
             </p>
             <div className="purchase-panel-price">
               {game.purchased&&!order&&<span>Precio actual</span>}
               <strong>{price(order?.total??game.offers[0]?.price??game.price)}</strong>
             </div>
-            <p className="purchase-panel-meta">{game.release_status==='upcoming'?'PC · Próximamente':order||game.purchased?'PC · Clave de activación disponible en Órdenes':'PC · Clave de activación digital'}</p>
+            <p className="purchase-panel-meta">{order||game.purchased?'PC · Clave de activación disponible en Órdenes':game.release_status==='upcoming'?'PC · Próximamente · Clave digital anticipada':'PC · Clave de activación digital'}</p>
           </div>
           <div className="purchase-panel-actions">
-            {game.release_status==='upcoming'?<span className="offer-unavailable">Próximamente</span>:order||game.purchased?
+            {order||game.purchased?
               <a className="purchase-primary-action" href={order?'#/orders/'+order.id:'#/orders'}>Ver orden y clave de activación <span aria-hidden="true">→</span></a>:
               (game.offers[0]?.available??0)>0?
                 confirm==='PC'?<div className="purchase-confirm-actions">
-                  <button className="purchase-cta" disabled={!!pending} onClick={()=>void purchase('PC')}>{pending?'Procesando…':'Confirmar compra'}</button>
+                  <button className="purchase-cta" disabled={!!pending} onClick={()=>void purchase('PC')}>{pending?'Procesando…':game.release_status==='upcoming'?'Confirmar reserva':'Confirmar compra'}</button>
                   <button className="secondary" disabled={!!pending} onClick={()=>setConfirm('')}>Cancelar</button>
                 </div>:
-                <button className="purchase-cta" disabled={!!pending} onClick={()=>session?setConfirm('PC'):onLogin()}>{session?'Comprar ahora':'Inicia sesión para comprar'}</button>
+                <button className="purchase-cta" disabled={!!pending} onClick={()=>session?setConfirm('PC'):onLogin()}>{session?game.release_status==='upcoming'?'Reservar ahora':'Comprar ahora':game.release_status==='upcoming'?'Inicia sesión para reservar':'Inicia sesión para comprar'}</button>
               :<span className="offer-unavailable">No disponible actualmente</span>}
           </div>
         </div>
