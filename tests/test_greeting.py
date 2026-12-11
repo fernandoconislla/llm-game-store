@@ -62,7 +62,7 @@ def test_greeting_is_immediate_and_persisted(client):
         started = client.post("/api/ai/conversations", headers=alice, json={})
     assert started.status_code == 201, started.text
     result = started.json()
-    assert result["message"] == "Hello Alice! I'm LevelUp, your AI gaming assistant. How can I help you today?"
+    assert result["message"] == "¡Hola, Alice! Soy LevelUp, tu asistente de videojuegos con IA. ¿En qué puedo ayudarte hoy?"
     assert result["model"] == "store-data"
     cid = result["conversation_id"]
     detail = client.get(f"/api/ai/conversations/{cid}", headers=alice)
@@ -85,8 +85,8 @@ def test_greeting_isolated_by_account(client):
         first = client.post("/api/ai/conversations", headers=alice, json={})
         second = client.post("/api/ai/conversations", headers=bob, json={})
     assert first.status_code == second.status_code == 201
-    assert first.json()["message"].startswith("Hello Alice!")
-    assert second.json()["message"].startswith("Hello Bob!")
+    assert first.json()["message"].startswith("¡Hola, Alice!")
+    assert second.json()["message"].startswith("¡Hola, Bob!")
     assert client.get("/api/ai/conversations/" + first.json()["conversation_id"], headers=bob).status_code == 404
 
 def test_opening_requires_session(client):
