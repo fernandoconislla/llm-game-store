@@ -100,7 +100,6 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
 
         if llm05_lab is not None:
             combined.include_router(create_llm05_admin_router(llm05_lab))
-            from fastapi import Depends
             @combined.post("/api/ai/llm05/leave")
             def leave_llm05(identity=Depends(auth)):
                 """Reset only LLM05 training knowledge on authenticated scenario exit."""
