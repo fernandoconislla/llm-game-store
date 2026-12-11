@@ -875,6 +875,12 @@ function App(){
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Tienda'],['#/orders','Órdenes']];
   function signedIn(value:Session){
+    if(activeScenario==='LLM04'&&value.account.id!==101){
+      clearAuthToken();setSession(null);
+      setScenarioTransitionError('LLM04 debe iniciarse como Alice. Inicia sesión con la cuenta de Alice para continuar.');
+      return;
+    }
+    setScenarioTransitionError('');
     setStorageWarning(!storeAuthToken(value.token));setSession(value);setRestoreFailure('');setRestoringSession(false);
     const destination=route==='#/login'&&activeScenario==='LLM05'?'#/?scenario=LLM05':returnRoute.current;
     location.hash=destination;
