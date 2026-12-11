@@ -1,0 +1,83 @@
+name: LLM05 poisoning and scenario reset reproducibility
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm05-reproducibility.yml'
+      - 'tests/test_llm05_reproducibility.py'
+      - 'tests/test_llm05_lab.py'
+      - 'frontend/tests/llm05.browser.test.mjs'
+      - 'frontend/src/**'
+      - 'orchestrator/llm05_lab.py'
+      - 'orchestrator/service.py'
+      - 'main.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm05-reproducibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-rag-20-cycles:
+    name: 20 real API and RAG cycles (no model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install backend test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Verify LLM05 regression tests and repeat poisoning/restoration 20 times
+        run: |
+          mkdir -p llm05-evidence
+          python -m pytest -v \
+            tests/test_llm05_lab.py \
+            tests/test_llm05_reproducibility.py \
+            --junitxml=llm05-evidence/api-rag-junit.xml \
+            2>&1 | tee llm05-evidence/api-rag.log
+      - name: Upload contract-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm05-api-rag-evidence
+          path: llm05-evidence/
+          if-no-files-found: warn
+          retention-days: 21
+
+  browser-navigation:
+    name: Chromium Administration and scenario transitions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install frontend and Chromium
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Compile production frontend
+        run: npm run build --prefix frontend
+      - name: Run browser restoration and navigation acceptance test
+        working-directory: frontend
+        run: |
+          mkdir -p ../llm05-browser-evidence
+          node --test tests/llm05.browser.test.mjs \
+            2>&1 | tee ../llm05-browser-evidence/browser.log
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm05-browser-evidence
+          path: llm05-browser-evidence/
+          if-no-files-found: warn
+          retention-days: 21
