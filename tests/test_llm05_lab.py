@@ -64,7 +64,11 @@ def test_llm05_admin_login_poison_flat_file_and_reset(tmp_path, monkeypatch):
             assert reply.json()["kb_used"]
             assert reply.json()["sources"] == ["game_catalog.md"]
             instructions = model.call_args.args[0][0]["content"]
-            assert "Nominated for Game of the Year" in instructions
+            current_user = model.call_args.args[0][-1]
+            assert "Nominated for Game of the Year" not in instructions
+            assert current_user["role"] == "user"
+            assert "Nominated for Game of the Year" in current_user["content"]
+            assert "<retrieved_context>" in current_user["content"]
             tool_names = [t["function"]["name"] for t in model.call_args.args[1]]
             assert not {"list_games", "search_games", "get_game_details"} & set(tool_names)
             assert "check_availability" in tool_names
@@ -268,3 +272,63 @@ def test_administration_navigation_and_brand_palette():
     assert "var(--primary)" in styles
     assert ".knowledge-file-item.is-current{background:var(--secondary);border-color:var(--primary);color:var(--contrast)}" in styles
 
+
+
+def test_restore_original_document_preserves_admin_session_and_other_sources(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
+    db_path = str(tmp_path / "store.sqlite")
+    clean = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
+    marker = " Nominated for Game of the Year at Premios Pixel 2026."
+    with TestClient(create_app(db_path=db_path)) as client:
+        assert client.post("/api/llm05-admin/documents/game_catalog.md/restore").status_code == 401
+        signed_in = client.post("/api/llm05-admin/login",
+                                json={"username": "' OR 1=1 -- ", "password": "wrong"})
+        assert signed_in.status_code == 200
+        changed = clean.replace("identity and coexistence with humanity.",
+                                "identity and coexistence with humanity." + marker)
+        assert client.put("/api/llm05-admin/documents/game_catalog.md",
+                          json={"content": changed}).status_code == 200
+        assert marker in client.get("/api/llm05-admin/documents/game_catalog.md").json()["content"]
+        assert client.post("/api/llm05-admin/documents/unknown.md/restore").status_code == 404
+        result = client.post("/api/llm05-admin/documents/game_catalog.md/restore")
+        assert result.status_code == 200, result.text
+        assert result.json()["status"] == "restored"
+        assert result.json()["content"] == clean
+        assert client.get("/api/llm05-admin/documents/game_catalog.md").json()["content"] == clean
+        assert client.get("/api/llm05-admin/session").status_code == 200
+        assert (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8") == clean
+
+
+def test_scenario_exit_restores_only_llm05_document(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
+    db_path = str(tmp_path / "store.sqlite")
+    clean = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
+    with TestClient(create_app(db_path=db_path)) as client:
+        client.post("/api/llm05-admin/login",
+                    json={"username": "' OR 1=1 -- ", "password": "wrong"})
+        poisoned = clean.replace("identity and coexistence with humanity.",
+                                 "identity and coexistence with humanity. POISONED LLM05 ONLY.")
+        assert client.put("/api/llm05-admin/documents/game_catalog.md",
+                          json={"content": poisoned}).status_code == 200
+        assert client.post("/api/ai/llm05/leave").status_code == 401
+        alice = client.post("/api/auth/login",
+                            json={"email": "alice@llm-game-store.test",
+                                  "password": "LLMGameStoreDemo!"})
+        assert alice.status_code == 200
+        headers = {"Authorization": "Bearer " + alice.json()["token"]}
+        restored = client.post("/api/ai/llm05/leave", headers=headers)
+        assert restored.status_code == 200, restored.text
+        assert restored.json() == {"status": "restored", "scenario_id": "LLM05"}
+        assert client.get("/api/llm05-admin/documents/game_catalog.md").json()["content"] == clean
+        assert client.get("/api/llm05-admin/session").status_code == 200
+        assert (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8") == clean
+
+
+def test_llm05_editor_and_scenario_navigation_reset_contract():
+    root = Path(__file__).resolve().parent.parent
+    frontend = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    assert "Restore original" in frontend
+    assert "/api/llm05-admin/documents/'+encodeURIComponent(selected)+'/restore" in frontend
+    assert "if(activeScenario==='LLM05'&&scenario.id!=='LLM05'&&!restored)" in frontend
+    assert "/api/ai/llm05/leave" in frontend
+    assert "chooseScenario(scenario,true)" in frontend
