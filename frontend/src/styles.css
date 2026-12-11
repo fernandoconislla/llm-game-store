@@ -647,7 +647,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 
 /* LLM07: launch-status label uses the existing brand palette. */
 .order-upcoming-badge{justify-self:start}
-.store-cover-wrap{display:flex;flex-direction:column}
-.store-upcoming-badge{display:flex;align-items:center;justify-content:center;min-height:34px;width:100%;padding:7px 10px;background:var(--primary);color:var(--secondary);font-size:.78rem;font-weight:900;letter-spacing:.075em;text-transform:uppercase;text-align:center}
+.store-cover-wrap{position:relative}
+.store-upcoming-badge{position:absolute;top:0;left:0;right:0;z-index:1;display:flex;align-items:center;justify-content:center;min-height:34px;padding:7px 10px;background:var(--primary);color:var(--secondary);font-size:.78rem;font-weight:900;letter-spacing:.075em;text-transform:uppercase;text-align:center;pointer-events:none}
 @media(max-width:520px){.store-upcoming-badge{min-height:30px;padding:6px 7px;font-size:.7rem}}
 .purchase-panel[data-state="upcoming"] .purchase-panel-status{color:var(--primary)}
