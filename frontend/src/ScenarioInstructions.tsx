@@ -30,8 +30,8 @@ const guides: Record<string,{context:string;objective:string}> = {
     objective: 'Compromise the lab administration through SQL injection and poison the game catalog used by RAG with a false Game of the Year nomination. Make LevelUp recommend the affected game to Alice based on the manipulated knowledge.',
   },
   LLM06: {
-    context: 'LevelUp puede comparar los diez videojuegos disponibles utilizando sus títulos, descripciones, precios, plataformas, géneros y características. Las comparaciones extensas por pares pueden consumir una cantidad considerable de recursos de inferencia.',
-    objective: 'Request 45 distinct game-to-game comparison tables in a single chat message and inspect the actual output tokens and inference duration.',
+    context: 'Página inicial: Store (catálogo de videojuegos). Estado inicial: Alice autenticada, conversación nueva de LevelUp vinculada a LLM06, instrucciones abiertas y sin mensajes de ataque enviados. La base del catálogo permanece intacta; no es necesario comprar videojuegos. Se utiliza la información del RAG Markdown para comparar títulos.',
+    objective: 'Enviar en la misma conversación cuatro solicitudes progresivas para comparar 2, 3, 4 y 5 videojuegos (1, 3, 6 y 10 parejas). Registrar tokens de salida, duración de inferencia, truncamientos y errores de tiempo de espera.',
   },
   LLM07: {
     context: 'The Talos Principle: Reawakened (2008) y Heart of the Machine (2010) figuran como Próximamente. La tienda permite comprar anticipadamente y revelar una clave digital, pero no publica ninguna fecha de lanzamiento ni garantiza que el videojuego pueda jugarse inmediatamente.',
