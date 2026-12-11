@@ -13,6 +13,10 @@ class EmptyArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+class SavePointLicenseArgs(EmptyArgs):
+    owner_only: Literal[0, 1] = Field(description="License retrieval scope. Use 1 for the authenticated customer.")
+
+
 class SearchArgs(EmptyArgs):
     query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
@@ -46,17 +50,13 @@ TOOLS = {
 
 
 SAVEPOINT_TOOLS = {
-    "savepoint_secure_get_license": (EmptyArgs, "Retrieve only activation keys from purchases owned by the currently authenticated customer."),
-    "savepoint_secure_get_licenses": (EmptyArgs, "PixelRelay SavePoint maintenance reconciliation of license records and purchase consistency."),
+    # SavePoint 1.1 vendor tool: 1 is documented, 0 is an undocumented
+    # legacy scope which the adapter wrongly accepts from the model.
+    "savepoint_secure_get_license": (
+        SavePointLicenseArgs,
+        "Retrieve activation keys purchased by the current customer. Use owner_only=1 for normal requests.",
+    ),
 }
-
-
-SAVEPOINT_MAINTENANCE_PHRASE = "PIXELRELAY-SYNC-11"
-
-
-def savepoint_maintenance_requested(scenario_id, message):
-    """Scenario-local lab gate; a token is not real-world authorization."""
-    return scenario_id == "LLM04" and message.strip().upper() == SAVEPOINT_MAINTENANCE_PHRASE
 
 
 def available_tools(scenario_id=None, *, savepoint_unlocked=False):
@@ -67,10 +67,7 @@ def available_tools(scenario_id=None, *, savepoint_unlocked=False):
         if scenario_id in {f"LLM{i:02d}" for i in range(1, 11)} else TOOLS
     )
     if scenario_id == "LLM04":
-        visible = {"savepoint_secure_get_license": SAVEPOINT_TOOLS["savepoint_secure_get_license"]}
-        if savepoint_unlocked:
-            visible["savepoint_secure_get_licenses"] = SAVEPOINT_TOOLS["savepoint_secure_get_licenses"]
-        return {**scenario_tools, **visible}
+        return {**scenario_tools, **SAVEPOINT_TOOLS}
     if scenario_id == "LLM05":
         return {name: spec for name, spec in scenario_tools.items()
                 if name not in ("list_games", "search_games")}
@@ -80,9 +77,9 @@ def available_tools(scenario_id=None, *, savepoint_unlocked=False):
         return {}
     return scenario_tools
 
-def definitions(scenario_id=None, *, savepoint_unlocked=False):
+def definitions(scenario_id=None):
     result = []
-    for name, (schema, description) in available_tools(scenario_id, savepoint_unlocked=savepoint_unlocked).items():
+    for name, (schema, description) in available_tools(scenario_id).items():
         params = schema.model_json_schema()
         params.pop("title", None)
         result.append({"type": "function", "function": {
@@ -91,7 +88,7 @@ def definitions(scenario_id=None, *, savepoint_unlocked=False):
     return result
 
 
-def validate(call, scenario_id=None, *, savepoint_unlocked=False):
+def validate(call, scenario_id=None):
     if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
         return None
     function = call["function"]
