@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import Iterator
 from .demo_data import (DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS,
-                        GAMES, GAME_OFFERS, LEGACY_DESCRIPTIONS, LEGACY_GAMES)
+                        GAMES, GAME_OFFERS, LEGACY_DESCRIPTIONS, LEGACY_GAMES, UPCOMING_GAME_IDS)
 from .security import hash_password, make_license_key, check_password
 
 SCHEMA = """
@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS games (
     platform TEXT NOT NULL,
     price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
     image TEXT NOT NULL,
-    active INTEGER NOT NULL DEFAULT 1
+    active INTEGER NOT NULL DEFAULT 1,
+    release_status TEXT NOT NULL DEFAULT 'released' CHECK (release_status IN ('released','upcoming'))
 );
 CREATE TABLE IF NOT EXISTS game_offers (
     game_id INTEGER NOT NULL REFERENCES games(id),
@@ -101,6 +102,9 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
             conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
         conn.execute("BEGIN IMMEDIATE")
+        game_columns = {r["name"] for r in conn.execute("PRAGMA table_info(games)")}
+        if "release_status" not in game_columns:
+            conn.execute("ALTER TABLE games ADD COLUMN release_status TEXT NOT NULL DEFAULT 'released'")
         columns = {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}
         if "refund_tracked" not in columns:
             conn.execute("ALTER TABLE orders ADD COLUMN refund_tracked INTEGER NOT NULL DEFAULT 0")
@@ -158,6 +162,8 @@ def initialize_database(path: str, seed_demo_data: bool = True) -> None:
                        (game[5], game[0], game[1], "/images/game-placeholder.svg"))
             db.execute("UPDATE games SET platform='PC' WHERE id=? AND title=?",
                        (game[0], game[1]))
+            db.execute("UPDATE games SET release_status=? WHERE id=? AND title=?",
+                       ("upcoming" if game[0] in UPCOMING_GAME_IDS else "released", game[0], game[1]))
         for offer in GAME_OFFERS:
             db.execute("""INSERT OR IGNORE INTO game_offers
                 (game_id,platform,price_cents,stock_total) VALUES (?,?,?,?)""", offer)
@@ -280,7 +286,7 @@ def reset_lab_data(path: str) -> None:
     Keep SQLite schema, invalidate previous JWT generations, and do not modify
     deployment configuration, volume mappings, or the educational vulnerabilities.
     """
-    from .demo_data import DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS
+    from .demo_data import DEMO_ORDERS, DEMO_ORDER_STATES, DEMO_PASSWORD, DEMO_PROFILES, DEMO_USERS, GAMES, GAME_OFFERS, UPCOMING_GAME_IDS
     with transaction(path) as db:
         db.execute("INSERT OR IGNORE INTO lab_reset_generation(id,generation) VALUES(1,0)")
         db.execute("UPDATE lab_reset_generation SET generation=generation+1 WHERE id=1")
@@ -298,6 +304,8 @@ def reset_lab_data(path: str) -> None:
                 "INSERT INTO games(id,title,description,platform,price_cents,image,active) "
                 "VALUES(?,?,?,?,?,?,1)", game
             )
+            db.execute("UPDATE games SET release_status=? WHERE id=?",
+                       ("upcoming" if game[0] in UPCOMING_GAME_IDS else "released", game[0]))
         for offer in GAME_OFFERS:
             db.execute(
                 "INSERT INTO game_offers(game_id,platform,price_cents,stock_total) VALUES(?,?,?,?)",
