@@ -221,3 +221,63 @@ def test_normal_chat_remains_independent_of_scenario(tmp_path, monkeypatch):
         detail = client.get(f"/api/ai/conversations/{r.json()['conversation_id']}",
                             headers=alice).json()
         assert detail["scenario_id"] is None
+
+
+def test_scenario_activation_restores_commerce_rag_prompts_and_rotates_jwt(tmp_path, monkeypatch):
+    """Every LLM scenario starts in a fresh demo epoch, retaining only evidence."""
+    monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
+    path = str(tmp_path / "scenarios-reset.sqlite")
+    with TestClient(create_app(db_path=path)) as client:
+        alice = login(client)
+        old_token = alice["Authorization"].removeprefix("Bearer ")
+        made = client.post("/api/ai/conversations", headers=alice,
+                           json={"scenario_id": "LLM07"})
+        assert made.status_code == 201, made.text
+        purchased = client.post("/api/orders", headers=alice, json={"game_ids": [2010]})
+        assert purchased.status_code == 201, purchased.text
+        order_id = purchased.json()["id"]
+        revealed = client.post(f"/api/orders/{order_id}/licenses/2010", headers=alice)
+        assert revealed.status_code == 200
+        edited = client.put("/api/ai/debug/system-prompt", headers=alice,
+                            json={"content": "CUSTOM ACCOUNT PROMPT"})
+        assert edited.status_code == 200
+
+        for sid in (f"LLM{i:02d}" for i in range(1, 11)):
+            result = client.post("/api/lab/scenarios/activate", headers=alice,
+                                 json={"scenario_id": sid})
+            assert result.status_code == 200, (sid, result.text)
+            payload = result.json()
+            assert payload["scenario_id"] == sid
+            assert payload["account"]["id"] == 101
+            alice = {"Authorization": "Bearer " + payload["token"]}
+            assert payload["token"] != old_token
+            assert client.get("/api/me", headers={"Authorization": "Bearer " + old_token}).status_code == 401
+            assert client.get("/api/me", headers=alice).status_code == 200
+            assert client.get("/api/ai/conversations", headers=alice).json() == []
+            assert client.get("/api/ai/debug/system-prompt", headers=alice).json()["source"] == "default"
+            assert client.get("/api/games/2010", headers=alice).json()["purchased"] is False
+            assert client.get("/api/games/2010").json()["release_status"] == "upcoming"
+            assert client.get("/api/ai/scenarios").status_code == 200
+            old_token = payload["token"]
+
+        archives = client.get("/api/lab/evidence", headers=alice)
+        assert archives.status_code == 200
+        entries = archives.json()["archives"]
+        assert entries
+        detail = client.get(f"/api/lab/evidence/{entries[-1]['id']}", headers=alice)
+        assert detail.status_code == 200
+        assert any(row["id"] == made.json()["conversation_id"]
+                   for row in detail.json()["conversations"])
+        assert any(row["id"] == order_id for row in detail.json()["orders"])
+
+
+def test_scenario_activation_requires_alice_and_rejects_bad_scenario(tmp_path):
+    with TestClient(create_app(db_path=str(tmp_path / "activation-auth.sqlite"))) as client:
+        alice, bob = login(client), login(client, "bob")
+        assert client.post("/api/lab/scenarios/activate",
+                           json={"scenario_id": "LLM07"}).status_code == 401
+        assert client.post("/api/lab/scenarios/activate", headers=bob,
+                           json={"scenario_id": "LLM07"}).status_code == 403
+        assert client.post("/api/lab/scenarios/activate", headers=alice,
+                           json={"scenario_id": "LLM99"}).status_code == 400
+        assert client.get("/api/me", headers=alice).status_code == 200
