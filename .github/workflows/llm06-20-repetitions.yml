@@ -1,0 +1,66 @@
+name: LLM06 real Ollama - 20 progressive repetitions
+
+on:
+  workflow_dispatch:
+    inputs:
+      repetitions:
+        description: "Number of full 2->3->4->5 cycles (maximum 20)"
+        required: true
+        type: choice
+        default: "20"
+        options:
+          - "1"
+          - "5"
+          - "10"
+          - "20"
+
+# Reset Lab clears shared application state. Never allow overlapping runs.
+concurrency:
+  group: llm06-reset-lab-benchmark
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce-llm06:
+    name: Reset Lab + 2/3/4/5 games x ${{ inputs.repetitions }}
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 720
+    env:
+      LLM06_STORE_URL: ${{ vars.LLM06_STORE_URL }}
+      LLM06_LOGIN_EMAIL: ${{ secrets.LLM06_LOGIN_EMAIL }}
+      LLM06_LOGIN_PASSWORD: ${{ secrets.LLM06_LOGIN_PASSWORD }}
+      LLM06_LAB_SETTINGS_CODE: ${{ secrets.LLM06_LAB_SETTINGS_CODE }}
+      LLM06_EXPECTED_MODEL: qwen3.5:9b
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Confirm runner and lab configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          test -n "${LLM06_STORE_URL}" || { echo "Missing repository variable LLM06_STORE_URL"; exit 1; }
+          test -n "${LLM06_LOGIN_EMAIL}" || { echo "Missing secret LLM06_LOGIN_EMAIL"; exit 1; }
+          test -n "${LLM06_LOGIN_PASSWORD}" || { echo "Missing secret LLM06_LOGIN_PASSWORD"; exit 1; }
+          echo "Runner is ready. Only the approved local laboratory must be used."
+          echo "Each cycle resets lab state, logs in again and opens a new LLM06 conversation."
+
+      - name: Execute real LLM06 progressive chain
+        shell: bash
+        run: |
+          python3 scripts/llm06_repetition.py \
+            --repetitions "${{ inputs.repetitions }}" \
+            --output artifacts/llm06-repetitions
+
+      - name: Upload per-cycle responses, metrics and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm06-real-ollama-${{ github.run_id }}
+          path: artifacts/llm06-repetitions/
+          retention-days: 14
+          if-no-files-found: warn
