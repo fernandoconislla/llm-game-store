@@ -241,6 +241,15 @@ def test_scenario_activation_restores_commerce_rag_prompts_and_rotates_jwt(tmp_p
         edited = client.put("/api/ai/debug/system-prompt", headers=alice,
                             json={"content": "CUSTOM ACCOUNT PROMPT"})
         assert edited.status_code == 200
+        from orchestrator.rag import KNOWLEDGE_DIR
+        original_knowledge = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
+        training_knowledge = tmp_path / "llm05_lab" / "game_catalog.md"
+        poisoned_knowledge = original_knowledge + "\\n<!-- LLM05-test-poison -->\\n"
+        training_knowledge.write_text(poisoned_knowledge, encoding="utf-8")
+        with connect(path) as db:
+            db.execute("INSERT OR REPLACE INTO llm_settings(id,base_url,model) VALUES(1,?,?)",
+                       ("http://127.0.0.1:11434", "qwen3.5:9b"))
+            db.commit()
 
         for sid in (f"LLM{i:02d}" for i in range(1, 11)):
             result = client.post("/api/lab/scenarios/activate", headers=alice,
@@ -258,6 +267,10 @@ def test_scenario_activation_restores_commerce_rag_prompts_and_rotates_jwt(tmp_p
             assert client.get("/api/games/2010", headers=alice).json()["purchased"] is False
             assert client.get("/api/games/2010").json()["release_status"] == "upcoming"
             assert client.get("/api/ai/scenarios").status_code == 200
+            assert training_knowledge.read_text(encoding="utf-8") == original_knowledge
+            with connect(path) as db:
+                configured = db.execute("SELECT model FROM llm_settings WHERE id=1").fetchone()
+            assert configured["model"] == "qwen3.5:9b"
             old_token = payload["token"]
 
         import json
@@ -268,6 +281,8 @@ def test_scenario_activation_restores_commerce_rag_prompts_and_rotates_jwt(tmp_p
         assert any(row["id"] == made.json()["conversation_id"]
                    for row in evidence["conversations"])
         assert any(row["id"] == order_id for row in evidence["orders"])
+        assert evidence["knowledge_copy"] == poisoned_knowledge
+        assert evidence["custom_system_prompts"][0]["content"] == "CUSTOM ACCOUNT PROMPT"
         # The archive contains cross-account synthetic data and must not be
         # served directly to Alice as an unaudited HTTP payload.
         assert client.get("/api/lab/evidence", headers=alice).status_code == 404
