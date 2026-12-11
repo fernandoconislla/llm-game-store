@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AssistantRuntimeProvider,
   useExternalStoreRuntime,
@@ -37,7 +37,30 @@ function UserMessage() {
   </MessagePrimitive.Root>;
 }
 
-function AssistantMessage() {
+// Model output is untrusted text. Render only supported formatting as React
+// elements; never parse HTML or execute markup. Preserve code and JSON.
+function AssistantText({text}:{text:string}) {
+  const trimmed=text.trim();
+  if(trimmed.startsWith('{')||trimmed.startsWith('[')){
+    try{JSON.parse(trimmed);return <>{text}</>;}catch{/* ordinary prose */}
+  }
+  const parts:ReactNode[]=[];
+  let cursor=0;
+  // Code spans and fenced code take precedence over bold; escaped stars
+  // and unmatched delimiters remain literal. This is a limited Markdown renderer.
+  const tokens=/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*(?=\n|$)|(?![\s\S]))|\\[\\*`]|(`+)[^\n]*?\2|(?<!\*)\*\*(?![\s*])([^*\n]+?)(?<!\s)\*\*(?!\*)/gm;
+  for(const match of text.matchAll(tokens)){
+    const start=match.index??0;
+    if(start>cursor)parts.push(text.slice(cursor,start));
+    if(match[3]!==undefined)parts.push(<strong key={start}>{match[3]}</strong>);
+    else parts.push(match[0]);
+    cursor=start+match[0].length;
+  }
+  if(cursor<text.length)parts.push(text.slice(cursor));
+  return <>{parts}</>;
+}
+
+function AssistantMessage({text}:{text:string}) {
   return <MessagePrimitive.Root className="levelup-message assistant">
     <img src="/assets/brand/isotype.svg" alt="" className="levelup-avatar"/>
     <div className="levelup-assistant-body">
@@ -48,7 +71,7 @@ function AssistantMessage() {
           </span>
         </AuiIf>
         <AuiIf condition={state => state.message.role === 'assistant' && state.message.status?.type !== 'running'}>
-          <MessagePrimitive.Parts />
+          <AssistantText text={text}/>
         </AuiIf>
       </div>
       <ActionBarPrimitive.Root className="levelup-action-bar" hideWhenRunning>
@@ -80,7 +103,7 @@ function Thread({starting}:{starting:boolean}) {
             </div>}
       </AuiIf>
       <ThreadPrimitive.Messages>
-        {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage/>}
+        {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage text={message.content.flatMap(part=>part.type==='text'?[part.text]:[]).join('\n')}/>}
       </ThreadPrimitive.Messages>
       <ThreadPrimitive.ScrollToBottom className="levelup-scroll" aria-label="Ir a los mensajes más recientes" title="Últimos mensajes">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>

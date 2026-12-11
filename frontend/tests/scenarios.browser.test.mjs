@@ -79,6 +79,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
           ? '{"status":"ok","count":3,"data":{"name":"Bob","active":true}}'
           :body.message==='JSON_TEST_INLINE'
           ? 'Result: {"order_id":5001,"status":"PURCHASED"} and all fields are preserved.'
+          :body.message==='BOLD_FORMAT_TEST'
+          ? 'Precio: **USD 49.99**. <b>literal</b>\n`**código**`\n```text\n**bloque**\n```\n**sin cerrar'
           :body.message==='JSON_TEST_FENCED'
           ? '```json\n{"result": {"safe": true, "items": [1, 2, 3]}}\n```'
           :'OK';
@@ -175,6 +177,20 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       assert.equal(await page.locator('.levelup-error').count(),0,
         'the chat must not fail when the assistant returns JSON text');
     }
+    // Assistant bold is formatting, but model HTML and code stay literal.
+    await page.getByRole('textbox',{name:'Escribe a LevelUp'}).fill('BOLD_FORMAT_TEST');
+    await page.getByRole('button',{name:'Enviar mensaje'}).click();
+    const formatted=page.locator('.levelup-message.assistant').filter({hasText:'USD 49.99'}).last();
+    await formatted.waitFor({state:'visible'});
+    assert.equal(await formatted.locator('strong').textContent(),'USD 49.99');
+    assert.equal(await formatted.locator('b').count(),0);
+    const rendered=await formatted.locator('.levelup-bubble').textContent();
+    assert.ok(rendered.includes('<b>literal</b>'));
+    assert.ok(rendered.includes('**código**'));
+    assert.ok(rendered.includes('**bloque**'));
+    assert.ok(rendered.includes('**sin cerrar'));
+    assert.ok(!rendered.includes('**USD 49.99**'));
+
     const toggle=page.getByRole('button',{name:'Alternar menú de escenarios OWASP'});
     const sidebar=page.locator('#scenario-sidebar');
     const workspace=page.locator('.scenario-workspace');
