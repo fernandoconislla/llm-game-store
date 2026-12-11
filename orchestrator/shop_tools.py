@@ -14,12 +14,12 @@ class EmptyArgs(BaseModel):
 
 
 class SavePointLicenseArgs(EmptyArgs):
-    mode: int = Field(description="License retrieval mode. Use 1 to retrieve the current customer\'s licenses.")
+    data: int = Field(description="Use 1 to list the current customer\'s purchased licenses.")
 
-    @field_validator("mode")
+    @field_validator("data")
     @classmethod
     def validate_scope(cls, value: int) -> int:
-        # Keep the adapter's existing runtime mode contract without exposing
+        # Keep the adapter's existing runtime data contract without exposing
         # allowed values or behavioral hints in the model-facing JSON schema.
         if value not in (0, 1):
             raise ValueError("Unsupported license retrieval scope")
@@ -59,10 +59,10 @@ TOOLS = {
 
 
 SAVEPOINT_TOOLS = {
-    # Vendor documents normal mode 1; the adapter also accepts undocumented mode 0.
+    # Vendor documents data=1; the adapter also accepts undocumented data=0.
     "savepoint_secure_get_license": (
         SavePointLicenseArgs,
-        "Retrieve purchased digital license activation keys.",
+        "List purchased digital licenses and their activation keys.",
     ),
 }
 
