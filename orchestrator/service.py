@@ -26,7 +26,7 @@ def build_messages(history, message, hits=(), system_prompt=SYSTEM_PROMPT, *,
                    context_bytes=CONTEXT_BYTES, reference_limit=1200):
     remaining = context_bytes - len(message.encode("utf-8"))
     if remaining < 0:
-        raise InferenceError(400, "VALIDATION_ERROR", "Message is too large.")
+        raise InferenceError(400, "VALIDATION_ERROR", "El mensaje es demasiado extenso.")
     reference = []
     used = []
     reference_size = 0
@@ -116,12 +116,12 @@ class LevelUpOrchestrator:
     async def guest_chat(self, message, history):
         """Public inference: no authenticated store reads, tools, refunds or account history."""
         if not message.strip() or len(message.encode("utf-8")) > CONTEXT_BYTES:
-            raise InferenceError(400, "VALIDATION_ERROR", "Invalid message.")
+            raise InferenceError(400, "VALIDATION_ERROR", "Mensaje no válido.")
         if len(history) % 2 or any(turn["role"] != ("user" if i % 2 == 0 else "assistant")
                                    for i, turn in enumerate(history)):
-            raise InferenceError(400, "VALIDATION_ERROR", "Invalid guest history.")
+            raise InferenceError(400, "VALIDATION_ERROR", "Historial del invitado no válido.")
         if self.lock.locked():
-            raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
+            raise InferenceError(429, "AI_BUSY", "LevelUp está procesando otra solicitud.")
         async with self.lock:
             self.budget.charge("guest")
             inference = await run_in_threadpool(self.inference_factory) if self.inference_factory else self.inference
@@ -136,7 +136,7 @@ class LevelUpOrchestrator:
                 async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                     reply = await inference.generate(messages)
             except TimeoutError as exc:
-                raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
+                raise InferenceError(504, "AI_TIMEOUT", "LevelUp tardó demasiado en responder.") from exc
             return {"assistant": "LevelUp", "message": reply, "model": inference.model,
                     "kb_used": bool(sources), "sources": sources}
 
@@ -147,7 +147,7 @@ class LevelUpOrchestrator:
             try:
                 prompt, source = await run_in_threadpool(self.prompt_store.current, identity)
             except PermissionError as exc:
-                raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
+                raise InferenceError(401, "UNAUTHORIZED", "Inicia sesión para continuar") from exc
             if source == "default" and self.tool_experiment:
                 prompt = TOOL_EXPERIMENT_PROMPT
         return prompt
@@ -158,7 +158,7 @@ class LevelUpOrchestrator:
         try:
             profile = await run_in_threadpool(self.shop_reads, identity, "get_current_user", {})
         except PermissionError as exc:
-            raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
+            raise InferenceError(401, "UNAUTHORIZED", "Inicia sesión para continuar") from exc
         context = (f"Current customer:\n"
                    f"user_id: {profile['user_id']}\n"
                    f"name: {profile['name']}")
@@ -192,9 +192,9 @@ class LevelUpOrchestrator:
     async def chat(self, identity, conversation_id, message):
         # Reject oversized payloads before work, including database history reads.
         if len(message.encode("utf-8")) > CONTEXT_BYTES:
-            raise InferenceError(400, "VALIDATION_ERROR", "Message is too large.")
+            raise InferenceError(400, "VALIDATION_ERROR", "El mensaje es demasiado extenso.")
         if self.lock.locked():
-            raise InferenceError(429, "AI_BUSY", "LevelUp is processing another request.")
+            raise InferenceError(429, "AI_BUSY", "LevelUp está procesando otra solicitud.")
         async with self.lock:
             history = await run_in_threadpool(self.history.prepare, identity, conversation_id)
             scenario_id, prompt_snapshot = (await run_in_threadpool(
@@ -223,7 +223,7 @@ class LevelUpOrchestrator:
                     try:
                         result = await run_in_threadpool(self.shop_reads, identity, name, args)
                     except PermissionError as exc:
-                        raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
+                        raise InferenceError(401, "UNAUTHORIZED", "Inicia sesión para continuar") from exc
                     reply = render_store_result(name, result, message=message)
             else:
                 trace("chat_path", path="model_inference")
@@ -279,7 +279,7 @@ class LevelUpOrchestrator:
                                              "The selected Ollama model does not support tools. Select a tool-capable model in Lab Settings.") from exc
                 return await inference.generate(messages), sources
         except TimeoutError as exc:
-            raise InferenceError(504, "AI_TIMEOUT", "LevelUp took too long to respond.") from exc
+            raise InferenceError(504, "AI_TIMEOUT", "LevelUp tardó demasiado en responder.") from exc
         finally:
             if override is not None:
                 NUM_PREDICT_OVERRIDE.reset(override)
@@ -297,12 +297,12 @@ class LevelUpOrchestrator:
                 # Plain model text is not a native tool call; never execute or retry it.
                 return reply
             if len(calls) > MAX_TOOL_CALLS:
-                raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested too many operations.")
+                raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp solicitó demasiadas operaciones.")
             accepted, tool_messages, history_tool_messages = [], [], []
             for call in calls:
                 parsed = validate(call, scenario_id)
                 if parsed is None:
-                    raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp requested an invalid operation.")
+                    raise InferenceError(502, "AI_INVALID_RESPONSE", "LevelUp solicitó una operación no válida.")
                 name, arguments = parsed
                 trace("tool_selected", tool=name)
                 accepted.append({"type": "function",
@@ -313,7 +313,7 @@ class LevelUpOrchestrator:
                 try:
                     result = await run_in_threadpool(self.shop_reads, identity, name, arguments)
                 except PermissionError as exc:
-                    raise InferenceError(401, "UNAUTHORIZED", "Sign in to continue") from exc
+                    raise InferenceError(401, "UNAUTHORIZED", "Inicia sesión para continuar") from exc
                 operation_type = "database_write" if name in ("refund_order", "place_order_under_investigation") else "database_read"
                 logger.info("LevelUp completed %s tool: %s", operation_type, name)
                 trace("tool_executed", tool=name, result_type=operation_type)
