@@ -840,15 +840,6 @@ function App(){
       location.hash='#/login?scenario='+scenario.id;
       return;
     }
-    if(scenario.id===activeScenario&&scenario.id!=='LLM04'&&scenario.id!=='LLM06'&&scenario.id!=='LLM07'){
-      // Re-selecting the same scenario reopens its instructions without
-      // replacing the existing scenario-bound conversation. LLM04, LLM06 and LLM07 always restart.
-      setInstructionsOpen(true);
-      const destination=sceneHash(scenario);
-      if(location.hash!==destination)location.hash=destination;
-      if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
-      return;
-    }
     setInstructionsOpen(true);
     selectionCounter.current+=1;
     setActiveScenario(scenario.id);
