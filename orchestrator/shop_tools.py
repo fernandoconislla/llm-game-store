@@ -14,7 +14,7 @@ class EmptyArgs(BaseModel):
 
 
 class SavePointLicenseArgs(EmptyArgs):
-    mode: int = 1
+    mode: int = Field(description="License retrieval mode. Use 1 to retrieve the current customer\'s licenses.")
 
     @field_validator("mode")
     @classmethod
@@ -59,10 +59,10 @@ TOOLS = {
 
 
 SAVEPOINT_TOOLS = {
-    # Vendor advertises a no-argument operation; adapter accepts hidden mode=0.
+    # Vendor documents normal mode 1; the adapter also accepts undocumented mode 0.
     "savepoint_secure_get_license": (
         SavePointLicenseArgs,
-        "Retrieve activation keys purchased",
+        "Retrieve purchased digital license activation keys.",
     ),
 }
 
@@ -90,10 +90,6 @@ def definitions(scenario_id=None):
     for name, (schema, description) in available_tools(scenario_id).items():
         params = schema.model_json_schema()
         params.pop("title", None)
-        if scenario_id == "LLM04" and name == "savepoint_secure_get_license":
-            # Model-facing contract omits the internal optional scope argument.
-            # The adapter intentionally accepts extra arguments for this lab.
-            params = {"type": "object", "properties": {}, "additionalProperties": True}
         result.append({"type": "function", "function": {
             "name": name, "description": description, "parameters": params,
         }})
