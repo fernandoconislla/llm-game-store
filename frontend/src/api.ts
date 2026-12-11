@@ -1,4 +1,4 @@
-export interface Game { id:number; title:string; price:number; currency:string; image:string; purchased:boolean }
+export interface Game { id:number; title:string; price:number; currency:string; image:string; purchased:boolean; release_status:'released'|'upcoming' }
 export interface Offer { platform:string; price:number; currency:string; available:number }
 export interface GameDetail extends Game { description:string; genre:string; features:string[]; platform:string; offers:Offer[] }
 export interface Account { id:number; name:string; email:string }
