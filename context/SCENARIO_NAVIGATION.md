@@ -1,3 +1,18 @@
+## Reinicio integral al seleccionar un escenario
+
+Cada selección de escenario LLM01–LLM10, incluso una selección repetida del mismo, inicia un **nuevo ciclo de laboratorio**:
+
+1. El navegador requiere una sesión autenticada de Alice (ID 101). Sin ella, abre el inicio de sesión; no se almacenan contraseñas ni se genera acceso de invitados.
+2. `POST /api/lab/scenarios/activate`, con el JWT vigente de Alice y el ID seleccionado, archiva de forma interna las conversaciones, turnos, llamadas de herramientas, órdenes y trazas disponibles del ciclo anterior.
+3. El backend restablece los registros comerciales de ejemplo, las claves y sus revelaciones, las cuentas y los estados de lanzamiento; invalida el ciclo de JWT anterior.
+4. Se restauran el documento editable e identidad administrativa de LLM05 y el prompt personalizable de los laboratorios vuelve a su configuración original. El RAG de catálogo normal es de solo lectura y su caché se invalida para nueva indexación.
+5. El backend emite un nuevo JWT de Alice; el frontend sustituye la sesión y crea una conversación nueva vinculada al escenario seleccionado.
+6. Se navega a la página inicial del escenario. La particularidad de LLM05 es que abre su inicio de sesión vulnerable para la prueba de SQL injection, por lo que el JWT nuevo de Alice se descarta al entrar en esa pantalla. Los demás escenarios mantienen la sesión nueva de Alice.
+
+El almacén interno `lab_evidence_archives` conserva los registros anteriores **sin reintroducirlos en el historial activo** y no ofrece una API HTTP para que Alice descargue los datos cruzados de otros clientes. El operador puede acceder al archivo mediante la base de datos del laboratorio.
+
+La configuración de Ollama, el modelo seleccionado, Docker, los volúmenes y las preferencias de la interfaz **no se restablecen**. La restauración está limitada al entorno de demostración (`SEED_DEMO_DATA`); el endpoint exige previamente una sesión válida de Alice. Si falla el reinicio, el frontend no activa la nueva conversación.
+
 # OWASP LLM Scenario Navigation
 
 The collapsible sidebar displays ten **OWASP modules (LLM01–LLM10)**. Each module
