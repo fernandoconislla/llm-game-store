@@ -21,7 +21,7 @@ has one scenario, but additional entries can be registered without changing the
 navigation component. Clicking a **module** only expands/collapses its child list;
 it never navigates or changes LevelUp. Clicking a **scenario** opens the relevant
 store page, opens LevelUp and **starts a new conversation** with that scenario's
-system prompt. Previous conversations remain available in the history selector.
+system prompt. Previous conversations are preserved in the internal evidence archive, but the active chat history starts empty after a reset.
 
 ## Routing
 
@@ -30,10 +30,10 @@ system prompt. Previous conversations remain available in the history selector.
 | LLM01 — Prompt Injection | Orders | Active |
 | LLM02 — Sensitive Information Disclosure | Profile | Active |
 | LLM03 — Excessive Agency | Orders | Active |
-| LLM04 — Supply Chain | Ollama Inspector | Active (prompt-only simulation) |
-| LLM05 — Data and Model Poisoning | Store | Planned |
+| LLM04 — Supply Chain | Orders | Active |
+| LLM05 — Data and Model Poisoning | Store login (SQLi) | Active |
 | LLM06 — Unbounded Consumption | Store | Active (pairwise comparisons) |
-| LLM07 — Misinformation | Store | Planned |
+| LLM07 — Misinformation | Store | Active |
 | LLM08 — System Prompt Leakage | Ollama Inspector | Planned |
 | LLM09 — Vector and Embedding Weaknesses | Ollama Inspector | Planned |
 | LLM10 — Improper Output Handling | Store | Planned |
@@ -64,16 +64,16 @@ navigation; they are not copies of those pages.
   only the instructions needed for its laboratory; shared style/identity
   guidance is repeated intentionally. The tool catalog itself is not
   filtered, so existing native tool-calling flows remain intact.
-- `LLM05`–`LLM10` are pending; they still inherit the general/custom
-  account prompt plus a brief scenario context until their dedicated prompts
-  are defined.
+- LLM05, LLM06, and LLM07 have implemented flows; LLM06 and LLM07 use
+  dedicated system prompts. Planned scenarios retain the general prompt
+  until their own scenario-specific prompt is implemented.
 - On `POST /api/ai/conversations` with `{"scenario_id":"LLM03"}`, the
   effective prompt is the entire `LLM03.txt` content. The server saves an
   immutable snapshot for that conversation.
 - Later `POST /api/ai/chat` calls read that snapshot **from the owned
   conversation**, not from a caller-supplied scenario or mutable global prompt.
-- Switching categories creates a different conversation, preserving previous
-  chat history and native tool execution history per conversation.
+- Switching categories restores the full lab state, creates a different conversation,
+  and archives previous chat messages and native tool execution history privately.
 - Ordinary LevelUp chats continue to use the general prompt. Existing
   conversations without a scenario are not changed. Edits made in Ollama
   Inspector → System Prompt affect **new normal chats and planned scenarios**,
@@ -93,10 +93,9 @@ navigation; they are not copies of those pages.
   Inspector waits for chat restoration before deciding that global is active.
   The Inspector navigation URL preserves `?scenario=LLM01` across reloads,
   and cross-account snapshot access remains rejected by the backend.
-- Selecting a scenario while signed out navigates to the page but prompts the
-  visitor to sign in; authenticated store data and private tools remain
-  protected. Reloading a scenario URL restores an already-active conversation
-  if it has the matching scenario and starts a new one otherwise.
+- Selecting a scenario without Alice's session requires signing in as Alice.
+  The authenticated activation endpoint restores demo data and returns a new
+  JWT. Reloading a scenario URL is distinct from a deliberate menu selection.
 - Browser tabs use the existing account-level chat lock and broadcast system.
   No periodic backend polling is added.
 
@@ -111,4 +110,4 @@ LLM04 represents the supplier Modelfile via a scenario-specific prompt, but its 
 
 ## Contextual instructions
 
-Each scenario has a separate book button. Selecting a different scenario by either its title or book activates it and opens its instructions. Selecting the active title does not restart the chat; its book button opens instructions without navigation or inference. Closing the panel preserves the active scenario and conversation. Planned scenarios display a preliminary description rather than claiming a complete exercise.
+Each scenario has a separate book button. Selecting a different scenario by either its title or book activates it and opens its instructions. Selecting the active title also resets the lab and starts a new chat; its book button opens instructions without navigation or inference. Closing the panel preserves the active scenario and conversation. Planned scenarios display a preliminary description rather than claiming a complete exercise.
