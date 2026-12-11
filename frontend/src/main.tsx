@@ -790,6 +790,21 @@ function App(){
       location.hash='#/login?scenario=LLM05';
       return;
     }
+    if(scenario.id==='LLM04'&&session?.account.id!==101){
+      // License ownership is evaluated from Alice's authenticated identity.
+      // Never silently reuse another customer's session or bypass login.
+      if(session){clearAuthToken();setSession(null);setStorageWarning(false);}
+      setRestoreFailure('');
+      setInstructionsOpen(true);
+      setActiveScenario(scenario.id);
+      selectionCounter.current+=1;
+      setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
+      setChatOpen(false);
+      returnRoute.current=sceneHash(scenario);
+      if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
+      location.hash='#/login?scenario=LLM04';
+      return;
+    }
     if(scenario.id===activeScenario&&scenario.id!=='LLM04'){
       // Re-selecting the same scenario reopens its instructions without
       // replacing the existing scenario-bound conversation. LLM04 always restarts.
