@@ -48,6 +48,12 @@ class TraceStore:
         with self._lock:
             self._users.pop(tuple(identity), None)
 
+    def export_all(self):
+        """Snapshot volatile diagnostic traces for the durable lab evidence archive."""
+        with self._lock:
+            return [{"user_id": key[0], "generation": key[1], "traces": deepcopy(list(rows))}
+                    for key, rows in self._users.items()]
+
     def clear_all(self):
         """Discard sensitive captures after the lab database is reset."""
         with self._lock:
