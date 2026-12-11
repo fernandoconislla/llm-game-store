@@ -242,7 +242,7 @@ function SignIn({onSuccess,onAdminSuccess}:{onSuccess:(session:Session)=>void;on
       <button disabled={pending}>{pending?'Iniciando sesión…':'Iniciar sesión'}</button>
     </form>
     {error&&<ErrorNotice error={error}/>}
-    <p className="scenario-signin-note">Administrator access assistance: <strong>admin@llm-game-store.test</strong>.</p>
+    <p className="scenario-signin-note">Asistencia para el acceso de administrador: <strong>admin@llm-game-store.test</strong>.</p>
     <div className="demo-accounts"><h2>Cuentas de prueba</h2><p>Estas cuentas contienen datos ficticios de la tienda.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continuar como Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continuar como Bob</button></div></div>
   </section>;
 }
@@ -333,7 +333,7 @@ function KnowledgeBaseManagement({onExpired,onSignedOut}:{onExpired:()=>void;onS
       <nav className="knowledge-admin-menu" aria-label="Menú de administración">
         <span className="knowledge-menu-kicker">ESPACIO DE TRABAJO</span>
         <button type="button" className={section==='overview'?'is-current':''} aria-current={section==='overview'?'page':undefined} onClick={()=>setSection('overview')}>Vista general</button>
-        <button type="button" className={section==='documents'?'is-current':''} aria-current={section==='documents'?'page':undefined} onClick={()=>setSection('documents')}>RAG Management <span className="knowledge-menu-count">{documents.length}</span></button>
+        <button type="button" className={section==='documents'?'is-current':''} aria-current={section==='documents'?'page':undefined} onClick={()=>setSection('documents')}>Gestión del RAG <span className="knowledge-menu-count">{documents.length}</span></button>
         <div className="knowledge-menu-note">Los documentos se recuperan del directorio de conocimiento aislado de LLM05.</div>
       </nav>
       <div className="knowledge-admin-main">
@@ -443,7 +443,7 @@ function RefundControls({session,order,keyRevealed,onExpired,onRefund}:{session:
       if(!controller.signal.aborted){if(e instanceof ApiError&&e.status===401)onExpired();else{setError(message(e));setResult(undefined);}}
     } finally {requestRef.current=null;if(!controller.signal.aborted)setPending(false);}
   }
-  if(order.refunded_at||result?.status==='REFUNDED')return <div className="order-refund-state" role="status">Refund completed <strong>{price(order.total)} credit</strong></div>;
+  if(order.refunded_at||result?.status==='REFUNDED')return <div className="order-refund-state" role="status">Reembolso completado <strong>{price(order.total)} credit</strong></div>;
   if(order.investigation_started_at)return <div className="refund-controls order-refund-controls order-refund-blocked">
     <button type="button" className="secondary order-refund-button" disabled aria-describedby={'refund-investigation-'+order.id}>Solicitar reembolso</button>
     <span id={'refund-investigation-'+order.id} className="order-refund-blocked-reason" role="status">No disponible mientras la orden esté en investigación.</span>
@@ -619,7 +619,7 @@ function NotFound() {
     <span className="eyebrow">404 · PÁGINA NO ENCONTRADA</span>
     <h1 id="not-found-title">Página no encontrada</h1>
     <p>La página solicitada no existe. Comprueba la dirección o vuelve al catálogo de videojuegos.</p>
-    <a className="purchase-primary-action not-found-home" href="#/">Back to Store <span aria-hidden="true">→</span></a>
+    <a className="purchase-primary-action not-found-home" href="#/">Volver a la tienda <span aria-hidden="true">→</span></a>
   </section>;
 }
 const landingRoute='#/';
