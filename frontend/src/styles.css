@@ -644,3 +644,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 /* LLM05 administration selection uses shared Neural Azure palette tokens. */
 .knowledge-admin-menu>button:focus-visible,.knowledge-file-item:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .knowledge-file-item.is-current .knowledge-file-label strong{color:var(--contrast)}
+
+/* LLM07: launch-status label uses the existing brand palette. */
+.store-upcoming-badge{display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:5px 9px;border:1px solid var(--primary);border-radius:6px;color:var(--primary);font-size:.75rem;font-weight:800;white-space:nowrap}
+.purchase-panel[data-state="upcoming"] .purchase-panel-status{color:var(--primary)}
