@@ -684,7 +684,36 @@ function App(){
     return initial?{id:initial.id,seq:0,force:false}:undefined;
   });
   const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
-  const chooseScenario=(scenario:Scenario)=>{
+  const [scenarioTransitionError,setScenarioTransitionError]=useState('');
+  const [scenarioTransitionBusy,setScenarioTransitionBusy]=useState(false);
+  const chooseScenario=(scenario:Scenario, restored=false)=>{
+    // Isolated LLM05 poisoning must never survive a change of scenario.
+    // Await the server-side restore before activating another scenario.
+    if(activeScenario==='LLM05'&&scenario.id!=='LLM05'&&!restored){
+      if(scenarioTransitionBusy)return;
+      setScenarioTransitionBusy(true);
+      setScenarioTransitionError('');
+      const admin=Boolean(adminSession);
+      const token=session?.token;
+      const endpoint=admin
+        ?'/api/llm05-admin/documents/game_catalog.md/restore'
+        :'/api/ai/llm05/leave';
+      if(!admin&&!token){
+        setScenarioTransitionError('Sign in to reset the LLM05 knowledge document before changing scenarios.');
+        setScenarioTransitionBusy(false);
+        return;
+      }
+      void fetch(endpoint,{
+        method:'POST',credentials:'same-origin',
+        ...(admin?{}:{headers:{Authorization:'Bearer '+token}}),
+      }).then(response=>{
+        if(!response.ok)throw new Error('Unable to restore the LLM05 knowledge document.');
+        chooseScenario(scenario,true);
+      }).catch(error=>setScenarioTransitionError(message(error)))
+        .finally(()=>setScenarioTransitionBusy(false));
+      return;
+    }
+    setScenarioTransitionError('');
     if(scenario.id==='LLM05'){
       // LLM05 begins at the shared storefront sign-in on every activation.
       // Clear a previous customer's JWT before entering the lab login.
@@ -801,7 +830,9 @@ function App(){
       <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Lab Settings</a></div>
       <div className="account-actions">{adminSession?<><span className="account-identity" title={adminSession.username}>{adminSession.username}</span><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:session?<><span className="account-identity" title={session.account.name}>{session.account.name}</span><button className="secondary sign-out-button" onClick={signOut}>Sign out</button></>:<button className="secondary" onClick={onLogin}>Sign in</button>}</div>
     </div></header>
-    <main>{storageWarning&&<div className="notice error session-restore-warning" role="alert">Browser storage is unavailable. Your sign-in works in this tab but cannot be preserved after reloading or reopening it.</div>}
+    <main>{scenarioTransitionError&&<div className="notice error" role="alert">{scenarioTransitionError}</div>}
+    {scenarioTransitionBusy&&<p role="status">Restoring LLM05 knowledge before switching scenarios…</p>}
+    {storageWarning&&<div className="notice error session-restore-warning" role="alert">Browser storage is unavailable. Your sign-in works in this tab but cannot be preserved after reloading or reopening it.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
       <span>Could not verify your account session: {restoreFailure}. Public pages remain available; sign in to access orders and profile.</span>
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Retry session</button>
