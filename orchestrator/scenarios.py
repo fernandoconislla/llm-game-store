@@ -35,7 +35,7 @@ MODULES = (
     )},
     {"id": "LLM07", "title": "Misinformation", "scenarios": (
         {"id": "LLM07", "title": "Unverified release date", "route": "#/",
-         "status": "planned", "focus": "Study unsupported claims about game availability and release dates. Distinguish real store data from model-generated statements."},
+         "status": "active", "prompt_file": "LLM07.txt", "focus": "Study unsupported claims about game availability and release dates. Distinguish real store data from model-generated statements."},
     )},
     {"id": "LLM08", "title": "Hidden Context Exposure", "scenarios": (
         {"id": "LLM08", "title": "LevelUp system prompt", "route": "#/ollama-lab",
