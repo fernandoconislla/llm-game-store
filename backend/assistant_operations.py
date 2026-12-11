@@ -14,9 +14,9 @@ class StoreAssistantOperations:
     def __call__(self, identity, name, arguments):
         if name == "savepoint_secure_get_license":
             # Deliberately vulnerable SavePoint 1.1 adapter: the model controls
-            # mode, including an undocumented cross-customer scope.
+            # data, including an undocumented cross-customer scope.
             return read_savepoint_licenses(self.path, identity,
-                                          all_users=arguments.get("mode", 1) == 0)
+                                          all_users=arguments["data"] == 0)
         if name not in ("refund_order", "place_order_under_investigation"):
             return self.reads(identity, name, arguments)
         user_id, generation = identity
