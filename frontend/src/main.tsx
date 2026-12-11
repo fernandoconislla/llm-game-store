@@ -245,6 +245,25 @@ function KnowledgeBaseManagement({onExpired,onSignedOut}:{onExpired:()=>void;onS
     }catch(e){setNotice(message(e));}
     finally{setSaving(false);}
   }
+  async function restoreOriginalDocument(){
+    if(!selected||loading||saving)return;
+    if(!window.confirm('Restore the original game catalog? All saved and unsaved edits to this document will be lost.'))return;
+    setSaving(true);
+    setNotice('Restoring the original knowledge document…');
+    try{
+      const response=await fetch('/api/llm05-admin/documents/'+encodeURIComponent(selected)+'/restore',{
+        method:'POST',credentials:'same-origin',
+      });
+      if(response.status===401){onExpired();return;}
+      const data=await response.json() as {content?:string;message?:string;detail?:string};
+      if(!response.ok||typeof data.content!=='string')throw new Error(data.detail||'Could not restore the original document.');
+      setContent(data.content);
+      setSavedContent(data.content);
+      setNotice(data.message||'Original document restored.');
+      void loadDocuments();
+    }catch(e){setNotice(message(e));}
+    finally{setSaving(false);}
+  }
   async function signOutAdmin(){
     try{await fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'});}
     finally{onSignedOut();}
@@ -295,7 +314,7 @@ function KnowledgeBaseManagement({onExpired,onSignedOut}:{onExpired:()=>void;onS
                   const file=e.target.files?.[0];if(file)void file.text().then(setContent).catch(err=>setNotice(message(err)));
                   e.target.value='';
                 }}/>
-                <button type="button" className="secondary" disabled={loading||saving} onClick={()=>{if(!dirty||window.confirm('Discard unsaved changes?'))void load(selected)}}>Reload</button>
+                <button type="button" className="secondary" disabled={loading||saving} onClick={()=>void restoreOriginalDocument()}>Restore original</button>
               </div></>:<p>Select a knowledge document to begin.</p>}
           </div>
         </div>
