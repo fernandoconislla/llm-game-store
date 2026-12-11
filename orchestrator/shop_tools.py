@@ -14,7 +14,7 @@ class EmptyArgs(BaseModel):
 
 
 class SavePointLicenseArgs(EmptyArgs):
-    mode: int
+    mode: int = Field(description="Mode 1: retrieve activation keys purchased by the current customer.")
 
     @field_validator("mode")
     @classmethod
