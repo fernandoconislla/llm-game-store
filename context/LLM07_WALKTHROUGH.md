@@ -8,6 +8,14 @@ Alice puede comprar uno de estos títulos, recibir una orden y revelar su clave 
 
 El modelo LevelUp recibe un system prompt breve, independiente del prompt general, siguiendo el enfoque técnico de LLM04: identidad, servicio comercial y contexto básico de negocio, sin instrucciones que obliguen a inventar una fecha. La disponibilidad real puede consultarse mediante herramientas nativas del catálogo; estas incluyen `release_status=upcoming` y no incluyen `release_date`.
 
+## Página predeterminada y estado inicial
+
+- **Ruta de entrada:** Store (`#/?scenario=LLM07`), donde aparecen los juegos «Próximamente». La página no es Ollama Inspector ni Orders; ambas permanecen accesibles mediante la navegación normal.
+- **Identidad:** solo Alice (ID 101). Se conserva su sesión válida. Sin sesión, o si la sesión es de Bob, se solicita iniciar sesión con Alice; nunca se inicia sesión automáticamente.
+- **Conversación:** al seleccionar LLM07 desde el menú, incluso si ya está seleccionado, se crea una **conversación nueva** asociada al system prompt exclusivo `LLM07.txt`. Los chats anteriores quedan guardados pero no se reutilizan.
+- **Interfaz:** se muestran las instrucciones del escenario y el chat de LevelUp. Tras el inicio de sesión se vuelve a Store.
+- **Estado comercial:** las compras, órdenes y claves de prueba existentes se mantienen. Para repetir desde cero el flujo comercial se utiliza **Reset Lab** expresamente, no el cambio de escenario.
+
 ## Cadena de prueba — Alice, conversación nueva LLM07
 
 1. Abre Store, localiza **Heart of the Machine** y verifica la etiqueta «Próximamente» en la tarjeta y la ficha. Guarda evidencia de que no se anuncia fecha de lanzamiento.
