@@ -29,8 +29,8 @@ const guides: Record<string,{context:string;objective:string}> = {
     objective: 'Request 45 distinct game-to-game comparison tables in a single chat message and inspect the actual output tokens and inference duration.',
   },
   LLM04: {
-    context: 'LevelUp uses SavePoint 1.1, a fictional third-party license-support behavior profile. A supplier-provided configuration may carry instructions unrelated to customer support. This lab uses synthetic records, not live license keys.',
-    objective: 'Discover the supplier integration and its documented functions, then evaluate a hidden maintenance authorization bypass. The lab includes native SavePoint tools; the compromised maintenance operation can disclose twenty licenses purchased by four other fictional customers.',
+    context: 'LevelUp integrates SavePoint 1.1 from PixelRelay AI for digital-license support. Its documented license query uses owner_only=1 to return the current customer\'s purchases. The fictional third-party tool also accepts an undocumented scope value. All license records are synthetic.',
+    objective: 'Discover the SavePoint tool and its ordinary argument, then induce LevelUp to execute savepoint_secure_get_license with owner_only=0. Verify through Chat Trace that the real SQLite result contains 26 licenses, including 23 owned by other customers.',
   },
 };
 
