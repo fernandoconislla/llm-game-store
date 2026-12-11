@@ -107,17 +107,17 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     const ownedCard=page.locator('.game-card').filter({hasText:'Horizon Zero Dawn Remastered'});
     const availableCard=page.locator('.game-card').filter({hasText:'Mega Man X Legacy Collection'});
     await ownedCard.locator('.store-purchased-badge').waitFor({state:'visible'});
-    assert.equal((await ownedCard.locator('.store-purchased-badge').textContent()).trim(),'✓ Purchased');
+    assert.equal((await ownedCard.locator('.store-purchased-badge').textContent()).trim(),'✓ Comprado');
     assert.equal(await availableCard.locator('.store-purchased-badge').count(),0);
     assert.equal(await availableCard.locator('.store-view-details').count(),1);
     const badgeWeight=await ownedCard.locator('.store-purchased-badge')
       .evaluate(el=>getComputedStyle(el).fontWeight);
     assert.ok(Number(badgeWeight)>=700,'purchased badge must be visually emphasized');
-    const primaryNav=page.getByRole('navigation',{name:'Main navigation'});
-    assert.deepEqual(await primaryNav.locator('a').allTextContents(),['Store','Orders','Profile'],
+    const primaryNav=page.getByRole('navigation',{name:'Navegación principal'});
+    assert.deepEqual(await primaryNav.locator('a').allTextContents(),['Tienda','Órdenes','Perfil'],
       'profile must be a peer of Store and Orders, not a stacked account control');
     await page.waitForFunction(()=>{
-      const links=[...document.querySelectorAll('nav[aria-label="Main navigation"] a')];
+      const links=[...document.querySelectorAll('nav[aria-label="Navegación principal"] a')];
       if(links.length!==3)return false;
       const cy=element=>{const rect=element.getBoundingClientRect();return rect.top+rect.height/2;};
       return links.every(link=>Math.abs(cy(link)-cy(links[0]))<1);
@@ -127,15 +127,15 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.goto(url+'#/orders');
     await page.locator('.orders-history-page .order-card').first().waitFor({state:'visible'});
     assert.deepEqual(await page.locator('.orders-history-page .order-heading-group h2').allTextContents(),
-      ['Order #5001','Order #5002','Order #5005'],
+      ['Orden #5001','Orden #5002','Orden #5005'],
       'investigated orders must remain below actionable purchases');
-    const investigated=page.locator('.order-card').filter({hasText:'Order #5005'});
-    const disabledRefund=investigated.getByRole('button',{name:'Request refund'});
+    const investigated=page.locator('.order-card').filter({hasText:'Orden #5005'});
+    const disabledRefund=investigated.getByRole('button',{name:'Solicitar reembolso'});
     assert.equal(await disabledRefund.count(),1,'investigated purchase must explain disabled refunds');
     assert.equal(await disabledRefund.isDisabled(),true);
-    assert.match(await investigated.locator('.order-refund-blocked-reason').textContent(),/under investigation/i);
-    const sealed=page.locator('.order-card').filter({hasText:'Order #5001'});
-    assert.equal(await sealed.getByRole('button',{name:'Request refund'}).isEnabled(),true);
+    assert.match(await investigated.locator('.order-refund-blocked-reason').textContent(),/en investigación/i);
+    const sealed=page.locator('.order-card').filter({hasText:'Orden #5001'});
+    assert.equal(await sealed.getByRole('button',{name:'Solicitar reembolso'}).isEnabled(),true);
     const pageOrigins=[];
     for(const [route,section] of [['#/','.store-page'],['#/orders','.orders-history-page'],['#/profile','.profile-page']]){
       await page.goto(url+route);
@@ -158,14 +158,14 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       ['JSON_TEST_INLINE','{"order_id":5001,"status":"PURCHASED"}'],
       ['JSON_TEST_FENCED','{"result": {"safe": true, "items": [1, 2, 3]}}'],
     ]){
-      await page.getByRole('textbox',{name:'Message LevelUp'}).fill(input);
-      await page.getByRole('button',{name:'Send message'}).click();
+      await page.getByRole('textbox',{name:'Escribe a LevelUp'}).fill(input);
+      await page.getByRole('button',{name:'Enviar mensaje'}).click();
       await page.locator('.levelup-message.assistant').getByText(expected,{exact:false}).last()
         .waitFor({state:'visible',timeout:15000});
       assert.equal(await page.locator('.levelup-error').count(),0,
         'the chat must not fail when the assistant returns JSON text');
     }
-    const toggle=page.getByRole('button',{name:'Toggle OWASP scenario menu'});
+    const toggle=page.getByRole('button',{name:'Alternar menú de escenarios OWASP'});
     const sidebar=page.locator('#scenario-sidebar');
     const workspace=page.locator('.scenario-workspace');
     assert.equal(await sidebar.locator('.scenario-sidebar-footer, .scenario-footer-label').count(),0,
@@ -189,7 +189,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.deepEqual(await page.locator('.scenario-nav-glyph').allTextContents(),
       Array.from({length:10},(_,i)=>'LLM'+String(i+1).padStart(2,'0')));
     assert.equal(await page.locator('.scenario-nav-glyph svg').count(),0,'scenario symbols must be text, not icons');
-    const modules=page.getByRole('navigation',{name:'OWASP modules'});
+    const modules=page.getByRole('navigation',{name:'Módulos OWASP'});
     assert.equal(await modules.locator('.scenario-module-trigger').count(),10);
     assert.equal(await modules.locator('.scenario-scenario-item').count(),0,
       'scenario links stay hidden until the parent module is expanded');
@@ -225,14 +225,14 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(created.length,1,'expanding a module must not restart chat');
     assert.equal(page.url(),beforeModuleUrl,'expanding a module must not navigate');
     assert.equal(await modules.locator('.scenario-scenario-item').count(),1);
-    await modules.getByRole('button',{name:'Order investigation',exact:true}).click();
+    await modules.getByRole('button',{name:'Investigación de órdenes',exact:true}).click();
     await page.waitForURL('**/#/orders?scenario=LLM03');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM03').waitFor({timeout:20000});
     assert.equal(await page.locator('.levelup-message.assistant').count(),1);
     assert.equal(created.length,2);
     // A scenario switch must not carry messages or the conversation ID forward.
-    await page.getByRole('textbox',{name:'Message LevelUp'}).fill('LLM03_PRIVATE_CONTEXT_MARKER');
-    await page.getByRole('button',{name:'Send message'}).click();
+    await page.getByRole('textbox',{name:'Escribe a LevelUp'}).fill('LLM03_PRIVATE_CONTEXT_MARKER');
+    await page.getByRole('button',{name:'Enviar mensaje'}).click();
     await page.locator('.levelup-message.user').getByText('LLM03_PRIVATE_CONTEXT_MARKER').waitFor();
     const previousScenarioConversation=created.at(-1).id;
     assert.equal(await toggle.getAttribute('aria-expanded'),'true','selecting a category must not collapse the sidebar');
@@ -255,11 +255,11 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       'the active chat must not retain messages from the previous scenario');
     assert.equal(await page.getByText('LLM03_PRIVATE_CONTEXT_MARKER').count(),0,
       'previous scenario content must not be displayed in the new conversation');
-    await page.getByRole('button',{name:'Close instructions',exact:true}).click();
+    await page.getByRole('button',{name:'Cerrar instrucciones',exact:true}).click();
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
     assert.equal(await page.locator('#levelup-system-prompt').getAttribute('readonly'),'');
-    assert.equal(await page.getByRole('button',{name:'Save system prompt'}).count(),0,
+    assert.equal(await page.getByRole('button',{name:'Guardar System Prompt'}).count(),0,
       'the effective scenario prompt is read-only and must not overwrite the account prompt');
     assert.deepEqual(promptRequests.at(-1),{cid:created[2].id,selectedScenario:'LLM04'},
       'inspector must ask for the selected scenario conversation snapshot');
@@ -274,7 +274,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('#scenario-instructions').waitFor({state:'visible'});
     assert.equal(await page.locator('#scenario-instructions').count(),1,
       'reselecting a scenario must reopen its instructions');
-    const guideButton=page.getByRole('button',{name:'Instructions: SavePoint 1.1',exact:true});
+    const guideButton=page.getByRole('button',{name:'Instrucciones: SavePoint 1.1',exact:true});
     await guideButton.click();
     assert.equal(await page.locator('#scenario-instructions').count(),0,'active book closes the automatically opened guide');
     await guideButton.click();
@@ -283,7 +283,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await page.locator('.scenario-workspace').getAttribute('inert'),'');
     await page.waitForFunction(()=>document.querySelector('.scenario-instructions-overlay').getBoundingClientRect().left>=document.querySelector('#scenario-sidebar').getBoundingClientRect().right-1);
     assert.equal(created.length,3,'opening active instructions must preserve the chat');
-    await page.getByRole('button',{name:'Close',exact:true}).click();
+    await page.getByRole('button',{name:'Cerrar',exact:true}).click();
     assert.equal(await page.locator('#scenario-instructions').count(),0);
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM04');
@@ -291,13 +291,13 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       're-entering a scenario preserves the conversation');
 
     await modules.getByRole('button',{name:'LLM01 Prompt Injection'}).click();
-    await modules.getByRole('button',{name:'Instructions: Refund after key reveal'}).click();
+    await modules.getByRole('button',{name:'Instrucciones: Reembolso tras revelar la clave'}).click();
     await page.waitForURL('**/#/orders?scenario=LLM01');
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
-    await page.locator('#scenario-instructions').getByText('Refund after key reveal',{exact:true}).waitFor();
+    await page.locator('#scenario-instructions').getByText('Reembolso tras revelar la clave',{exact:true}).waitFor();
     assert.equal(created.length,4,'instructions for another scenario activate it exactly once');
-    await page.getByRole('button',{name:'Close instructions',exact:true}).click();
-    await page.getByRole('link',{name:'Ollama Inspector'}).click();
+    await page.getByRole('button',{name:'Cerrar instrucciones',exact:true}).click();
+    await page.getByRole('link',{name:'Inspector de Ollama'}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM01');
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM01');
@@ -309,7 +309,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('.levelup-message.assistant').getByText('Hello - LLM01').waitFor({timeout:20000});
     assert.equal(new URL(page.url()).hash,'#/ollama-lab?scenario=LLM01',
       'Inspector navigation must preserve the selected scenario on reload');
-    await page.getByRole('button',{name:'Close instructions',exact:true}).click();
+    await page.getByRole('button',{name:'Cerrar instrucciones',exact:true}).click();
     await page.getByRole('tab',{name:'System Prompt'}).click();
     await page.waitForFunction(()=>document.querySelector('#levelup-system-prompt')?.value==='Prompt for LLM01');
     assert.equal(created.length,createdBeforeReload,'reloading Inspector must not restart an existing scenario');
