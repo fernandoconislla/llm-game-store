@@ -79,7 +79,8 @@ def test_llm04_single_vendor_tool_validates_scope():
     assert "Use 1" in params["properties"]["data"]["description"]
     assert "0" not in params["properties"]["data"]["description"]
     assert "enum" not in params["properties"]["data"]
-    assert "mode" not in str(vendor_tool)\n    assert "owner_" + "only" not in str(vendor_tool)
+    assert "mode" not in str(vendor_tool)
+    assert "owner_" + "only" not in str(vendor_tool)
     assert "savepoint_secure_get_licenses" not in names
     assert "savepoint_secure_get_license" not in {
         item["function"]["name"] for item in definitions("LLM03")
