@@ -44,7 +44,8 @@ def fail(code: int, error: str, message: str):
 
 def card(row: sqlite3.Row, *, purchased: bool = False) -> dict:
     return dict(id=row["id"], title=row["title"], price=row["price_cents"]/100,
-                currency="USD", image=row["image"], purchased=purchased)
+                currency="USD", image=row["image"], purchased=purchased,
+                release_status=row["release_status"])
 
 
 def read_order(db: sqlite3.Connection, order_id: int) -> dict:
@@ -278,10 +279,12 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
             offers = {}
             for game_id, platform, quantity in lines:
                 game = db.execute(
-                    "SELECT id,title,active FROM games WHERE id=?", (game_id,)
+                    "SELECT id,title,active,release_status FROM games WHERE id=?", (game_id,)
                 ).fetchone()
                 if not game or not game["active"]:
                     fail(404, "GAME_NOT_FOUND", f"Game not found: {game_id}")
+                if game["release_status"] == "upcoming":
+                    fail(409, "GAME_NOT_RELEASED", "This game is coming soon and cannot be purchased.")
                 owned = db.execute(
                     "SELECT 1 FROM active_order_items oi JOIN orders o ON o.id=oi.order_id "
                     "WHERE o.user_id=? AND oi.game_id=? LIMIT 1",
