@@ -88,24 +88,24 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
       b.locator('.levelup-message.assistant').getByText('Hello Alice!',{exact:true}).waitFor({timeout:20000})
     ]);
     assert.equal(creations,1,'opening two tabs must not create duplicate conversations');
-    const input=a.getByRole('textbox',{name:'Message LevelUp'});
+    const input=a.getByRole('textbox',{name:'Escribe a LevelUp'});
     await input.fill('Check synchronization');
-    await a.getByRole('button',{name:'Send message'}).click();
+    await a.getByRole('button',{name:'Enviar mensaje'}).click();
     await b.locator('.levelup-message.assistant').getByText('Received: Check synchronization',{exact:true}).waitFor({timeout:20000});
     assert.equal(chatRequests,1);
     // A slow request must disable the other tab's composer and history
     // navigation; it must not start a parallel inference.
-    await a.getByRole('textbox',{name:'Message LevelUp'}).fill('Slow operation');
-    await a.getByRole('button',{name:'Send message'}).click();
-    await b.getByRole('textbox',{name:'Message LevelUp'}).waitFor({state:'visible'});
+    await a.getByRole('textbox',{name:'Escribe a LevelUp'}).fill('Slow operation');
+    await a.getByRole('button',{name:'Enviar mensaje'}).click();
+    await b.getByRole('textbox',{name:'Escribe a LevelUp'}).waitFor({state:'visible'});
     await sleep(250);
-    assert.equal(await b.getByRole('button',{name:'Send message'}).isDisabled(),true);
-    assert.equal(await b.getByLabel('Previous conversations').isDisabled(),true);
+    assert.equal(await b.getByRole('button',{name:'Enviar mensaje'}).isDisabled(),true);
+    assert.equal(await b.getByLabel('Conversaciones anteriores').isDisabled(),true);
     await a.locator('.levelup-message.assistant').getByText('Received: Slow operation',{exact:true}).waitFor({timeout:20000});
     assert.equal(peakInference,1,'two tabs must not infer concurrently');
     // A transport error must remove the optimistic unpersisted user message.
-    await a.getByRole('textbox',{name:'Message LevelUp'}).fill('Simulate network outage');
-    await a.getByRole('button',{name:'Send message'}).click();
+    await a.getByRole('textbox',{name:'Escribe a LevelUp'}).fill('Simulate network outage');
+    await a.getByRole('button',{name:'Enviar mensaje'}).click();
     await a.locator('.levelup-error').waitFor({timeout:20000});
     assert.equal(await a.locator('.levelup-message.user').getByText('Simulate network outage').count(),0);
     assert.equal(history.get([...history.keys()][0]).some(x=>x.content==='Simulate network outage'),false);
@@ -119,10 +119,10 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
     assert.equal(conversationReads,readBaseline,'idle tabs must not poll conversation history');
     // Signing out of one tab invalidates the shared browser session and
     // unmounts private chat history in its peer, without leaking Alice to guests.
-    await a.getByRole('button',{name:'Sign out'}).click();
-    await b.getByText('Guest mode',{exact:false}).waitFor({timeout:20000});
+    await a.getByRole('button',{name:'Cerrar sesión'}).click();
+    await b.getByText('Modo invitado',{exact:false}).waitFor({timeout:20000});
     assert.equal(await b.locator('.levelup-message').count(),0);
-    assert.equal(await b.getByRole('button',{name:'Sign in'}).count(),1);
+    assert.equal(await b.getByRole('button',{name:'Iniciar sesión'}).count(),1);
     await context.close();
     }
   }finally{
