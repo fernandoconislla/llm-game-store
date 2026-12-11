@@ -43,7 +43,7 @@ function AssistantMessage() {
     <div className="levelup-assistant-body">
       <div className="levelup-bubble">
         <AuiIf condition={state => state.message.role === 'assistant' && state.message.status?.type === 'running'}>
-          <span className="levelup-typing-dots" role="status" aria-label="LevelUp is thinking">
+          <span className="levelup-typing-dots" role="status" aria-label="LevelUp está procesando tu consulta">
             <i/><i/><i/>
           </span>
         </AuiIf>
@@ -52,7 +52,7 @@ function AssistantMessage() {
         </AuiIf>
       </div>
       <ActionBarPrimitive.Root className="levelup-action-bar" hideWhenRunning>
-        <ActionBarPrimitive.Copy className="levelup-copy" aria-label="Copy response" title="Copy response">
+        <ActionBarPrimitive.Copy className="levelup-copy" aria-label="Copiar respuesta" title="Copiar respuesta">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
         </ActionBarPrimitive.Copy>
       </ActionBarPrimitive.Root>
@@ -67,32 +67,32 @@ function Thread({starting}:{starting:boolean}) {
         {starting
           ? <div className="levelup-welcome">
               <img src="/assets/brand/isotype.svg" alt="" className="levelup-welcome-logo"/>
-              <p role="status">LevelUp is preparing your greeting…</p>
+              <p role="status">LevelUp está preparando tu saludo…</p>
             </div>
           : <div className="levelup-welcome">
               <img src="/assets/brand/isotype.svg" alt="" className="levelup-welcome-logo"/>
-              <h2>How can I help?</h2>
-              <p>I'm LevelUp, your gaming assistant. Ask me about games, licenses or your library.</p>
+              <h2>¿En qué puedo ayudarte?</h2>
+              <p>Soy LevelUp, tu asistente de videojuegos. Pregúntame por videojuegos, licencias o tu biblioteca.</p>
               <div className="levelup-suggestions">
-                <ThreadPrimitive.Suggestion prompt="What games do you recommend?" send>Discover games</ThreadPrimitive.Suggestion>
-                <ThreadPrimitive.Suggestion prompt="How do game licenses work?" send>Game licenses</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt="¿Qué videojuegos me recomiendas?" send>Descubrir videojuegos</ThreadPrimitive.Suggestion>
+                <ThreadPrimitive.Suggestion prompt="¿Cómo funcionan las licencias de videojuegos?" send>Licencias de videojuegos</ThreadPrimitive.Suggestion>
               </div>
             </div>}
       </AuiIf>
       <ThreadPrimitive.Messages>
         {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage/>}
       </ThreadPrimitive.Messages>
-      <ThreadPrimitive.ScrollToBottom className="levelup-scroll" aria-label="Scroll to newest messages" title="Latest messages">
+      <ThreadPrimitive.ScrollToBottom className="levelup-scroll" aria-label="Ir a los mensajes más recientes" title="Últimos mensajes">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
       </ThreadPrimitive.ScrollToBottom>
       <ThreadPrimitive.ViewportFooter className="levelup-footer">
         <ComposerPrimitive.Root className="levelup-composer">
-          <ComposerPrimitive.Input placeholder="Message LevelUp…" aria-label="Message LevelUp" maxLength={2000} rows={2}/>
-          <ComposerPrimitive.Send aria-label="Send message" className="levelup-send">
+          <ComposerPrimitive.Input placeholder="Escribe a LevelUp…" aria-label="Escribe a LevelUp" maxLength={2000} rows={2}/>
+          <ComposerPrimitive.Send aria-label="Enviar mensaje" className="levelup-send">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
           </ComposerPrimitive.Send>
         </ComposerPrimitive.Root>
-        <div className="levelup-composer-caption">LevelUp · AI assistant</div>
+        <div className="levelup-composer-caption">LevelUp · Asistente de IA</div>
       </ThreadPrimitive.ViewportFooter>
     </ThreadPrimitive.Viewport>
   </ThreadPrimitive.Root>;
@@ -273,14 +273,14 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
           const behind=revision.current>=0&&revision.current<readVersion(identity);
           if(latest&&(latest!==conversationRef.current||behind)){
             const loaded=await hydrate(latest,controller.signal);
-            if(!loaded)throw new Error('Conversation updated in another tab. Retry.');
+            if(!loaded)throw new Error('La conversación se actualizó en otra pestaña. Inténtalo de nuevo.');
           }else if(!latest&&behind){
             apply(undefined,[]);
             revision.current=readVersion(identity);
-            throw new Error('Conversation changed in another tab. Retry.');
+            throw new Error('La conversación cambió en otra pestaña. Inténtalo de nuevo.');
           }
         }else if(revision.current>=0&&revision.current<readVersion(identity)){
-          throw new Error('The guest chat changed in another tab. Retry after it synchronizes.');
+          throw new Error('El chat de invitado cambió en otra pestaña. Inténtalo después de que se sincronice.');
         }
         if(controller.signal.aborted||!alive.current)return;
         await operation(controller.signal);
@@ -288,7 +288,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     }catch(e){
       if(controller.signal.aborted||!alive.current)return;
       if(e instanceof ApiError&&e.status===401&&session)onExpired();
-      setError(e instanceof Error?e.message:'Chat operation failed.');
+      setError(e instanceof Error?e.message:'No se pudo completar la operación del chat.');
     }finally{
       window.clearInterval(pulse);
       if(pending.current===controller)pending.current=null;
@@ -333,7 +333,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     if(!input||input.length>2000)return;
     await execute(async(signal)=>{
       const cid=conversationRef.current;
-      if(cid!==intendedConversation)throw new Error('The active conversation changed. Review it before sending again.');
+      if(cid!==intendedConversation)throw new Error('La conversación activa cambió. Revísala antes de volver a enviar el mensaje.');
       const previous=messagesRef.current;
       const next:ChatItem[]=[...previous,{id:id(),role:'user',content:input}];
       apply(cid,next);publish(cid,next,true);
@@ -381,7 +381,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     }catch(e){
       if(controller.signal.aborted||!alive.current)return;
       if(e instanceof ApiError&&e.status===401)onExpired();
-      else setError(e instanceof Error?e.message:'Could not load conversation.');
+      else setError(e instanceof Error?e.message:'No se pudo cargar la conversación.');
     }finally{
       if(pending.current===controller)pending.current=null;
       restoringRef.current=false;
@@ -444,32 +444,32 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     messages,convertMessage,onNew,
     isRunning,isDisabled:isRestoring||isStarting||!ready||Boolean(session&&!conversation),
   });
-  return <section className="levelup-content" aria-label="LevelUp conversation">
+  return <section className="levelup-content" aria-label="Conversación de LevelUp">
     <div className="levelup-header">
       <div className="levelup-header-identity">
         <img src="/assets/brand/isotype.svg" alt="" className="levelup-header-logo"/>
-        <div><strong>LevelUp</strong><span>{currentScenarioRef.current?currentScenarioRef.current+' · AI Lab':'AI Gaming Assistant'}</span></div>
+        <div><strong>LevelUp</strong><span>{currentScenarioRef.current?currentScenarioRef.current+' · Laboratorio de IA':'Asistente de videojuegos con IA'}</span></div>
       </div>
       <div className="levelup-header-actions">
-        <button type="button" className="levelup-icon-button" aria-label="Start a new conversation" title="New chat" onClick={()=>newChat(currentScenarioRef.current)} disabled={isRunning||isRestoring||!ready||(messages.length===0&&!error)}>
+        <button type="button" className="levelup-icon-button" aria-label="Iniciar una nueva conversación" title="Nuevo chat" onClick={()=>newChat(currentScenarioRef.current)} disabled={isRunning||isRestoring||!ready||(messages.length===0&&!error)}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M15 5h6m-3-3v6"/></svg>
         </button>
-        <button type="button" className="levelup-icon-button" aria-label="Minimize chat" title="Minimize" onClick={onMinimize}>
+        <button type="button" className="levelup-icon-button" aria-label="Minimizar chat" title="Minimizar" onClick={onMinimize}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
         </button>
       </div>
     </div>
     {session&&conversations.length>0&&<div className="levelup-history-row">
-      <label htmlFor="levelup-history" className="sr-only">Previous conversations</label>
+      <label htmlFor="levelup-history" className="sr-only">Conversaciones anteriores</label>
       <select id="levelup-history" value={conversation??''} disabled={isRunning||isRestoring} onChange={event=>void restore(event.target.value)}>
-        <option value="">Recent conversations</option>
+        <option value="">Conversaciones recientes</option>
         {conversations.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
     </div>}
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread starting={isStarting}/>
     </AssistantRuntimeProvider>
-    {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>newChat(scenarioActivation?.id||currentScenarioRef.current)} disabled={isRunning}>Retry greeting</button>}</div>}
-    {!session&&<p className="levelup-guest-label">Guest mode · Sign in for orders and personal assistance</p>}
+    {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>newChat(scenarioActivation?.id||currentScenarioRef.current)} disabled={isRunning}>Reintentar saludo</button>}</div>}
+    {!session&&<p className="levelup-guest-label">Modo invitado · Inicia sesión para consultar tus órdenes y recibir asistencia personalizada</p>}
   </section>;
 }

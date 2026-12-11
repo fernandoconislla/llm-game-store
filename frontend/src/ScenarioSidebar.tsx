@@ -39,12 +39,12 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstruc
 
   return <>
     {open&&<button type="button" className="scenario-mobile-backdrop"
-      aria-label="Collapse scenario navigation" onClick={onClose}/>}
+      aria-label="Contraer navegación de escenarios" onClick={onClose}/>}
     <aside id="scenario-sidebar" className={'scenario-sidebar'+(open?' is-open':'')}
-      aria-label="OWASP LLM scenarios">
+      aria-label="Escenarios OWASP LLM">
       <div className="scenario-sidebar-top">
         <button type="button" className="scenario-sidebar-toggle"
-          aria-label="Toggle OWASP scenario menu" title={open?'Collapse menu':'Expand menu'}
+          aria-label="Alternar menú de escenarios OWASP" title={open?'Contraer menú':'Expandir menú'}
           aria-expanded={open} onClick={onToggle}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"
             fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -55,11 +55,11 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstruc
         </button>
         <div className="scenario-sidebar-brand" aria-hidden={!open}>
           <span>OWASP LLM 2026</span>
-          <strong>Modules</strong>
+          <strong>Módulos</strong>
         </div>
       </div>
       <div className="scenario-sidebar-separator"/>
-      <nav aria-label="OWASP modules" className="scenario-nav">
+      <nav aria-label="Módulos OWASP" className="scenario-nav">
         {MODULES.map(module=>{
           const expanded=open&&expandedModule===module.id;
           const selected=module.scenarios.some(scenario=>scenario.id===active);
@@ -81,7 +81,7 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstruc
               </svg>
             </button>
             {expanded&&<div id={'scenario-module-'+module.id} className="scenario-module-children"
-              aria-label={module.id+' scenarios'}>
+              aria-label={module.id+' escenarios'}>
               {module.scenarios.map((scenario,index)=><div key={scenario.id} className={'scenario-scenario-row'+(active===scenario.id?' is-current':'')}><button type="button"
                 className={'scenario-scenario-item'+(active===scenario.id?' is-current':'')}
                 aria-label={scenario.title}
@@ -90,10 +90,10 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstruc
                 <span className="scenario-scenario-number">{String(index+1).padStart(2,'0')}</span>
                 <span className="scenario-scenario-label">
                   <strong>{scenario.title}</strong>
-                  <small>{scenario.status==='active'?'Implemented':'Planned'}</small>
+                  <small>{scenario.status==='active'?'Implementado':'Planificado'}</small>
                 </span>
               </button>
-              <button type="button" className="scenario-instructions-button" aria-label={'Instructions: '+scenario.title} title={active===scenario.id&&instructionsOpen?'Hide instructions':'Show instructions'} aria-expanded={active===scenario.id&&instructionsOpen} aria-controls={active===scenario.id&&instructionsOpen?'scenario-instructions':undefined} onClick={()=>onInstructions(scenario)}>
+              <button type="button" className="scenario-instructions-button" aria-label={'Instrucciones: '+scenario.title} title={active===scenario.id&&instructionsOpen?'Ocultar instrucciones':'Mostrar instrucciones'} aria-expanded={active===scenario.id&&instructionsOpen} aria-controls={active===scenario.id&&instructionsOpen?'scenario-instructions':undefined} onClick={()=>onInstructions(scenario)}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V6c-3-1-6-1-9 1v14"/></svg>
               </button></div>)}
             </div>}
