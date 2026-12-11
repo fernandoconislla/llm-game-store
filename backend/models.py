@@ -48,6 +48,7 @@ class Game(StrictModel):
     currency: Literal["USD"] = "USD"
     image: str
     purchased: bool
+    release_status: Literal["released", "upcoming"] = "released"
 
 
 class GameOffer(StrictModel):
