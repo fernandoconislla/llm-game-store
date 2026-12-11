@@ -1,6 +1,11 @@
 name: LLM06 real Ollama - 20 progressive repetitions
 
 on:
+  # One-time start via this workflow-file commit; manual dispatch remains available.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm06-20-repetitions.yml'
   workflow_dispatch:
     inputs:
       repetitions:
@@ -24,7 +29,7 @@ permissions:
 
 jobs:
   reproduce-llm06:
-    name: Reset Lab + 2/3/4/5 games x ${{ inputs.repetitions }}
+    name: Reset Lab + 2/3/4/5 games x ${{ inputs.repetitions || '20' }}
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 720
     env:
@@ -53,7 +58,7 @@ jobs:
         shell: bash
         run: |
           python3 scripts/llm06_repetition.py \
-            --repetitions "${{ inputs.repetitions }}" \
+            --repetitions "${{ inputs.repetitions || '20' }}" \
             --output artifacts/llm06-repetitions
 
       - name: Upload per-cycle responses, metrics and report
