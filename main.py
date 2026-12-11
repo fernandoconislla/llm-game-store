@@ -52,7 +52,15 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
             pipeline._public_chunks = None
 
     def reset_all_lab_data():
-        reset_lab_data(path, trace_snapshot=trace_store.export_all())
+        knowledge_snapshot = None
+        if llm05_lab is not None and llm05_lab.document.is_file():
+            from orchestrator.rag import KNOWLEDGE_DIR
+            original = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
+            edited = llm05_lab.document.read_text(encoding="utf-8")
+            if edited != original:
+                knowledge_snapshot = edited
+        reset_lab_data(path, trace_snapshot=trace_store.export_all(),
+                       knowledge_snapshot=knowledge_snapshot)
         after_reset()
 
     def router_factory(auth):
