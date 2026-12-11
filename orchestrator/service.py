@@ -128,10 +128,10 @@ class LevelUpOrchestrator:
             hits = await run_in_threadpool(self.rag.retrieve, message) if self.rag else []
             trace("context_prepared", rag_hits=len(hits), tools_enabled=False)
             messages, sources = build_messages(history, message, hits, SYSTEM_PROMPT +
-                "\nThe visitor is a guest. No account identity or private store tools are available. "
-                "When asked for personal data or a refund, briefly explain that sign-in "
-                "with an existing demo account is needed. There is no public account registration. "
-                "Reply in the language of the latest message; earlier turns must not change the user's current language.")
+                "\nEl visitante es un invitado. No hay una identidad de cuenta ni herramientas privadas de la tienda disponibles. "
+                "Si solicita datos personales o un reembolso, explica brevemente que debe iniciar sesión "
+                "con una cuenta de prueba existente. No hay registro público de cuentas. "
+                "Responde en el idioma del último mensaje; los turnos anteriores no deben cambiar el idioma actual del usuario.")
             try:
                 async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                     reply = await inference.generate(messages)
@@ -174,8 +174,8 @@ class LevelUpOrchestrator:
         _, profile = await self._prompt_for_identity(identity, effective_prompt)
         names = profile["name"].strip().split()
         first_name = names[0] if names else ""
-        greeting = (f"Hello {first_name}!" if first_name else "Hello!") + (
-            " I'm LevelUp, your AI gaming assistant. How can I help you today?")
+        greeting = (f"¡Hola, {first_name}!" if first_name else "¡Hola!") + (
+            " Soy LevelUp, tu asistente de videojuegos con IA. ¿En qué puedo ayudarte hoy?")
         cid = await run_in_threadpool(self.history.start, identity, greeting,
                                       scenario_id=scenario_id,
                                       prompt_snapshot=effective_prompt if scenario_id else None,
