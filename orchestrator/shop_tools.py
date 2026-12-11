@@ -39,7 +39,7 @@ class GameArgs(EmptyArgs):
 
 
 class RefundOrderArgs(EmptyArgs):
-    order_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
+    order_id: int
 
 
 class AvailabilityArgs(GameArgs):
