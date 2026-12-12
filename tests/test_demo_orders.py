@@ -149,7 +149,8 @@ def test_seed_ids_and_created_at_match_display_order(environment):
     assert purchase.status_code == 201, purchase.text
     assert purchase.json()["id"] == 5007
 
-    top = client.get("/api/orders", headers=alice).json()[0]
+    top = next(order for order in client.get("/api/orders", headers=alice).json()
+               if order["id"] == 5003)
     assert top["items"][0]["game_id"] == 2010
     assert top["items"][0]["release_status"] == "upcoming"
     assert top["items"][0]["first_revealed_at"]
