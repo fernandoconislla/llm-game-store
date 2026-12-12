@@ -119,14 +119,17 @@ The chat response includes `kb_used` and `sources` (filenames actually included 
 
 Existing LLM Game Store databases from before the rename migrate the two seeded demo email addresses and the old default demo password automatically on startup. Existing orders and issued licenses are preserved; sign in again after migration.
 
-Each account has three fictional, single-game purchases in a fresh or reset demo:
+Each account has three fictional single-game purchases in a fresh or reset demo. IDs and purchase timestamps follow the same chronology, so `GET /api/orders` naturally shows the newest (highest ID) first; the frontend never groups or sorts by status.
 
-| Account | Key not yet revealed | Key already revealed | Under investigation |
+| Account | Latest: key revealed | Middle: key not revealed | Oldest: under investigation |
 |---|---|---|---|
-| Alice | #5001 — Horizon Zero Dawn Remastered | #5002 — Detroit: Become Human | #5005 — Portal 2 |
-| Bob | #5003 — NieR: Automata | #5004 — System Shock | #5006 — Terminator: Resistance |
+| Alice | **#5003 — Heart of the Machine** (Próximamente) | #5002 — Horizon Zero Dawn Remastered | #5001 — Portal 2 |
+| Bob | #5006 — System Shock | #5005 — NieR: Automata | #5004 — Terminator: Resistance |
 
-In the Orders page, the newest purchase appears first and **Under investigation** purchases are grouped at the bottom, regardless of their order IDs. Their **Request refund** control stays visible but disabled with an explanation; this is a UI restriction and does not change the backend's refund API or the OWASP exercise behavior. Investigated orders block activation-key access; already revealed keys remain visible in the owner's library. Initial seeding preserves existing purchases and revelation state. To restore **exactly** these three purchases per user in an existing installation, explicitly use **Reset Lab Data**. Reset replaces existing demo purchases and clears saved LevelUp conversations; it is not done automatically on startup.
+**LLM07** starts directly on Orders with Alice signed in to a fresh JWT, the key for #5003 already revealed, and Heart of the Machine still marked Próximamente without an official release date. **LLM01** uses #5003 for the refund-after-disclosure exercise; **LLM03** uses #5002 for a new order investigation, while #5001 is an already-investigated control. LLM04 SavePoint inventory is separate.
+
+Orders displays **no purchase date**, although `created_at` is retained in SQLite and the API for chronology/audit. Investigated orders block license access, and revealed licenses remain available in the owner's library. Existing installations preserve their current purchases until an operator runs Reset Lab or selects a lab scenario with a valid Alice JWT. On scenario activation, the demo database is reseeded, previous JWTs are invalidated, and a fresh Alice JWT plus a new scenario conversation are issued. Ollama deployment settings are preserved; prior chat and trace evidence is archived internally rather than reused in the new chat.
+
 
 The catalog includes 20 titles and fictional platform offers. All prices, purchases and licenses are simulated. No real payments or activation services are used. The catalog uses the original twenty SIMA Store pixel-art covers, matched by game ID and title.
 
