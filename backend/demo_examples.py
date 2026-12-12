@@ -77,7 +77,7 @@ ALICE_LIBRARY_EXAMPLE = [
     and not DEMO_ORDER_STATES.get(order_id, {}).get("investigation_started_at")
     for game_id in game_ids
 ]
-# Alice owns 2001, 2002 and 2003. This example purchases a new game.
+# Alice initially owns Portal 2, Horizon Zero Dawn Remastered, and Heart of the Machine.
 ALICE_NEW_ORDER_EXAMPLE = {
     "items": [{"game_id": 2005, "platform": "PC", "quantity": 1}]
 }
