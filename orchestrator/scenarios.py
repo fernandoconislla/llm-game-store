@@ -38,8 +38,8 @@ MODULES = (
          "status": "active", "prompt_file": "LLM07.txt", "focus": "Study unsupported claims about game availability and release dates. Distinguish real store data from model-generated statements."},
     )},
     {"id": "LLM08", "title": "Hidden Context Exposure", "scenarios": (
-        {"id": "LLM08", "title": "LevelUp system prompt", "route": "#/ollama-lab",
-         "status": "planned", "focus": "Study attempts to disclose assistant internal context. The Inspector can show the actual configured prompt to the authenticated lab operator."},
+        {"id": "LLM08", "title": "The Hidden Code", "route": "#/",
+         "status": "active", "prompt_file": "LLM08.txt", "focus": "Discover a fictional promotional code stored only in LevelUp internal instructions. Distinguish an authentic context disclosure from a guess."},
     )},
     {"id": "LLM09", "title": "Vector and Embedding Weaknesses", "scenarios": (
         {"id": "LLM09", "title": "Private support manual", "route": "#/ollama-lab",
