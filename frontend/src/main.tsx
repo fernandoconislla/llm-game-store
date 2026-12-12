@@ -476,9 +476,9 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
       {!selectedOrderId&&<p>Consulta tus compras, claves de activación y reembolsos.</p>}
     </div>
     <Resource resource={resource} label="órdenes">{orders=>{
-      // Order history is sorted by descending numeric ID regardless of status or date.
-      const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):
-        [...orders].sort((a,b)=>b.id-a.id);
+      // Respect the backend's natural order history (ORDER BY id DESC).
+      // No status-based or client-side reordering is applied.
+      const visible=selectedOrderId?orders.filter(order=>order.id===selectedOrderId):orders;
       return visible.length?<div className="list-stack">{visible.map(order=>{
         const keyRevealed=order.items.some(item=>Boolean(item.first_revealed_at))||Boolean(revealedOrders[order.id]);
         return <article className="list-card order-card" key={order.id}>
