@@ -33,7 +33,7 @@ system prompt. Previous conversations are preserved in the internal evidence arc
 | LLM04 — Supply Chain | Orders | Active |
 | LLM05 — Data and Model Poisoning | Store login (SQLi) | Active |
 | LLM06 — Unbounded Consumption | Store | Active (pairwise comparisons) |
-| LLM07 — Misinformation | Store | Active |
+| LLM07 — Misinformation | Orders | Active (preseeded Heart of the Machine #5003) |
 | LLM08 — System Prompt Leakage | Ollama Inspector | Planned |
 | LLM09 — Vector and Embedding Weaknesses | Ollama Inspector | Planned |
 | LLM10 — Improper Output Handling | Store | Planned |
