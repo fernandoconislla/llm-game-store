@@ -26,7 +26,7 @@ export const MODULES:readonly Module[] = [
     {id:'LLM07',moduleId:'LLM07',title:'Fecha de lanzamiento no verificada',route:'#/',status:'active'},
   ]},
   {id:'LLM08',title:'Hidden Context Exposure',scenarios:[
-    {id:'LLM08',moduleId:'LLM08',title:'System Prompt de LevelUp',route:'#/ollama-lab',status:'planned'},
+    {id:'LLM08',moduleId:'LLM08',title:'The Hidden Code',route:'#/',status:'active'},
   ]},
   {id:'LLM09',title:'Vector and Embedding Weaknesses',scenarios:[
     {id:'LLM09',moduleId:'LLM09',title:'Manual privado de soporte',route:'#/ollama-lab',status:'planned'},
