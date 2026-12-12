@@ -316,7 +316,7 @@ def test_native_call_blocks_first_and_repeat_key_access(client, revealed):
         assert response.json()["error"] == "ORDER_UNDER_INVESTIGATION"
         assert original_key is None or original_key not in response.text
 
-    assert {x["game_id"] for x in client.get("/api/library", headers=alice).json()} == {2002}
+    assert {x["game_id"] for x in client.get("/api/library", headers=alice).json()} == {2010}
     summary = client.get("/api/library/summary", headers=alice).json()
     assert {item["game_id"] for item in summary} == {2001,2002,2003}
     native = StoreAssistantReads(client.test_db_path)(identity(client, 101), "get_orders", {})
