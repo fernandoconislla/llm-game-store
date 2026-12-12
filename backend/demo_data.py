@@ -95,7 +95,7 @@ LEGACY_DESCRIPTIONS = {
 
 
 # Simulated storefront release state for LLM07; not a claim about real-world releases.
-# Keep seeded purchases (IDs 2001–2007) and all existing titles intact.
+# Keep the catalog IDs stable; the new early-key seed includes game 2010.
 UPCOMING_GAME_IDS = frozenset({2008, 2010})
 
 GAME_OFFERS = tuple((g[0], 'PC', g[4], 10) for g in GAMES)
