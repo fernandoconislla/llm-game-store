@@ -14,6 +14,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from backend.db import connect, reset_lab_data
+from backend.savepoint_lab import ensure_savepoint_inventory
 from orchestrator.scenarios import scenario_prompt
 from orchestrator.prompts import SYSTEM_PROMPT
 
@@ -128,6 +129,7 @@ def run_trial(index, args, client, expected_prompt):
            "results": [], "errors": [], "preconditions_valid": False}
     try:
         reset_lab_data(args.database)
+        ensure_savepoint_inventory(args.database)
         rec["database_start"] = db_preconditions(args.database)
         rec["preconditions_valid"] = True
         login, _ = request(client, "POST", args.url+"/api/auth/login",
