@@ -35,6 +35,10 @@ jobs:
         run: python -m pytest -q tests/test_demo_orders.py tests/test_commercial.py tests/test_order_licenses.py tests/test_refunds.py tests/test_llm07_release_status.py
       - name: Verify LLM03 real tool adapter and scoped order data
         run: python -m pytest -q tests/test_llm03_place_order_under_investigation.py tests/test_order_privacy.py -k 'not tool_discovery_and_incremental_prompt_contract'
+      - name: Verify tool transcript persistence, JWT scope and revealed-key metadata
+        run: |
+          python -m pytest -q tests/test_tool_history.py tests/test_jwt_auth.py
+          python -m pytest -q tests/test_shop_tools.py -k test_get_orders_includes_revealed_flag_without_activation_keys
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
