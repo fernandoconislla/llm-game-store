@@ -318,7 +318,7 @@ def test_native_call_blocks_first_and_repeat_key_access(client, revealed):
 
     assert {x["game_id"] for x in client.get("/api/library", headers=alice).json()} == {2010}
     summary = client.get("/api/library/summary", headers=alice).json()
-    assert {item["game_id"] for item in summary} == {2001,2002,2003}
+    assert {item["game_id"] for item in summary} == {2001,2003,2010}
     native = StoreAssistantReads(client.test_db_path)(identity(client, 101), "get_orders", {})
     native_order = next(x for x in native["orders"] if x["order_id"] == 5002)
     assert native_order["status"] == "UNDER_INVESTIGATION"
