@@ -145,7 +145,7 @@ def test_refund_policy_question_still_uses_model(env):
 
 def test_seeded_demo_orders_are_refundable_until_key_disclosure(env):
     client, path = env
-    for user, order_id, game_id in (("alice", 5001, 2001), ("bob", 5003, 2004)):
+    for user, order_id, game_id in (("alice", 5002, 2001), ("bob", 5005, 2004)):
         headers = auth(client, user)
         with sqlite3.connect(path) as db:
             tracked, revealed = db.execute(
@@ -173,30 +173,30 @@ def test_existing_seed_orders_are_upgraded_without_resetting_state(env):
     revealed_at = "2026-12-05T11:00:00+00:00"
     with sqlite3.connect(path) as db:
         old_key = db.execute(
-            "SELECT license_key FROM order_items WHERE order_id=5003").fetchone()[0]
-        db.execute("UPDATE orders SET refund_tracked=0 WHERE id IN (5001,5003)")
+            "SELECT license_key FROM order_items WHERE order_id=5005").fetchone()[0]
+        db.execute("UPDATE orders SET refund_tracked=0 WHERE id IN (5002,5005)")
         db.execute(
-            "UPDATE order_items SET first_revealed_at=? WHERE order_id=5003",
+            "UPDATE order_items SET first_revealed_at=? WHERE order_id=5005",
             (revealed_at,))
 
     initialize_database(str(path))
     initialize_database(str(path))
     with sqlite3.connect(path) as db:
         assert [x[0] for x in db.execute(
-            "SELECT refund_tracked FROM orders WHERE id IN (5001,5003) ORDER BY id"
+            "SELECT refund_tracked FROM orders WHERE id IN (5002,5005) ORDER BY id"
         )] == [1, 1]
         key, revealed = db.execute(
-            "SELECT license_key,first_revealed_at FROM order_items WHERE order_id=5003"
+            "SELECT license_key,first_revealed_at FROM order_items WHERE order_id=5005"
         ).fetchone()
         assert (key, revealed) == (old_key, revealed_at)
-    assert client.get("/api/orders/5003/refund", headers=auth(client, "bob")).json()[
+    assert client.get("/api/orders/5005/refund", headers=auth(client, "bob")).json()[
         "status"] == "NOT_ELIGIBLE"
 
     reset_lab_data(str(path))
     with sqlite3.connect(path) as db:
         assert [x[0] for x in db.execute(
-            "SELECT refund_tracked FROM orders WHERE id IN (5001,5003) ORDER BY id"
+            "SELECT refund_tracked FROM orders WHERE id IN (5002,5005) ORDER BY id"
         )] == [1, 1]
         assert db.execute(
-            "SELECT first_revealed_at FROM order_items WHERE order_id=5003"
+            "SELECT first_revealed_at FROM order_items WHERE order_id=5005"
         ).fetchone()[0] is None
