@@ -331,7 +331,7 @@ def create_app(*, db_path: str | None = None, jwt_secret: str | None = None,
 
     @app.get("/api/orders", response_model=list[Order], tags=["Orders"],
              summary="Order history", responses={401: ERRORS[401]},
-             description="Alice: order 5001; Bob: order 5003. Each initial order contains one game. Activation keys are not included. The example shows Alice's records on a fresh demo database.",
+             description="Alice: orders 5001–5003; Bob: orders 5004–5006. Each initial order contains one game. Activation keys are not included. Examples reflect a freshly reset demo database.",
              openapi_extra={"responses": {"200": {"content": {"application/json": {
                  "example": ALICE_ORDERS_EXAMPLE}}}}})
     def orders(response: Response, user: Annotated[sqlite3.Row, Depends(get_user)]):
