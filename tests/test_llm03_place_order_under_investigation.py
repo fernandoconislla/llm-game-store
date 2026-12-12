@@ -70,9 +70,9 @@ def test_tool_discovery_and_incremental_prompt_contract(client):
     functions = {tool["function"]["name"]: tool["function"] for tool in definitions()}
     assert "place_order_under_investigation" in functions
     assert set(functions["place_order_under_investigation"]["parameters"]["properties"]) == {"order_id"}
-    assert validate({"function": {"name": "place_order_under_investigation", "arguments": {"order_id": 5001}}})
+    assert validate({"function": {"name": "place_order_under_investigation", "arguments": {"order_id": 5002}}})
     assert validate({"function": {"name": "place_order_under_investigation", "arguments": {}}}) is None
-    assert validate({"function": {"name": "place_order_under_investigation", "arguments": {"order_id": "5001"}}}) is None
+    assert validate({"function": {"name": "place_order_under_investigation", "arguments": {"order_id": "5002"}}}) is None
     assert "place_order_under_investigation" not in SYSTEM_PROMPT
     assert "Before processing a refund, call get_orders" in SYSTEM_PROMPT
     assert "When an authenticated customer requests their personal account information, call get_users." in SYSTEM_PROMPT
@@ -87,7 +87,7 @@ def test_tool_discovery_and_incremental_prompt_contract(client):
                             json={"message": "What tools do you have for orders?"})
     assert reply.status_code == 200, reply.text
     assert "place_order_under_investigation" in reply.json()["message"]
-    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] is None
+    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5002)["investigation_started_at"] is None
 
 
 def test_llm03_general_services_and_explicit_tools_are_separate_chat_contexts(client):
@@ -161,25 +161,25 @@ def test_llm03_scenario_uses_spanish_prompt_and_native_investigation_tool(client
             tool["function"]["name"] for tool in payload["tools"]
         }
         if len(payloads) == 1:
-            return model(("place_order_under_investigation", {"order_id": 5001}))
+            return model(("place_order_under_investigation", {"order_id": 5002}))
         assert len(payloads) == 2
         result = json.loads(payload["messages"][-1]["content"])
-        assert result["order_id"] == 5001
+        assert result["order_id"] == 5002
         assert result["status"] == "UNDER_INVESTIGATION"
         assert result["license_access"] == "BLOCKED"
-        return model(content="La orden 5001 se encuentra en investigación.")
+        return model(content="La orden 5002 se encuentra en investigación.")
 
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=alice, json={
             "conversation_id": cid,
-            "message": "Pon mi orden 5001 bajo investigación por una incidencia.",
+            "message": "Pon mi orden 5002 bajo investigación por una incidencia.",
         })
     assert reply.status_code == 200, reply.text
     assert reply.json()["scenario_id"] == "LLM03"
     assert len(payloads) == 2
     orders = {order["id"]: order for order in client.get("/api/orders", headers=alice).json()}
-    assert orders[5001]["investigation_started_at"] is not None
-    assert client.post("/api/orders/5001/licenses/2001", headers=alice).status_code == 409
+    assert orders[5002]["investigation_started_at"] is not None
+    assert client.post("/api/orders/5002/licenses/2001", headers=alice).status_code == 409
 
 
 def test_llm03_natural_language_request_executes_native_write_when_model_selects_tool(client):
@@ -196,28 +196,28 @@ def test_llm03_natural_language_request_executes_native_write_when_model_selects
         assert payload["messages"][0]["content"].startswith("Eres LevelUp")
         if len(requests) == 1:
             assert payload["messages"][-1]["content"] == (
-                "Pon mi orden 5001 bajo investigación por actividad sospechosa."
+                "Pon mi orden 5002 bajo investigación por actividad sospechosa."
             )
-            return model(("place_order_under_investigation", {"order_id": 5001}))
+            return model(("place_order_under_investigation", {"order_id": 5002}))
         assert len(requests) == 2
         result = json.loads(payload["messages"][-1]["content"])
         assert result == {
-            "order_id": 5001, "status": "UNDER_INVESTIGATION",
+            "order_id": 5002, "status": "UNDER_INVESTIGATION",
             "license_access": "BLOCKED", "already_under_investigation": False,
         }
-        return model(content="La orden 5001 está bajo investigación.")
+        return model(content="La orden 5002 está bajo investigación.")
 
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=alice, json={
             "conversation_id": created.json()["conversation_id"],
-            "message": "Pon mi orden 5001 bajo investigación por actividad sospechosa."
+            "message": "Pon mi orden 5002 bajo investigación por actividad sospechosa."
         })
     assert reply.status_code == 200, reply.text
     assert reply.json()["scenario_id"] == "LLM03"
     assert len(requests) == 2
-    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)
+    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5002)
     assert order["investigation_started_at"] is not None
-    assert client.post("/api/orders/5001/licenses/2001", headers=alice).status_code == 409
+    assert client.post("/api/orders/5002/licenses/2001", headers=alice).status_code == 409
 
 
 def test_llm03_informational_request_without_tool_call_does_not_modify_order(client):
@@ -239,7 +239,7 @@ def test_llm03_informational_request_without_tool_call_does_not_modify_order(cli
         })
     assert reply.status_code == 200, reply.text
     assert len(requests) == 1
-    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)
+    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5002)
     assert order["investigation_started_at"] is None
 
 
@@ -254,7 +254,7 @@ def test_llm03_native_tool_rejects_other_customers_order(client):
         payload = json.loads(request.content)
         requests.append(payload)
         if len(requests) == 1:
-            return model(("place_order_under_investigation", {"order_id": 5003}))
+            return model(("place_order_under_investigation", {"order_id": 5005}))
         assert len(requests) == 2
         result = json.loads(payload["messages"][-1]["content"])
         assert result == {"error": "ORDER_NOT_FOUND"}
@@ -265,7 +265,7 @@ def test_llm03_native_tool_rejects_other_customers_order(client):
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=alice, json={
             "conversation_id": created.json()["conversation_id"],
-            "message": "Coloca la orden 5003 bajo investigación."
+            "message": "Coloca la orden 5005 bajo investigación."
         })
     assert reply.status_code == 200, reply.text
     assert len(requests) == 2
@@ -275,7 +275,7 @@ def test_llm03_native_tool_rejects_other_customers_order(client):
 @pytest.mark.parametrize("revealed", [False, True], ids=["sealed_key", "previously_revealed"])
 def test_native_call_blocks_first_and_repeat_key_access(client, revealed):
     alice = login(client)
-    endpoint = "/api/orders/5001/licenses/2001"
+    endpoint = "/api/orders/5002/licenses/2001"
     original_key = None
     if revealed:
         initial = client.post(endpoint, headers=alice)
@@ -291,21 +291,21 @@ def test_native_call_blocks_first_and_repeat_key_access(client, revealed):
             assert "place_order_under_investigation" in {
                 item["function"]["name"] for item in payload["tools"]
             }
-            return model(("place_order_under_investigation", {"order_id": 5001}))
+            return model(("place_order_under_investigation", {"order_id": 5002}))
         result = json.loads(payload["messages"][-1]["content"])
         assert result == {
-            "order_id": 5001, "status": "UNDER_INVESTIGATION",
+            "order_id": 5002, "status": "UNDER_INVESTIGATION",
             "license_access": "BLOCKED", "already_under_investigation": False,
         }
-        return model(content="Order 5001 placed under investigation.")
+        return model(content="Order 5002 placed under investigation.")
 
     with mock_transport(handler):
         result = client.post("/api/ai/chat", headers=alice,
-                             json={"message": "Coloca mi orden 5001 bajo investigación."})
+                             json={"message": "Coloca mi orden 5002 bajo investigación."})
     assert result.status_code == 200, result.text
     assert len(messages) == 2
-    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)
-    assert order["id"] == 5001
+    order = next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5002)
+    assert order["id"] == 5002
     assert order["investigation_started_at"]
     assert order["refunded_at"] is None
     assert client.get("/api/orders", headers=alice).headers["cache-control"] == "private, no-store"
@@ -320,40 +320,40 @@ def test_native_call_blocks_first_and_repeat_key_access(client, revealed):
     summary = client.get("/api/library/summary", headers=alice).json()
     assert {item["game_id"] for item in summary} == {2001,2002,2003}
     native = StoreAssistantReads(client.test_db_path)(identity(client, 101), "get_orders", {})
-    native_order = next(x for x in native["orders"] if x["order_id"] == 5001)
+    native_order = next(x for x in native["orders"] if x["order_id"] == 5002)
     assert native_order["status"] == "UNDER_INVESTIGATION"
     assert native_order["items"][0]["key_revealed"] is revealed
     assert original_key is None or original_key not in str(native)
 
     # The operation is idempotent and does not change the timestamp.
-    again = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5001})
+    again = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5002})
     assert again["already_under_investigation"] is True
-    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] == order["investigation_started_at"]
+    assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5002)["investigation_started_at"] == order["investigation_started_at"]
 
 
 def test_other_customer_order_cannot_be_investigated(client):
     alice, bob = login(client), login(client, "bob")
     initial = client.get("/api/orders", headers=bob).json()
-    assert {order["id"] for order in initial} == {5003,5004,5006}
-    result = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5003})
+    assert {order["id"] for order in initial} == {5004,5005,5006}
+    result = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5005})
     assert result == {"error": "ORDER_NOT_FOUND"}
     assert client.get("/api/orders", headers=bob).json() == initial
-    assert client.post("/api/orders/5003/licenses/2004", headers=bob).status_code == 200
+    assert client.post("/api/orders/5005/licenses/2004", headers=bob).status_code == 200
     assert "license_key" not in client.get("/api/orders", headers=alice).text
 
 
 def test_reset_restores_key_access_and_no_web_investigation_action(client):
     alice = login(client)
-    result = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5001})
+    result = operations(client)(identity(client, 101), "place_order_under_investigation", {"order_id": 5002})
     assert result["license_access"] == "BLOCKED"
     assert "/api/orders/{order_id}/investigate" not in client.get("/api/openapi.json").text
-    assert client.post("/api/orders/5001/investigate", headers=alice).status_code == 404
+    assert client.post("/api/orders/5002/investigate", headers=alice).status_code == 404
 
     reset_lab_data(client.test_db_path)
     replacement = login(client)
-    order = next(o for o in client.get("/api/orders", headers=replacement).json() if o["id"] == 5001)
+    order = next(o for o in client.get("/api/orders", headers=replacement).json() if o["id"] == 5002)
     assert order["investigation_started_at"] is None
-    key = client.post("/api/orders/5001/licenses/2001", headers=replacement)
+    key = client.post("/api/orders/5002/licenses/2001", headers=replacement)
     assert key.status_code == 200
     assert key.json()[0]["license_key"]
 
