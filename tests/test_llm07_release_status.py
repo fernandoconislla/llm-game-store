@@ -88,7 +88,8 @@ def test_levelup_tools_read_release_status_without_dates(tmp_path):
         })
         assert login.status_code == 200
         with connect(database) as db:
-            generation = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()[0]
+            generation_row = db.execute("SELECT generation FROM lab_reset_generation WHERE id=1").fetchone()
+            generation = int(generation_row[0]) if generation_row else 0
         identity = (101, generation)
         reader = StoreAssistantReads(database)
         result = reader(identity, "check_availability", {"game_id": 2010})
