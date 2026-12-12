@@ -166,7 +166,7 @@ def test_seeded_demo_orders_are_refundable_until_key_disclosure(env):
         assert tally(path, order_id) == 0
 
 
-def test_existing_seed_orders_are_upgraded_without_resetting_state(env):
+def test_existing_orders_keep_state_on_startup_and_reset_restores_seed(env):
     from backend.db import initialize_database, reset_lab_data
 
     client, path = env
@@ -184,7 +184,7 @@ def test_existing_seed_orders_are_upgraded_without_resetting_state(env):
     with sqlite3.connect(path) as db:
         assert [x[0] for x in db.execute(
             "SELECT refund_tracked FROM orders WHERE id IN (5002,5005) ORDER BY id"
-        )] == [1, 1]
+        )] == [0, 0]
         key, revealed = db.execute(
             "SELECT license_key,first_revealed_at FROM order_items WHERE order_id=5005"
         ).fetchone()
