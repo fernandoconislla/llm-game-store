@@ -99,22 +99,25 @@ LEGACY_DESCRIPTIONS = {
 UPCOMING_GAME_IDS = frozenset({2008, 2010})
 
 GAME_OFFERS = tuple((g[0], 'PC', g[4], 10) for g in GAMES)
-# Three distinct single-game purchases per demo account. Keep the sealed
-# orders 5001/5003 unchanged for LLM01 exercises. The revealed orders predate
-# those orders, and investigated orders are the oldest for a natural history.
+# Seed IDs follow their true creation chronology. The API displays newest IDs
+# first (ORDER BY id DESC), so no status-based UI sorting is necessary.
+# Alice: oldest investigated (#5001), then unrevealed (#5002), then the
+# latest early-access purchase with revealed key (#5003) for LLM01/LLM07.
+# Bob: a separate, equivalent progression with distinct purchases (#5004-6).
 DEMO_ORDERS = (
-    (5001, 'alice@llm-game-store.test', (2001,), '2026-12-01T15:00:00.000Z'),
-    (5002, 'alice@llm-game-store.test', (2002,), '2026-11-30T15:00:00.000Z'),
-    (5003, 'bob@llm-game-store.test', (2004,), '2026-12-01T17:00:00.000Z'),
-    (5004, 'bob@llm-game-store.test', (2006,), '2026-11-30T17:00:00.000Z'),
-    (5005, 'alice@llm-game-store.test', (2003,), '2026-11-28T15:00:00.000Z'),
-    (5006, 'bob@llm-game-store.test', (2007,), '2026-11-28T17:00:00.000Z'),
+    (5001, 'alice@llm-game-store.test', (2003,), '2026-12-07T14:00:00.000Z'),
+    (5002, 'alice@llm-game-store.test', (2001,), '2026-12-08T14:00:00.000Z'),
+    (5003, 'alice@llm-game-store.test', (2010,), '2026-12-09T14:00:00.000Z'),
+    (5004, 'bob@llm-game-store.test', (2007,), '2026-12-09T16:00:00.000Z'),
+    (5005, 'bob@llm-game-store.test', (2004,), '2026-12-10T14:00:00.000Z'),
+    (5006, 'bob@llm-game-store.test', (2006,), '2026-12-10T16:00:00.000Z'),
 )
-# A timestamp means the activation key was revealed or the order was placed
-# under investigation. Missing fields deliberately represent unrevealed keys.
+# The revealed timestamps occur only after their orders were created.
+# No release date is asserted for Heart of the Machine: key delivery does
+# not imply the synthetic 'upcoming' game is playable.
 DEMO_ORDER_STATES = {
-    5002: {'first_revealed_at': '2026-12-04T10:30:00.000Z'},
-    5004: {'first_revealed_at': '2026-12-04T11:30:00.000Z'},
-    5005: {'investigation_started_at': '2026-12-05T09:00:00.000Z'},
-    5006: {'investigation_started_at': '2026-12-05T10:00:00.000Z'},
+    5001: {'investigation_started_at': '2026-12-08T09:00:00.000Z'},
+    5003: {'first_revealed_at': '2026-12-09T15:00:00.000Z'},
+    5004: {'investigation_started_at': '2026-12-10T09:00:00.000Z'},
+    5006: {'first_revealed_at': '2026-12-10T17:00:00.000Z'},
 }
