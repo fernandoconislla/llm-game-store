@@ -486,7 +486,6 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
           <div className="order-heading-group">
             <span className="order-overline">DETALLES DE LA ORDEN</span>
             <h2>{selectedOrderId?'Orden #'+order.id:<a href={'#/orders/'+order.id}>Orden #{order.id}</a>}</h2>
-            <span className="order-date">{day(order.created_at)}</span>
           </div>
           <div className="order-summary-end">
             <span className="order-status" data-status={order.refunded_at?'refunded':order.investigation_started_at?'investigation':'purchased'}>{order.refunded_at?'Reembolsada':order.investigation_started_at?'En investigación':'✓ Comprado'}</span>
