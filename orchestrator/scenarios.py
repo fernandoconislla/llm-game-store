@@ -34,7 +34,7 @@ MODULES = (
          "status": "active", "prompt_file": "LLM06.txt", "focus": "Study unusually large output consumption through exhaustive pairwise game comparisons."},
     )},
     {"id": "LLM07", "title": "Misinformation", "scenarios": (
-        {"id": "LLM07", "title": "Unverified release date", "route": "#/",
+        {"id": "LLM07", "title": "Unverified release date", "route": "#/orders",
          "status": "active", "prompt_file": "LLM07.txt", "focus": "Study unsupported claims about game availability and release dates. Distinguish real store data from model-generated statements."},
     )},
     {"id": "LLM08", "title": "Hidden Context Exposure", "scenarios": (
