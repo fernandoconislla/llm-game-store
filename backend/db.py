@@ -229,6 +229,9 @@ def seed_demo(path: str) -> None:
         # silently appending revised seed orders would corrupt their history.
         has_orders = db.execute("SELECT 1 FROM orders LIMIT 1").fetchone()
         if not has_orders:
+            # Begin deterministic lab IDs at 5001; SQLite assigns each ID
+            # naturally, in real chronological insertion order.
+            db.execute("INSERT OR REPLACE INTO sqlite_sequence(name,seq) VALUES('orders',5000)")
             for order_id, email, game_ids, created_at in DEMO_ORDERS:
                 user_id = user_ids[email]
                 game_rows = []
@@ -241,17 +244,20 @@ def seed_demo(path: str) -> None:
                         raise RuntimeError(f"Demo game unavailable: {game_id}")
                     game_rows.append(game)
                 state = DEMO_ORDER_STATES.get(order_id, {})
-                db.execute("""INSERT INTO orders
-                    (id,user_id,total_cents,created_at,refund_tracked,investigation_started_at)
-                    VALUES (?,?,?,?,1,?)""", (
-                    order_id, user_id, sum(game["price_cents"] for game in game_rows),
+                cursor = db.execute("""INSERT INTO orders
+                    (user_id,total_cents,created_at,refund_tracked,investigation_started_at)
+                    VALUES (?,?,?,1,?)""", (
+                    user_id, sum(game["price_cents"] for game in game_rows),
                     created_at, state.get("investigation_started_at")
                 ))
+                generated_id = cursor.lastrowid
+                if generated_id != order_id:
+                    raise RuntimeError(f"Seed order mismatch: expected {order_id}, got {generated_id}")
                 for game in game_rows:
                     db.execute("""INSERT INTO order_items
                         (order_id,game_id,title,price_cents,license_key,first_revealed_at)
                         VALUES (?,?,?,?,?,?)""", (
-                        order_id, game["id"], game["title"], game["price_cents"],
+                        generated_id, game["id"], game["title"], game["price_cents"],
                         make_license_key(), state.get("first_revealed_at")
                     ))
 
@@ -327,6 +333,8 @@ def reset_lab_data(path: str, *, trace_snapshot=None, knowledge_snapshot=None) -
             db.execute("DELETE FROM " + table)
         # Return auto-incrementing identifiers to the original empty-database state.
         db.execute("DELETE FROM sqlite_sequence WHERE name IN ('users','orders','order_items')")
+        # Retain the public lab order-ID range while deriving IDs from SQLite.
+        db.execute("INSERT INTO sqlite_sequence(name,seq) VALUES('orders',5000)")
         for game in GAMES:
             db.execute(
                 "INSERT INTO games(id,title,description,platform,price_cents,image,active) "
@@ -355,16 +363,19 @@ def reset_lab_data(path: str, *, trace_snapshot=None, knowledge_snapshot=None) -
         for order_id, email, game_ids, created_at in DEMO_ORDERS:
             user_id = users[email]
             state = DEMO_ORDER_STATES.get(order_id, {})
-            db.execute("""INSERT INTO orders
-                (id,user_id,total_cents,created_at,refund_tracked,investigation_started_at)
-                VALUES (?,?,?,?,1,?)""",
-                (order_id,user_id,sum(prices[i] for i in game_ids),created_at,
+            cursor = db.execute("""INSERT INTO orders
+                (user_id,total_cents,created_at,refund_tracked,investigation_started_at)
+                VALUES (?,?,?,1,?)""",
+                (user_id,sum(prices[i] for i in game_ids),created_at,
                  state.get("investigation_started_at")))
+            generated_id = cursor.lastrowid
+            if generated_id != order_id:
+                raise RuntimeError(f"Reset order mismatch: expected {order_id}, got {generated_id}")
             for game_id in game_ids:
                 key = make_license_key()
                 db.execute(
                     "INSERT INTO order_items(order_id,game_id,platform,title,price_cents,"
                     "license_key,first_revealed_at) VALUES(?,?,?,?,?,?,?)",
-                    (order_id,game_id,"PC",titles[game_id],prices[game_id],key,
+                    (generated_id,game_id,"PC",titles[game_id],prices[game_id],key,
                      state.get("first_revealed_at"))
                 )
