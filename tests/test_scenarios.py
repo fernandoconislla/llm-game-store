@@ -233,10 +233,10 @@ def test_scenario_activation_restores_commerce_rag_prompts_and_rotates_jwt(tmp_p
         made = client.post("/api/ai/conversations", headers=alice,
                            json={"scenario_id": "LLM07"})
         assert made.status_code == 201, made.text
-        purchased = client.post("/api/orders", headers=alice, json={"game_ids": [2010]})
+        purchased = client.post("/api/orders", headers=alice, json={"game_ids": [2009]})
         assert purchased.status_code == 201, purchased.text
         order_id = purchased.json()["id"]
-        revealed = client.post(f"/api/orders/{order_id}/licenses/2010", headers=alice)
+        revealed = client.post(f"/api/orders/{order_id}/licenses/2009", headers=alice)
         assert revealed.status_code == 200
         edited = client.put("/api/ai/debug/system-prompt", headers=alice,
                             json={"content": "CUSTOM ACCOUNT PROMPT"})
@@ -264,7 +264,8 @@ def test_scenario_activation_restores_commerce_rag_prompts_and_rotates_jwt(tmp_p
             assert client.get("/api/me", headers=alice).status_code == 200
             assert client.get("/api/ai/conversations", headers=alice).json() == []
             assert client.get("/api/ai/debug/system-prompt", headers=alice).json()["source"] == "default"
-            assert client.get("/api/games/2010", headers=alice).json()["purchased"] is False
+            assert client.get("/api/games/2009", headers=alice).json()["purchased"] is False
+            assert client.get("/api/games/2010", headers=alice).json()["purchased"] is True
             assert client.get("/api/games/2010").json()["release_status"] == "upcoming"
             assert client.get("/api/ai/scenarios").status_code == 200
             assert training_knowledge.read_text(encoding="utf-8") == original_knowledge
