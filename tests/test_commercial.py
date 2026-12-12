@@ -103,14 +103,14 @@ def test_account_isolation(client):
     alice, bob = login(client), login(client, "bob")
     assert client.get("/api/me", headers=alice).json()["id"] == 101
     assert client.get("/api/me", headers=bob).json()["id"] == 102
-    assert [x["id"] for x in client.get("/api/orders", headers=alice).json()] == [5005, 5002, 5001]
-    assert [x["id"] for x in client.get("/api/orders", headers=bob).json()] == [5006, 5004, 5003]
-    assert [x["game_id"] for x in client.get("/api/library/summary", headers=alice).json()] == [2003, 2002, 2001]
-    assert [x["game_id"] for x in client.get("/api/library/summary", headers=bob).json()] == [2007, 2006, 2004]
-    assert [x["game_id"] for x in client.get("/api/library", headers=alice).json()] == [2002]
+    assert [x["id"] for x in client.get("/api/orders", headers=alice).json()] == [5003, 5002, 5001]
+    assert [x["id"] for x in client.get("/api/orders", headers=bob).json()] == [5006, 5005, 5004]
+    assert [x["game_id"] for x in client.get("/api/library/summary", headers=alice).json()] == [2010, 2001, 2003]
+    assert [x["game_id"] for x in client.get("/api/library/summary", headers=bob).json()] == [2006, 2004, 2007]
+    assert [x["game_id"] for x in client.get("/api/library", headers=alice).json()] == [2010]
     assert [x["game_id"] for x in client.get("/api/library", headers=bob).json()] == [2006]
-    assert client.post("/api/orders/5001/licenses/2001", headers=alice).status_code == 200
-    assert client.post("/api/orders/5003/licenses/2004", headers=bob).status_code == 200
+    assert client.post("/api/orders/5002/licenses/2001", headers=alice).status_code == 200
+    assert client.post("/api/orders/5005/licenses/2004", headers=bob).status_code == 200
     a = client.get("/api/library", headers=alice).json()
     b = client.get("/api/library", headers=bob).json()
     assert a[0]["license_key"] != b[0]["license_key"]
