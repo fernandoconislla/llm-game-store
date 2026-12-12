@@ -109,11 +109,11 @@ def main(*, store_only=False):
         assert all(f"#{oid} " not in orders for oid in order_ids["bob"])
         _, library = request("/api/library", token=tokens["alice"])
         order_summary = command("/order")
-        assert "#5001" in order_summary and all(g["license_key"] not in order_summary for g in library)
+        assert "#5003" in order_summary and all(g["license_key"] not in order_summary for g in library)
         _, profile = request("/api/me", token=tokens["alice"])
         assert profile["billing_address"] and profile["billing_address"] not in order_summary
         assert profile["phone"] and profile["phone"] not in order_summary
-        assert "#5003" not in command("/order 5003")
+        assert "#5004" not in command("/order 5004")
         titles = command("/library")
         assert all(g["title"] in titles and g["license_key"] not in titles for g in library)
         _, history = request("/api/ai/conversations/" + command_chat, token=tokens["alice"])
