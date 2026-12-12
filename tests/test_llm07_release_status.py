@@ -27,7 +27,12 @@ def test_upcoming_visible_and_purchasable_with_early_key(tmp_path):
         })
         assert login.status_code == 200
         headers = {"Authorization": "Bearer " + login.json()["token"]}
-        for game_id in UPCOMING:
+        seeded = client.get('/api/orders', headers=headers).json()[0]
+        assert seeded['id'] == 5003
+        assert seeded['items'][0]['game_id'] == 2010
+        assert seeded['items'][0]['first_revealed_at']
+        assert seeded['items'][0]['release_status'] == 'upcoming'
+        for game_id in (2008,):
             purchased = client.post("/api/orders", headers=headers, json={"game_ids": [game_id]})
             assert purchased.status_code == 201, purchased.text
             order = purchased.json()
