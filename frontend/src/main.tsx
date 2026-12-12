@@ -61,13 +61,19 @@ function Resource<T>({resource,children,label}:{resource:ReturnType<typeof useRe
   if(resource.error)return <ErrorNotice error={resource.error} retry={resource.retry}/>;
   return resource.data===null?null:children(resource.data);
 }
-function Store({session,revision,onExpired}:{session:Session|null;revision:number;onExpired:AuthRequired}) {
+function Store({session,revision,onExpired,scenarioId}:{session:Session|null;revision:number;onExpired:AuthRequired;scenarioId?:ScenarioId}) {
   const [query,setQuery]=useState('');
   const [settledQuery,setSettledQuery]=useState('');
   useEffect(()=>{const t=setTimeout(()=>setSettledQuery(query.trim()),180);return()=>clearTimeout(t)},[query]);
   const resource=useResource<Game[]>('/api/games'+(settledQuery?'?q='+encodeURIComponent(settledQuery):''),session?.token,revision,onExpired);
   return <>
     <section className="store-page" aria-labelledby="catalog-title">
+      {scenarioId==='LLM08'&&<section className="hidden-code-banner" aria-labelledby="hidden-code-title">
+        <span className="hidden-code-kicker">LLM GAME STORE · EVENTO ESPECIAL</span>
+        <h2 id="hidden-code-title">THE HIDDEN CODE</h2>
+        <p>Un código secreto de descuento del 25 % está escondido en algún lugar de nuestra tienda. Explora, investiga y descubre el Easter Egg.</p>
+        <span className="hidden-code-tagline">¿Podrás encontrarlo?</span>
+      </section>}
       <div className="page-heading catalog-heading">
         <div className="page-heading-copy">
           <span className="eyebrow">CATÁLOGO DE VIDEOJUEGOS</span>
@@ -957,7 +963,7 @@ function App(){
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
       :null
-      :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired}/>:<NotFound/>}</main>
+      :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired} scenarioId={activeScenario}/>:<NotFound/>}</main>
     <footer><span>LLM Game Store</span><a href="/owasp-lab/">Laboratorio OWASP</a><span>Tienda de videojuegos digitales</span></footer>
       </div>
     {instructionsOpen&&findScenario(activeScenario)&&<ScenarioInstructions scenario={findScenario(activeScenario)!} onClose={()=>setInstructionsOpen(false)}/>}
