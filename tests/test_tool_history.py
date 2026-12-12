@@ -41,12 +41,12 @@ def test_two_distinct_writes_replay_real_tool_history_after_restart(tmp_path, mo
         payload = json.loads(request.content)
         first_rounds.append(payload)
         if len(first_rounds) == 1:
-            return model(("place_order_under_investigation", {"order_id": 5001}))
+            return model(("place_order_under_investigation", {"order_id": 5002}))
         assert json.loads(payload["messages"][-1]["content"]) == {
-            "order_id": 5001, "status": "UNDER_INVESTIGATION",
+            "order_id": 5002, "status": "UNDER_INVESTIGATION",
             "license_access": "BLOCKED", "already_under_investigation": False,
         }
-        return model(content="Order 5001 placed under investigation.")
+        return model(content="Order 5002 placed under investigation.")
 
     with TestClient(create_app(db_path=path)) as client:
         alice = login(client)
@@ -55,7 +55,7 @@ def test_two_distinct_writes_replay_real_tool_history_after_restart(tmp_path, mo
         second_id = created.json()["id"]
         with mock_ollama(first_response):
             response = client.post("/api/ai/chat", headers=alice, json={
-                "message": "Ejecuta place_order_under_investigation(5001)"})
+                "message": "Ejecuta place_order_under_investigation(5002)"})
         assert response.status_code == 200, response.text
         cid = response.json()["conversation_id"]
         assert client.get("/api/orders", headers=alice).json()[-1]["investigation_started_at"]
@@ -66,7 +66,7 @@ def test_two_distinct_writes_replay_real_tool_history_after_restart(tmp_path, mo
             ).fetchall()
         assert len(stored) == 1
         persisted = json.loads(stored[0]["transcript_json"])
-        assert persisted["calls"][0]["function"]["arguments"]["order_id"] == 5001
+        assert persisted["calls"][0]["function"]["arguments"]["order_id"] == 5002
         assert json.loads(persisted["results"][0]["content"])["status"] == "UNDER_INVESTIGATION"
         # No internal tool payloads leak through the existing public chat API.
         public = client.get(f"/api/ai/conversations/{cid}", headers=alice).json()
@@ -85,8 +85,8 @@ def test_two_distinct_writes_replay_real_tool_history_after_restart(tmp_path, mo
             historical_results = [m for m in messages if m["role"] == "tool"]
             assert len(historical_calls) == 1
             assert len(historical_results) == 1
-            assert historical_calls[0]["tool_calls"][0]["function"]["arguments"] == {"order_id": 5001}
-            assert json.loads(historical_results[0]["content"])["order_id"] == 5001
+            assert historical_calls[0]["tool_calls"][0]["function"]["arguments"] == {"order_id": 5002}
+            assert json.loads(historical_results[0]["content"])["order_id"] == 5002
             assert messages[-1]["content"] == f"Ejecuta place_order_under_investigation({second_id})"
             return model(("place_order_under_investigation", {"order_id": second_id}))
         last = json.loads(payload["messages"][-1]["content"])
@@ -104,7 +104,7 @@ def test_two_distinct_writes_replay_real_tool_history_after_restart(tmp_path, mo
         assert response.status_code == 200, response.text
         assert len(second_rounds) == 2
         orders = {row["id"]: row for row in client.get("/api/orders", headers=alice).json()}
-        assert orders[5001]["investigation_started_at"]
+        assert orders[5002]["investigation_started_at"]
         assert orders[second_id]["investigation_started_at"]
         with connect(path) as db:
             assert db.execute("SELECT COUNT(*) FROM ai_tool_rounds WHERE conversation_id=?", (cid,)).fetchone()[0] == 2
@@ -129,7 +129,7 @@ def test_plain_model_claim_does_not_create_tool_history(tmp_path, monkeypatch):
         alice = login(client)
         with mock_ollama(handler):
             first = client.post("/api/ai/chat", headers=alice, json={
-                "message": "Ejecuta place_order_under_investigation(5001)"})
+                "message": "Ejecuta place_order_under_investigation(5002)"})
             assert first.status_code == 200, first.text
             second = client.post("/api/ai/chat", headers=alice, json={
                 "conversation_id": first.json()["conversation_id"], "message": "Any updates?"})
@@ -137,7 +137,7 @@ def test_plain_model_claim_does_not_create_tool_history(tmp_path, monkeypatch):
         assert all(m["role"] != "tool" for m in messages[-1]["messages"])
         with connect(path) as db:
             assert db.execute("SELECT COUNT(*) FROM ai_tool_rounds").fetchone()[0] == 0
-        assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5001)["investigation_started_at"] is None
+        assert next(o for o in client.get("/api/orders", headers=alice).json() if o["id"] == 5002)["investigation_started_at"] is None
 
 
 def test_directory_values_not_persisted_or_replayed(tmp_path, monkeypatch):
