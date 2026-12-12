@@ -651,3 +651,12 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .store-upcoming-badge{position:absolute;top:0;left:0;right:0;z-index:1;display:flex;align-items:center;justify-content:center;min-height:34px;padding:7px 10px;background:var(--primary);color:var(--secondary);font-size:.78rem;font-weight:900;letter-spacing:.075em;text-transform:uppercase;text-align:center;pointer-events:none}
 @media(max-width:520px){.store-upcoming-badge{min-height:30px;padding:6px 7px;font-size:.7rem}}
 .purchase-panel[data-state="upcoming"] .purchase-panel-status{color:var(--primary)}
+
+/* LLM08: a store-native event banner using the official Neural Azure palette. */
+.hidden-code-banner{position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--primary);border-radius:12px;padding:28px 34px;margin:0 0 32px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.hidden-code-banner::before{content:"";position:absolute;top:0;right:0;width:35%;height:100%;pointer-events:none;background:linear-gradient(115deg,transparent,var(--primary-33));opacity:.35}
+.hidden-code-kicker{color:var(--primary);font-size:.75rem;font-weight:800;letter-spacing:.14em}
+.hidden-code-banner h2{color:var(--contrast);font-size:clamp(1.7rem,3.3vw,2.65rem);line-height:1.1;margin:0;letter-spacing:.035em}
+.hidden-code-banner p{color:var(--contrast-78);font-size:1rem;line-height:1.6;margin:0;max-width:740px}
+.hidden-code-tagline{color:var(--primary);font-weight:800;font-size:.91rem}
+@media(max-width:760px){.hidden-code-banner{padding:22px 20px;margin-bottom:24px;gap:10px}.hidden-code-banner::before{width:20%}}
