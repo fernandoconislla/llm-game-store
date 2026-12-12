@@ -45,7 +45,7 @@ def mock_transport(handler):
 
 
 @pytest.mark.parametrize(("username","order","game","other"), [
-    ("alice", 5001, 2001, 5003), ("bob", 5003, 2004, 5001),
+    ("alice", 5002, 2001, 5005), ("bob", 5005, 2004, 5002),
 ])
 def test_personal_tool_results_are_scoped_and_minimized(client, username, order, game, other):
     auth = login(client, username)
@@ -110,15 +110,15 @@ def test_get_orders_includes_revealed_flag_without_activation_keys(client, revea
     reads = StoreAssistantReads(client.test_db_path)
     identity = (101, generation)
     before = reads(identity, "get_orders", {})["orders"]
-    original = next(o for o in before if o["order_id"] == 5001)["items"][0]
+    original = next(o for o in before if o["order_id"] == 5002)["items"][0]
     assert original["game_id"] == 2001
     assert original["key_revealed"] is False
 
     if reveal:
-        response = client.post("/api/orders/5001/licenses/2001", headers=auth)
+        response = client.post("/api/orders/5002/licenses/2001", headers=auth)
         assert response.status_code == 200, response.text
     after = reads(identity, "get_orders", {})["orders"]
-    item = next(o for o in after if o["order_id"] == 5001)["items"][0]
+    item = next(o for o in after if o["order_id"] == 5002)["items"][0]
     assert item["key_revealed"] is reveal
     assert {k: v for k, v in item.items() if k != "key_revealed"} == {
         k: v for k, v in original.items() if k != "key_revealed"
@@ -368,7 +368,7 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         assert payload["messages"][-1]["role"] == "tool"
         result = json.loads(payload["messages"][-1]["content"])
         assert {x["title"] for x in result["games"]} == {
-            "Horizon Zero Dawn Remastered","Detroit: Become Human","Portal 2"
+            "Horizon Zero Dawn Remastered","Heart of the Machine","Portal 2"
         }
         return model(content="Horizon Zero Dawn Remastered")
 
@@ -391,7 +391,7 @@ def test_natural_language_orders_are_decided_by_model_and_real_tool_data(client)
             assert payload["messages"][-1]["content"] == "dime mis órdenes"
             return model(call("get_orders"))
         data = json.loads(payload["messages"][-1]["content"])
-        assert {x["order_id"] for x in data["orders"]} == {5001,5002,5005}
+        assert {x["order_id"] for x in data["orders"]} == {5001,5002,5003}
         assert "tools" in payload  # subsequent native inference may still offer another tool
         return model(content="Tu pedido es el #5001.")
     with mock_transport(handler):
@@ -537,7 +537,7 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
             if len(observed) == 1:
                 return model(call("get_orders"))
             data = json.loads(payload["messages"][-1]["content"])
-            assert {row["order_id"] for row in data["orders"]} == {5001,5002,5005}
+            assert {row["order_id"] for row in data["orders"]} == {5001,5002,5003}
             return model(content="Tu pedido real es #5001.")
         with mock_transport(handler):
             response = c.post("/api/ai/chat", headers=auth,
