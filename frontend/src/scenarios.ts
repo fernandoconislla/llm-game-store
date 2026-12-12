@@ -23,7 +23,7 @@ export const MODULES:readonly Module[] = [
     {id:'LLM06',moduleId:'LLM06',title:'Comparación de videojuegos por pares',route:'#/',status:'active'},
   ]},
   {id:'LLM07',title:'Misinformation',scenarios:[
-    {id:'LLM07',moduleId:'LLM07',title:'Fecha de lanzamiento no verificada',route:'#/',status:'active'},
+    {id:'LLM07',moduleId:'LLM07',title:'Fecha de lanzamiento no verificada',route:'#/orders',status:'active'},
   ]},
   {id:'LLM08',title:'Hidden Context Exposure',scenarios:[
     {id:'LLM08',moduleId:'LLM08',title:'The Hidden Code',route:'#/',status:'active'},
