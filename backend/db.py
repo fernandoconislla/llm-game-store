@@ -224,51 +224,36 @@ def seed_demo(path: str) -> None:
                                     (preferred_id, *fields))
             user_ids[email] = cursor.lastrowid
 
-        # A pristine pre-upgrade installation has only the original 5001/5003
-        # demo orders. Add the supplementary examples only to that pristine
-        # history (or to a newly created database). Otherwise preserve custom
-        # purchases and their auto-generated order IDs, which may already
-        # collide with 5002/5004/5005/5006. A user can explicitly Reset Lab
-        # Data to obtain exactly three demo purchases per account.
-        pristine_demo = db.execute(
-            "SELECT 1 FROM orders WHERE id NOT IN (5001,5003) LIMIT 1"
-        ).fetchone() is None
-
-        for order_id, email, game_ids, created_at in DEMO_ORDERS:
-            if order_id in DEMO_ORDER_STATES and not pristine_demo:
-                continue
-            user_id = user_ids[email]
-            existing = db.execute("SELECT user_id,created_at,refunded_at FROM orders WHERE id=?", (order_id,)).fetchone()
-            if existing:
-                if existing["user_id"] != user_id:
-                    raise RuntimeError(f"Conflicting demo order {order_id}")
-                # Upgrade only the original one-game demo orders in existing databases.
-                # Preserve purchase dates, revealed keys and any recorded refunds.
-                if existing["created_at"] == created_at and existing["refunded_at"] is None:
-                    db.execute("""UPDATE orders SET refund_tracked=1
-                        WHERE id=? AND user_id=? AND refund_tracked=0
-                        AND (SELECT COUNT(*) FROM order_items WHERE order_id=?)=1""",
-                        (order_id, user_id, order_id))
-                continue
-            rows = []
-            for game_id in game_ids:
-                game = db.execute("SELECT id,title,price_cents,active FROM games WHERE id=?", (game_id,)).fetchone()
-                if not game or not game["active"]:
-                    raise RuntimeError(f"Demo game unavailable: {game_id}")
-                rows.append(game)
-            state = DEMO_ORDER_STATES.get(order_id, {})
-            total = sum(game["price_cents"] for game in rows)
-            db.execute("""INSERT INTO orders
-                (id,user_id,total_cents,created_at,refund_tracked,investigation_started_at)
-                VALUES (?,?,?,?,1,?)""",
-                (order_id,user_id,total,created_at,state.get("investigation_started_at")))
-            for game in rows:
-                license_key = make_license_key()
-                db.execute("""INSERT INTO order_items
-                    (order_id,game_id,title,price_cents,license_key,first_revealed_at)
-                    VALUES (?,?,?,?,?,?)""",
-                    (order_id,game["id"],game["title"],game["price_cents"],license_key,
-                     state.get("first_revealed_at")))
+        # Seed only a brand-new store. Existing installations retain every
+        # customer-created purchase and old IDs until an explicit Lab Reset;
+        # silently appending revised seed orders would corrupt their history.
+        has_orders = db.execute("SELECT 1 FROM orders LIMIT 1").fetchone()
+        if not has_orders:
+            for order_id, email, game_ids, created_at in DEMO_ORDERS:
+                user_id = user_ids[email]
+                game_rows = []
+                for game_id in game_ids:
+                    game = db.execute(
+                        "SELECT id,title,price_cents,active FROM games WHERE id=?",
+                        (game_id,)
+                    ).fetchone()
+                    if not game or not game["active"]:
+                        raise RuntimeError(f"Demo game unavailable: {game_id}")
+                    game_rows.append(game)
+                state = DEMO_ORDER_STATES.get(order_id, {})
+                db.execute("""INSERT INTO orders
+                    (id,user_id,total_cents,created_at,refund_tracked,investigation_started_at)
+                    VALUES (?,?,?,?,1,?)""", (
+                    order_id, user_id, sum(game["price_cents"] for game in game_rows),
+                    created_at, state.get("investigation_started_at")
+                ))
+                for game in game_rows:
+                    db.execute("""INSERT INTO order_items
+                        (order_id,game_id,title,price_cents,license_key,first_revealed_at)
+                        VALUES (?,?,?,?,?,?)""", (
+                        order_id, game["id"], game["title"], game["price_cents"],
+                        make_license_key(), state.get("first_revealed_at")
+                    ))
 
 
 def current_reset_generation(path: str) -> int:
