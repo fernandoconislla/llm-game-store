@@ -84,8 +84,8 @@ def test_expired_modified_and_absent_jwts_fail_with_401(client):
 
 def test_jwt_subject_scopes_orders_licenses_and_levelup_conversations(client):
     alice, bob = auth(login(client, "alice")), auth(login(client, "bob"))
-    assert client.get("/api/orders/5001/licenses/2001", headers=bob).status_code == 404
-    assert client.get("/api/orders/5003/licenses/2004", headers=alice).status_code == 404
+    assert client.get("/api/orders/5002/licenses/2001", headers=bob).status_code == 404
+    assert client.get("/api/orders/5005/licenses/2004", headers=alice).status_code == 404
     with patch("orchestrator.ollama.OllamaClient.generate", return_value="Demo reply"):
         first = client.post("/api/ai/chat", headers=alice, json={"message": "Hello"})
         assert first.status_code == 200, first.text
