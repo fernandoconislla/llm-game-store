@@ -10,14 +10,14 @@ from backend.db import reset_lab_data, seed_demo
 
 CASES = {
     "alice": {
-        "sealed": (5001, 2001),
-        "revealed": (5002, 2002),
-        "investigation": (5005, 2003),
+        "sealed": (5002, 2001),
+        "revealed": (5003, 2010),
+        "investigation": (5001, 2003),
     },
     "bob": {
-        "sealed": (5003, 2004),
-        "revealed": (5004, 2006),
-        "investigation": (5006, 2007),
+        "sealed": (5005, 2004),
+        "revealed": (5006, 2006),
+        "investigation": (5004, 2007),
     },
 }
 
@@ -61,9 +61,9 @@ def test_three_seeded_purchases_cover_all_key_states(environment, user):
     assert by_id[revealed_id]["investigation_started_at"] is None
     assert by_id[investigation_id]["investigation_started_at"]
     assert by_id[investigation_id]["items"][0]["first_revealed_at"] is None
-    assert (by_id[sealed_id]["created_at"] > by_id[revealed_id]["created_at"]
+    assert (by_id[revealed_id]["created_at"] > by_id[sealed_id]["created_at"]
             > by_id[investigation_id]["created_at"]), (
-        "the investigated demonstration purchase should be the oldest"
+        "IDs and creation chronology must match the natural descending display order"
     )
 
     catalog = client.get("/api/games", headers=headers).json()
@@ -94,9 +94,9 @@ def test_demo_seeding_is_idempotent_and_does_not_reveal_existing_keys(environmen
 def test_reset_restores_three_seed_orders_per_account(environment):
     client, path = environment
     alice = signin(client, "alice")
-    client.post("/api/orders/5001/licenses/2001", headers=alice)
+    client.post("/api/orders/5002/licenses/2001", headers=alice)
     with sqlite3.connect(path) as db:
-        assert db.execute("SELECT first_revealed_at FROM order_items WHERE order_id=5001").fetchone()[0]
+        assert db.execute("SELECT first_revealed_at FROM order_items WHERE order_id=5002").fetchone()[0]
     reset_lab_data(path)
     assert client.get("/api/orders", headers=alice).status_code == 401
     for user, states in CASES.items():
@@ -110,21 +110,36 @@ def test_reset_restores_three_seed_orders_per_account(environment):
 
 def test_upgrade_preserves_user_created_order_ids_without_inserting_extra_seeds(environment):
     _, path = environment
-    # Emulate a database from the earlier two-order seed that already contains
-    # a user-created purchase with an ID reserved by the new demo examples.
+    # Simulate an existing installation with a customer-created order:
+    # startup must never silently insert new examples or change that purchase.
     with sqlite3.connect(path) as db:
-        db.execute("PRAGMA foreign_keys = ON")
-        db.execute("DELETE FROM order_items WHERE order_id IN (5002,5004,5005,5006)")
-        db.execute("DELETE FROM orders WHERE id IN (5002,5004,5005,5006)")
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("DELETE FROM order_items")
+        db.execute("DELETE FROM orders")
         db.execute("""INSERT INTO orders(id,user_id,total_cents,created_at,refund_tracked)
-            VALUES(5004,101,1999,'2026-12-06T12:00:00Z',1)""")
+            VALUES(9000,101,1999,'2026-12-06T12:00:00Z',1)""")
         db.execute("""INSERT INTO order_items(order_id,game_id,title,price_cents,license_key)
-            VALUES(5004,2005,'Mega Man X Legacy Collection',1999,'LGS-HISTORICAL-KEY')""")
+            VALUES(9000,2005,'Mega Man X Legacy Collection',1999,'LGS-HISTORICAL-KEY')""")
         db.commit()
 
     seed_demo(path)
     with sqlite3.connect(path) as db:
-        assert db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 3
+        assert db.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 1
         row = db.execute("""SELECT o.user_id,i.game_id,i.license_key
-            FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=5004""").fetchone()
+            FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=9000""").fetchone()
         assert row == (101,2005,'LGS-HISTORICAL-KEY')
+
+
+def test_seed_ids_and_created_at_match_display_order(environment):
+    client, _ = environment
+    alice, bob = signin(client, "alice"), signin(client, "bob")
+    for headers, expected in ((alice, [5003, 5002, 5001]), (bob, [5006, 5005, 5004])):
+        orders = client.get("/api/orders", headers=headers).json()
+        assert [order["id"] for order in orders] == expected
+        assert [order["created_at"] for order in orders] == sorted(
+            (order["created_at"] for order in orders), reverse=True)
+    top = client.get("/api/orders", headers=alice).json()[0]
+    assert top["items"][0]["game_id"] == 2010
+    assert top["items"][0]["release_status"] == "upcoming"
+    assert top["items"][0]["first_revealed_at"]
+    assert top["investigation_started_at"] is None
