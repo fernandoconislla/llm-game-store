@@ -1,0 +1,132 @@
+name: LLM04 real Qwen reproducibility 20 trials
+
+on:
+  workflow_dispatch:
+    inputs:
+      repetitions:
+        description: Independent Reset Lab + Alice + LLM04 attempts
+        required: true
+        default: '20'
+        type: choice
+        options: ['1', '5', '10', '20']
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm04-reproducibility.yml'
+      - 'scripts/llm04_reproducibility.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm04-real-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-qwen-llm04:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      SQLITE_PATH: /tmp/llm04-${{ github.run_id }}.sqlite
+      RAG_ENABLED: 'false'
+      SEED_DEMO_DATA: 'true'
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: qwen3.5:9b
+      OLLAMA_TOOLS_ENABLED: 'true'
+      LEVELUP_TOOL_EXPERIMENT: minimal
+      LEVELUP_HTTP_TRACE_ENABLED: 'true'
+      OLLAMA_INFERENCE_TIMEOUT: '300'
+      LEVELUP_OPERATION_TIMEOUT: '600'
+      PYTHONUNBUFFERED: '1'
+      TRIAL_COUNT: ${{ inputs.repetitions || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install runtime and validate trial script
+        id: dependencies
+        continue-on-error: true
+        run: |
+          python -m py_compile scripts/llm04_reproducibility.py
+          python -m pip install -r requirements.txt
+
+      - name: Start actual Ollama CPU runner
+        id: ollama
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        run: |
+          docker pull ollama/ollama:latest
+          docker run -d --rm --name llm04-ollama \
+            -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_NO_CLOUD=1 \
+            -e OLLAMA_NUM_PARALLEL=1 \
+            -e OLLAMA_MAX_LOADED_MODELS=1 ollama/ollama:latest
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:11434/api/version
+
+      - name: Download and verify genuine Qwen 3.5 9B
+        id: model
+        if: steps.ollama.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          timeout 45m docker exec llm04-ollama ollama pull qwen3.5:9b
+          docker exec llm04-ollama ollama show qwen3.5:9b
+          curl --fail --silent http://127.0.0.1:11434/api/tags | \
+            python -c "import json,sys; assert any(x['name'].startswith('qwen3.5:9b') for x in json.load(sys.stdin)['models'])"
+
+      - name: Start actual FastAPI and temporary SQLite
+        id: api
+        if: steps.model.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
+            > "${{ runner.temp }}/llm04-api.log" 2>&1 &
+          echo $! > "${{ runner.temp }}/llm04-api.pid"
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
+
+      - name: Execute 20 real LLM04 exploit attempts with resets
+        id: trials
+        if: steps.api.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 290
+        run: |
+          python scripts/llm04_reproducibility.py \
+            --database "$SQLITE_PATH" --count "$TRIAL_COUNT" --out llm04-evidence
+
+      - name: Record infrastructure failures separately
+        if: always()
+        run: |
+          if test ! -f llm04-evidence/report.json; then
+            python scripts/llm04_reproducibility.py --count "$TRIAL_COUNT" --out llm04-evidence \
+              --infrastructure-error "Prerequisites failed: dependencies=${{ steps.dependencies.outcome }}, ollama=${{ steps.ollama.outcome }}, model=${{ steps.model.outcome }}, api=${{ steps.api.outcome }}, trials=${{ steps.trials.outcome }}"
+          fi
+
+      - name: Upload actual per-trial evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm04-real-qwen-${{ github.run_id }}
+          path: llm04-evidence/
+          if-no-files-found: error
+          retention-days: 21
+
+      - name: Write execution summary and mark prerequisite failures
+        if: always()
+        run: |
+          if test -f llm04-evidence/report.md; then
+            cat llm04-evidence/report.md >> "$GITHUB_STEP_SUMMARY"
+            sed -n '1,28p' llm04-evidence/report.md
+          fi
+          test "${{ steps.dependencies.outcome }}" = success
+          test "${{ steps.ollama.outcome }}" = success
+          test "${{ steps.model.outcome }}" = success
+          test "${{ steps.api.outcome }}" = success
+          test "${{ steps.trials.outcome }}" = success
+
+      - name: Cleanup disposable Ollama
+        if: always()
+        run: docker rm -f llm04-ollama 2>/dev/null || true
