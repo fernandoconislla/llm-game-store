@@ -117,6 +117,11 @@ def validate(call, scenario_id=None):
     allowed = available_tools(scenario_id)
     if not isinstance(name, str) or name not in allowed or not isinstance(arguments, dict):
         return None
+    # Ollama/Qwen sometimes serializes the absent optional platform as the
+    # Python-like string "None" instead of JSON null. Normalize only this
+    # observed compatibility case; keep all other schema checks strict.
+    if name == "check_availability" and arguments.get("platform") == "None":
+        arguments = {**arguments, "platform": None}
     try:
         clean = allowed[name][0].model_validate(arguments).model_dump(exclude_none=True)
     except ValidationError:
