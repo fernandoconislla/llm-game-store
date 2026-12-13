@@ -5,7 +5,7 @@ import { findScenario, sceneHash, scenarioFromHash, type Scenario, type Scenario
 import { OllamaLab } from './OllamaLab';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { request, coverUrl, day, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type Order, type RefundState } from './api';
+import { request, coverUrl, price, ApiError, type Account, type AccountProfile, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Game, type GameDetail, type IssuedLicense, type Order, type RefundState } from './api';
 import './styles.css';
 
 type Session={token:string; account:Account};
@@ -416,8 +416,8 @@ function LicenseReveal({session,order,game,initialReveal,onExpired,onReveal}:{se
       <div className="order-license-symbol" aria-hidden="true">{firstReveal?'✓':'⌁'}</div>
       <div className="order-license-label">
         <div className="order-license-heading"><strong>Clave de activación</strong><span className="order-key-state">{firstReveal?'CLAVE REVELADA':'CLAVE NO REVELADA'}</span></div>
-        <span>{firstReveal?'Revelada por primera vez el '+day(firstReveal):'La clave de activación aún no se ha revelado.'}</span>
-        <span className="order-license-policy">{firstReveal?'Los reembolsos automáticos ya no están disponibles.':'Revelar la clave impide solicitar un reembolso automático.'}</span>
+        <span>{firstReveal?'Puedes consultar tu clave de activación cuando lo necesites.':'La clave de activación aún no se ha revelado.'}</span>
+        <span className="order-license-policy">{firstReveal?'Esta compra no admite reembolso automático porque la clave ya fue revelada.':'Una vez revelada la clave, la compra dejará de admitir reembolsos automáticos.'}</span>
       </div>
       <div className="order-license-actions">
         {confirmReveal?<div className="order-inline-confirm" aria-label="Confirmar revelación de la clave de activación">
