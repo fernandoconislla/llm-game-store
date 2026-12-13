@@ -296,6 +296,11 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .order-status{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:7px 11px;border:1px solid var(--primary-33);border-radius:999px;color:var(--primary);background:var(--surface-inset);font-size:.76rem;font-weight:800}
 .order-status[data-status="refunded"]{color:var(--contrast-78);border-color:var(--contrast-33)}
 .order-status[data-status="investigation"]{color:var(--warning);border-color:var(--warning);background:var(--panel)}
+.investigation-alert-icon{width:16px;height:16px;flex:0 0 16px;display:inline-block;vertical-align:middle}
+.order-status[data-status="investigation"]{gap:7px}
+.order-license-unavailable[data-state="investigation"]{display:flex;align-items:flex-start;gap:10px;line-height:1.45}
+.order-license-unavailable[data-state="investigation"] .investigation-alert-icon{margin-top:1px}
+.order-license-unavailable[data-state="investigation"]>span{min-width:0}
 .order-total{display:grid;gap:4px;text-align:right}
 .order-total span{font-size:.7rem;color:var(--contrast-70)}
 .order-total strong{font-size:1.55rem;line-height:1.05;color:var(--contrast)}
