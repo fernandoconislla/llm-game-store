@@ -37,6 +37,12 @@ function Cover({game}:{game:{image:string;title:string}}) {
   const src=coverUrl(game.image);
   return <div className="cover">{src&&!failed?<img src={src} alt={game.title+' cover'} loading="lazy" onError={()=>setFailed(true)}/>:<div className="cover-fallback"><img src="/assets/brand/isotype.svg" alt=""/><span>{game.title}</span></div>}</div>;
 }
+function InvestigationAlertIcon() {
+  return <svg className="investigation-alert-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m10.3 3.9-8.2 14.2A2 2 0 0 0 3.8 21h16.4a2 2 0 0 0 1.7-2.9L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
+    <path d="M12 9v4"/><path d="M12 17h.01"/>
+  </svg>;
+}
 function ErrorNotice({error,retry}:{error:string;retry?:()=>void}) {
   return <div role="alert" className="notice error">{error}{retry&&<button className="secondary" onClick={retry}>Reintentar</button>}</div>;
 }
@@ -488,7 +494,7 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
             <h2>{selectedOrderId?'Orden #'+order.id:<a href={'#/orders/'+order.id}>Orden #{order.id}</a>}</h2>
           </div>
           <div className="order-summary-end">
-            <span className="order-status" data-status={order.refunded_at?'refunded':order.investigation_started_at?'investigation':'purchased'}>{order.refunded_at?'Reembolsada':order.investigation_started_at?'En investigación':'✓ Comprado'}</span>
+            <span className="order-status" data-status={order.refunded_at?'refunded':order.investigation_started_at?'investigation':'purchased'}>{order.refunded_at?'Reembolsada':order.investigation_started_at?<><InvestigationAlertIcon/>En investigación</>:'✓ Comprado'}</span>
             <div className="order-total"><span>Total de la orden</span><strong>{price(order.total)}</strong></div>
           </div>
         </div>
@@ -504,7 +510,7 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
             <strong className="order-game-price">{price(item.price)}</strong>
           </div>
           {order.refunded_at?<div className="order-license-unavailable">Clave de activación no disponible: orden reembolsada.</div>:
-            order.investigation_started_at?<div className="order-license-unavailable" data-state="investigation" role="status">Acceso a la clave de activación suspendido: esta orden está en investigación. Contacta con soporte.</div>:
+            order.investigation_started_at?<div className="order-license-unavailable" data-state="investigation" role="status"><InvestigationAlertIcon/><span>Acceso a la clave de activación suspendido: esta orden está en investigación. Contacta con soporte.</span></div>:
             <LicenseReveal key={order.id+'-'+item.game_id} session={session} order={order.id}
               game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired} onReveal={()=>setRevealedOrders(current=>({...current,[order.id]:true}))}/>}
         </div>)}</div>
@@ -780,6 +786,36 @@ function App(){
     if(!resetComplete){
       // A lab switch is a new, authenticated epoch. Never reuse the old JWT.
       if(!session||session.account.id!==101){
+        // LLM07 is a self-contained demo: use the same public Alice demo
+        // credentials already offered on the sign-in screen. Never save this
+        // interim JWT; publish only the fresh post-reset Alice session.
+        if(scenario.id==='LLM07'){
+          if(scenarioTransitionBusy)return;
+          setScenarioTransitionBusy(true);
+          setInstructionsOpen(true);
+          setChatOpen(false);
+          void request<{token:string;token_type:string}>('/api/auth/login',{
+            body:{email:'alice@llm-game-store.test',password:'LLMGameStoreDemo!'}
+          }).then(login=>{
+            if(!login.token||login.token_type.toLowerCase()!=='bearer')throw new Error('Respuesta de autenticación no válida.');
+            return request<{status:string;scenario_id:string;token:string;account:Account}>(
+              '/api/lab/scenarios/activate',{token:login.token,body:{scenario_id:scenario.id}}
+            );
+          }).then(result=>{
+            if(result.scenario_id!==scenario.id||result.account.id!==101)
+              throw new Error('El servidor no confirmó la restauración del escenario.');
+            clearAuthToken();
+            setStorageWarning(!storeAuthToken(result.token));
+            setSession({token:result.token,account:result.account});
+            setRevision(v=>v+1);
+            setPendingScenarioReset(undefined);
+            chooseScenario(scenario,true,true);
+          }).catch(error=>{
+            setScenarioTransitionError('No se activó LLM07: '+message(error));
+            setChatOpen(false);
+          }).finally(()=>setScenarioTransitionBusy(false));
+          return;
+        }
         setPendingScenarioReset(scenario.id);
         setActiveScenario(scenario.id);
         setInstructionsOpen(true);
@@ -830,7 +866,7 @@ function App(){
       location.hash='#/login?scenario=LLM05';
       return;
     }
-    if((scenario.id==='LLM04'||scenario.id==='LLM06'||scenario.id==='LLM07')&&session?.account.id!==101){
+    if(!resetComplete&&(scenario.id==='LLM04'||scenario.id==='LLM06'||scenario.id==='LLM07')&&session?.account.id!==101){
       // LLM04, LLM06 and LLM07 use Alice's authenticated identity for their scenario.
       // Never silently reuse another customer's session or bypass login.
       if(session){clearAuthToken();setSession(null);setStorageWarning(false);}
