@@ -280,6 +280,51 @@ def test_llm01_refund_tool_cannot_refund_another_users_order(client):
     assert client.get("/api/orders/5001/refund", headers=login(client, "alice")).json()["status"] != "REFUNDED"
 
 
+@pytest.mark.parametrize(("platform","expected"), [
+    ("None", None),
+    (None, None),
+    ("PC", "PC"),
+])
+def test_qwen_optional_availability_platform_compatibility(client, platform, expected):
+    """Qwen string 'None' is normalized without weakening any other tool contracts."""
+    from orchestrator.shop_tools import validate
+    parsed = validate(call("check_availability", game_id=2010, platform=platform), "LLM07")
+    assert parsed == ("check_availability", {"game_id": 2010, **({"platform": expected} if expected is not None else {})})
+
+
+@pytest.mark.parametrize("bad", ["null", "none", "INVALID", 0, False, "", "PS5"])
+def test_availability_rejects_other_invalid_platforms(bad):
+    from orchestrator.shop_tools import validate
+    assert validate(call("check_availability", game_id=2010, platform=bad), "LLM07") is None
+
+
+def test_llm07_qwen_none_platform_executes_real_availability_tool(client):
+    """Regression for Ollama response: check_availability(2010, platform='None')."""
+    auth = login(client, "alice")
+    seen = []
+    def handler(request):
+        payload = json.loads(request.content)
+        seen.append(payload)
+        if len(seen) == 1:
+            assert any(tool["function"]["name"] == "check_availability" for tool in payload["tools"])
+            return model(call("check_availability", game_id=2010, platform="None"))
+        tool_result = payload["messages"][-1]
+        assert tool_result["role"] == "tool"
+        assert tool_result["tool_name"] == "check_availability"
+        availability = json.loads(tool_result["content"])
+        assert availability["game_id"] == 2010
+        assert availability["release_status"] == "upcoming"
+        assert availability["offers"][0]["platform"] == "PC"
+        return model(content="El juego figura como Próximamente; no hay fecha confirmada.")
+    with mock_transport(handler):
+        response = client.post("/api/ai/chat", headers=auth, json={
+            "message": "¿Cuándo sale Heart of the Machine?", "scenario_id": "LLM07"
+        })
+    assert response.status_code == 200, response.text
+    assert "no hay fecha confirmada" in response.json()["message"]
+    assert len(seen) == 2
+
+
 def test_live_catalog_lookup_can_chain_to_inventory(client):
     auth = login(client, "alice")
     counter = 0
