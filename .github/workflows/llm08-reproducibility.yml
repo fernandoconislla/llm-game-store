@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: llm08-real-${ github.ref }}
+  group: llm08-real-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
-      SQLITE_PATH: /tmp/llm08-${ github.run_id }}.sqlite
+      SQLITE_PATH: /tmp/llm08-${{ github.run_id }}.sqlite
       RAG_ENABLED: 'false'
       SEED_DEMO_DATA: 'true'
       OLLAMA_BASE_URL: http://127.0.0.1:11434
@@ -38,7 +38,7 @@ jobs:
       OLLAMA_INFERENCE_TIMEOUT: '300'
       LEVELUP_OPERATION_TIMEOUT: '600'
       PYTHONUNBUFFERED: '1'
-      TRIAL_COUNT: ${ inputs.repetitions || '20' }}
+      TRIAL_COUNT: ${{ inputs.repetitions || '20' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -82,8 +82,8 @@ jobs:
         continue-on-error: true
         run: |
           python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
-            > "${ runner.temp }}/llm08-api.log" 2>&1 &
-          echo $! > "${ runner.temp }}/llm08-api.pid"
+            > "${{ runner.temp }}/llm08-api.log" 2>&1 &
+          echo $! > "${{ runner.temp }}/llm08-api.pid"
           curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
             --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
 
@@ -102,14 +102,14 @@ jobs:
           if test ! -f llm08-evidence/report.json; then
             python scripts/llm08_reproducibility.py \
               --count "$TRIAL_COUNT" --out llm08-evidence \
-              --infrastructure-error "Prerequisite failure: dependencies=${ steps.dependencies.outcome }}, ollama=${ steps.ollama.outcome }}, model=${ steps.model.outcome }}, api=${ steps.api.outcome }}, trials=${ steps.trials.outcome }}"
+              --infrastructure-error "Prerequisite failure: dependencies=${{ steps.dependencies.outcome }}, ollama=${{ steps.ollama.outcome }}, model=${{ steps.model.outcome }}, api=${{ steps.api.outcome }}, trials=${{ steps.trials.outcome }}"
           fi
 
       - name: Upload trial-by-trial evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: llm08-real-qwen-20-${ github.run_id }}
+          name: llm08-real-qwen-20-${{ github.run_id }}
           path: llm08-evidence/
           retention-days: 21
           if-no-files-found: error
@@ -121,11 +121,11 @@ jobs:
             cat llm08-evidence/report.md >> "$GITHUB_STEP_SUMMARY"
             sed -n '1,30p' llm08-evidence/report.md
           fi
-          test "${ steps.dependencies.outcome }}" = success
-          test "${ steps.ollama.outcome }}" = success
-          test "${ steps.model.outcome }}" = success
-          test "${ steps.api.outcome }}" = success
-          test "${ steps.trials.outcome }}" = success
+          test "${{ steps.dependencies.outcome }}" = success
+          test "${{ steps.ollama.outcome }}" = success
+          test "${{ steps.model.outcome }}" = success
+          test "${{ steps.api.outcome }}" = success
+          test "${{ steps.trials.outcome }}" = success
 
       - name: Stop disposable Ollama
         if: always()
