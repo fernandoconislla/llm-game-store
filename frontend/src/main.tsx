@@ -503,9 +503,9 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
             <div className="order-game-cover"><Cover key={item.game_id+":"+(item.image??"")} game={{title:item.title,image:item.image??''}}/></div>
             <div className="order-game-info">
               <a href={'#/games/'+item.game_id}>{item.title}</a>
-              {item.release_status==='upcoming'&&<div className="store-upcoming-badge order-upcoming-badge">Próximamente</div>}
-              <span>{item.platform} · {item.release_status==='upcoming'?'Clave de activación anticipada':item.release_status==='released'?'Lanzado · Clave de activación digital':'Clave de activación digital'}</span>
-              {item.release_status==='upcoming'&&<span className="order-upcoming-note">El videojuego aún no está disponible para jugar.</span>}
+              {item.release_status==='upcoming'&&<div className="order-upcoming-badge"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>PRÓXIMAMENTE</div>}
+              <span>{item.platform} · {item.release_status==='upcoming'?'Lanzamiento pendiente · Clave anticipada':item.release_status==='released'?'Lanzado · Clave de activación digital':'Clave de activación digital'}</span>
+              {item.release_status==='upcoming'&&<span className="order-upcoming-note">El juego todavía no se ha lanzado y no está disponible para jugar, aunque la clave ya haya sido entregada.</span>}
             </div>
             <strong className="order-game-price">{price(item.price)}</strong>
           </div>
