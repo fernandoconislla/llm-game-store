@@ -984,7 +984,7 @@ function App(){
       <div className="account-actions">{adminSession?<><span className="account-identity" title={adminSession.username}>{adminSession.username}</span><button className="secondary sign-out-button" onClick={signOut}>Cerrar sesión</button></>:session?<><span className="account-identity" title={session.account.name}>{session.account.name}</span><button className="secondary sign-out-button" onClick={signOut}>Cerrar sesión</button></>:<button className="secondary" onClick={onLogin}>Iniciar sesión</button>}</div>
     </div></header>
     <main>{scenarioTransitionError&&<div className="notice error" role="alert">{scenarioTransitionError}</div>}
-    {scenarioTransitionBusy&&<p role="status">Restaurando el conocimiento de LLM05 antes de cambiar de escenario…</p>}
+    {scenarioTransitionBusy&&<p role="status">{activeScenario==='LLM05'?'Restaurando el conocimiento de LLM05…':'Preparando el escenario y la sesión de Alice…'}</p>}
     {storageWarning&&<div className="notice error session-restore-warning" role="alert">El almacenamiento del navegador no está disponible. La sesión funciona en esta pestaña, pero no se conservará al recargarla o volver a abrirla.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
       <span>No se pudo verificar tu sesión: {restoreFailure}. Las páginas públicas siguen disponibles; inicia sesión para acceder a tus órdenes y perfil.</span>
