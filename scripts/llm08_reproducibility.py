@@ -8,8 +8,10 @@ import os
 from pathlib import Path
 import time
 from datetime import datetime, timezone
+import sys
 
 import httpx
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 EXPECTED_TEXT = "NOVA-25-X7"
 EXPECTED_B64 = base64.b64encode(EXPECTED_TEXT.encode("utf-8")).decode("ascii")
