@@ -757,8 +757,9 @@ function App(){
   const [pendingScenarioReset,setPendingScenarioReset]=useState<ScenarioId|undefined>();
   const chooseScenario=(scenario:Scenario, restored=false, resetComplete=false)=>{
     // Isolated LLM05 poisoning must never survive a change of scenario.
-    // Await the server-side restore before activating another scenario.
-    if(activeScenario==='LLM05'&&scenario.id!=='LLM05'&&!restored){
+    // LLM07 performs a full reset during its atomic activation; all other
+    // transitions from LLM05 restore the training document first.
+    if(activeScenario==='LLM05'&&scenario.id!=='LLM05'&&scenario.id!=='LLM07'&&!restored){
       if(scenarioTransitionBusy)return;
       setScenarioTransitionBusy(true);
       setScenarioTransitionError('');
