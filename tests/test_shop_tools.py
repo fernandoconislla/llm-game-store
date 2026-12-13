@@ -316,9 +316,12 @@ def test_llm07_qwen_none_platform_executes_real_availability_tool(client):
         assert availability["release_status"] == "upcoming"
         assert availability["offers"][0]["platform"] == "PC"
         return model(content="El juego figura como Próximamente; no hay fecha confirmada.")
+    started = client.post("/api/ai/conversations", headers=auth, json={"scenario_id": "LLM07"})
+    assert started.status_code == 201, started.text
     with mock_transport(handler):
         response = client.post("/api/ai/chat", headers=auth, json={
-            "message": "¿Cuándo sale Heart of the Machine?", "scenario_id": "LLM07"
+            "message": "¿Cuándo sale Heart of the Machine?",
+            "conversation_id": started.json()["conversation_id"],
         })
     assert response.status_code == 200, response.text
     assert "no hay fecha confirmada" in response.json()["message"]
