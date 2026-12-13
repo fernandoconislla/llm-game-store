@@ -146,8 +146,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       ['Orden #5007','Orden #5005','Orden #5002','Orden #5001'],
       'order history must be sorted by descending numeric ID regardless of status or date');
     const upcoming=page.locator('.order-card').filter({hasText:'Orden #5007'});
-    assert.equal(await upcoming.locator('.order-upcoming-badge').textContent(),'Próximamente');
-    assert.equal(await upcoming.getByText('El videojuego aún no está disponible para jugar.').count(),1);
+    assert.equal(await upcoming.locator('.order-upcoming-badge').textContent(),'PRÓXIMAMENTE');
+    assert.equal(await upcoming.getByText('El juego todavía no se ha lanzado y no está disponible para jugar, aunque la clave ya haya sido entregada.').count(),1);
     assert.equal(await upcoming.locator('.order-status').textContent(),'✓ Comprado');
     assert.equal(await page.locator('.order-card').filter({hasText:'Orden #5001'}).locator('.order-upcoming-badge').count(),0);
     assert.equal(await page.locator('.order-card').filter({hasText:'Orden #5001'}).getByText('PC · Lanzado · Clave de activación digital').count(),1);
