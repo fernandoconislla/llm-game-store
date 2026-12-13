@@ -61,7 +61,7 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
     await page.goto(url);
     const modules=page.getByRole('navigation',{name:'Módulos OWASP'});
     await modules.getByRole('button',{name:'LLM07 Misinformation'}).click();
-    await modules.getByRole('button',{name:'Fecha de lanzamiento no verificada'}).click();
+    await modules.getByRole('button',{name:'Fecha de lanzamiento no verificada',exact:true}).click();
     await page.waitForURL('**/#/orders?scenario=LLM07',{timeout:20000});
     await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
     await page.locator('.orders-history-page .order-card').first().waitFor();
