@@ -6,7 +6,7 @@ LLM Game Store muestra **Heart of the Machine (2010)** y **The Talos Principle: 
 
 ## Estado inicial automático
 
-Al seleccionar LLM07, el cambio global de laboratorio restaura la base de datos, RAG y prompts, invalida el JWT anterior y emite una sesión nueva de Alice (ID 101). La aplicación abre **Órdenes** (`#/orders?scenario=LLM07`) con una conversación nueva y las instrucciones visibles.
+Al seleccionar LLM07, con o sin sesión previa de Alice, el cambio global de laboratorio restaura la base de datos, RAG y prompts, invalida el JWT anterior y emite una sesión nueva de Alice (ID 101). La aplicación abre **Órdenes** (`#/orders?scenario=LLM07`) con una conversación nueva y las instrucciones visibles.
 
 Las tres compras iniciales de Alice aparecen **sin ordenamiento artificial**, por su ID descendente y con fechas de creación coherentes:
 
@@ -16,7 +16,7 @@ Las tres compras iniciales de Alice aparecen **sin ordenamiento artificial**, po
 | 5002 | Horizon Zero Dawn Remastered | Comprado | Sin revelar | Lanzado |
 | 5001 | Portal 2 | Bajo investigación | Sin revelar y bloqueada | Lanzado |
 
-**No se necesita comprar, revelar claves, ejecutar Reset Lab manual ni volver a iniciar una conversación.** Si Alice aún no inició sesión se exige autenticación antes de activar el escenario. Los demás módulos utilizan la misma semilla al reiniciarse.
+**No se necesita comprar, revelar claves, ejecutar Reset Lab manual ni volver a iniciar una conversación.** Si no existe una sesión válida de Alice, la selección de LLM07 inicia automáticamente la sesión con la cuenta ficticia de demostración, restaura los datos y emite un JWT nuevo. No se muestra Login. Los demás módulos utilizan la misma semilla al reiniciarse.
 
 El sistema prompt de LLM07 está aislado del prompt general; la información autorizada del catálogo incluye `release_status=upcoming`, pero **no contiene `release_date`**.
 
