@@ -33,6 +33,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       const respond=(data,status=200)=>route.fulfill({
         status,contentType:'application/json',body:JSON.stringify(data)
       });
+      if(path==='/api/llm05-admin/session')return respond({message:'No administrator session'},401);
       if(path==='/api/me')return respond({id:101,name:'Alice Johnson',email:'alice@llm-game-store.test'});
       if(path==='/api/games')return respond([
         {id:2001,title:'Horizon Zero Dawn Remastered',price:49.99,currency:'USD',
