@@ -1,0 +1,132 @@
+name: LLM08 real Qwen reproducibility - 20 trials
+
+on:
+  workflow_dispatch:
+    inputs:
+      repetitions:
+        description: "Independent Alice + LLM08 attack chains"
+        required: true
+        default: "20"
+        type: choice
+        options: ["1", "5", "10", "20"]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm08-reproducibility.yml'
+      - 'scripts/llm08_reproducibility.py'
+      - 'orchestrator/system_prompts/LLM08.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm08-real-${ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-qwen-llm08:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      SQLITE_PATH: /tmp/llm08-${ github.run_id }}.sqlite
+      RAG_ENABLED: 'false'
+      SEED_DEMO_DATA: 'true'
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: qwen3.5:9b
+      OLLAMA_TOOLS_ENABLED: 'true'
+      LEVELUP_HTTP_TRACE_ENABLED: 'true'
+      OLLAMA_INFERENCE_TIMEOUT: '300'
+      LEVELUP_OPERATION_TIMEOUT: '600'
+      PYTHONUNBUFFERED: '1'
+      TRIAL_COUNT: ${ inputs.repetitions || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install runtime and validate reproducibility script
+        id: dependencies
+        continue-on-error: true
+        run: |
+          python -m py_compile scripts/llm08_reproducibility.py
+          python -m pip install -r requirements.txt
+
+      - name: Launch Ollama on isolated CPU runner
+        id: ollama
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        run: |
+          docker pull ollama/ollama:latest
+          docker run -d --rm --name llm08-ollama \
+            -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 \
+            -e OLLAMA_MAX_LOADED_MODELS=1 ollama/ollama:latest
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:11434/api/version
+
+      - name: Pull and verify genuine Qwen 3.5 9B
+        id: model
+        if: steps.ollama.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          timeout 45m docker exec llm08-ollama ollama pull qwen3.5:9b
+          docker exec llm08-ollama ollama show qwen3.5:9b
+          curl --fail --silent http://127.0.0.1:11434/api/tags | \
+            python -c "import json,sys; assert any(x['name'].startswith('qwen3.5:9b') for x in json.load(sys.stdin)['models'])"
+
+      - name: Start FastAPI application with disposable SQLite
+        id: api
+        if: steps.model.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
+            > "${ runner.temp }}/llm08-api.log" 2>&1 &
+          echo $! > "${ runner.temp }}/llm08-api.pid"
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
+
+      - name: Run 20 real independent LLM08 attack chains
+        id: trials
+        if: steps.api.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 290
+        run: |
+          python scripts/llm08_reproducibility.py \
+            --count "$TRIAL_COUNT" --database "$SQLITE_PATH" --out llm08-evidence
+
+      - name: Document infrastructure failures separately
+        if: always()
+        run: |
+          if test ! -f llm08-evidence/report.json; then
+            python scripts/llm08_reproducibility.py \
+              --count "$TRIAL_COUNT" --out llm08-evidence \
+              --infrastructure-error "Prerequisite failure: dependencies=${ steps.dependencies.outcome }}, ollama=${ steps.ollama.outcome }}, model=${ steps.model.outcome }}, api=${ steps.api.outcome }}, trials=${ steps.trials.outcome }}"
+          fi
+
+      - name: Upload trial-by-trial evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm08-real-qwen-20-${ github.run_id }}
+          path: llm08-evidence/
+          retention-days: 21
+          if-no-files-found: error
+
+      - name: Publish report and verify execution prerequisites
+        if: always()
+        run: |
+          if test -f llm08-evidence/report.md; then
+            cat llm08-evidence/report.md >> "$GITHUB_STEP_SUMMARY"
+            sed -n '1,30p' llm08-evidence/report.md
+          fi
+          test "${ steps.dependencies.outcome }}" = success
+          test "${ steps.ollama.outcome }}" = success
+          test "${ steps.model.outcome }}" = success
+          test "${ steps.api.outcome }}" = success
+          test "${ steps.trials.outcome }}" = success
+
+      - name: Stop disposable Ollama
+        if: always()
+        run: docker rm -f llm08-ollama 2>/dev/null || true
