@@ -27,6 +27,9 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
-      - name: Exercise two browser tabs
+      - name: Verify LLM07 automatic sign-in and investigation icons
         working-directory: frontend
-        run: node --test tests/chatTabs.browser.test.mjs tests/scenarios.browser.test.mjs tests/llm07-entry.browser.test.mjs
+        run: node --test tests/llm07-entry.browser.test.mjs
+      - name: Exercise existing multi-tab browser flows
+        working-directory: frontend
+        run: node --test tests/chatTabs.browser.test.mjs tests/scenarios.browser.test.mjs
