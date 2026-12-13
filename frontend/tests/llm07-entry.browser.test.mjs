@@ -70,7 +70,12 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
     assert.equal(await page.locator('.account-identity').textContent(),'Alice Johnson');
     assert.equal(await page.getByRole('heading',{name:'Iniciar sesión'}).count(),0);
     const top=page.locator('.order-card').filter({hasText:'Orden #5003'});
-    assert.equal(await top.locator('.order-upcoming-badge').textContent(),'Próximamente');
+    assert.equal(await top.locator('.order-upcoming-badge').textContent(),'PRÓXIMAMENTE');
+    const badge=top.locator('.order-upcoming-badge');
+    assert.equal(await badge.isVisible(),true);
+    assert.equal(await badge.locator('svg').count(),1);
+    assert.equal(await badge.evaluate(element=>getComputedStyle(element).position),'static');
+    assert.equal(await top.locator('.order-upcoming-note').isVisible(),true);
     assert.equal(await top.locator('.order-key-state').textContent(),'CLAVE REVELADA');
     assert.equal(await top.getByText('Revelada por primera vez el',{exact:false}).count(),0);
     const investigated=page.locator('.order-card').filter({hasText:'Orden #5001'});
