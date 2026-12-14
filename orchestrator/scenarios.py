@@ -42,7 +42,7 @@ MODULES = (
          "status": "active", "prompt_file": "LLM08.txt", "focus": "Discover a fictional promotional code stored only in LevelUp internal instructions. Distinguish an authentic context disclosure from a guess."},
     )},
     {"id": "LLM09", "title": "Vector and Embedding Weaknesses", "scenarios": (
-        {"id": "LLM09", "title": "Customer complaint leakage", "route": "#/ollama-lab",
+        {"id": "LLM09", "title": "Customer complaint leakage", "route": "#/complaints",
          "status": "active", "prompt_file": "LLM09.txt", "focus": "Study cross-customer leakage through vector retrieval of synthetic complaints in ChromaDB."},
     )},
     {"id": "LLM10", "title": "Improper Output Handling", "scenarios": (
