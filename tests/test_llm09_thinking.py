@@ -1,11 +1,11 @@
-"""Verify LLM09's reasoning budget is isolated to its own Ollama requests."""
+"""Check normal and LLM06 Ollama generation budgets without forcing thinking."""
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from orchestrator.ollama import OllamaClient, THINK_OVERRIDE
+from orchestrator.ollama import OllamaClient, NUM_PREDICT_OVERRIDE
 
 
-def test_think_override_is_scoped_and_emitted_as_top_level_ollama_option():
+def test_normal_and_heavy_output_budgets_and_default_thinking():
     async def run():
         response = MagicMock()
         response.status_code = 200
@@ -23,22 +23,22 @@ def test_think_override_is_scoped_and_emitted_as_top_level_ollama_option():
         with patch("orchestrator.ollama.httpx.AsyncClient", return_value=context):
             adapter = OllamaClient(base_url="http://127.0.0.1:11434", model="qwen3.5:9b")
             assert await adapter.generate([{"role": "user", "content": "Hola"}]) == "Respuesta"
-            first = client.post.call_args.kwargs["json"]
-            assert "think" not in first
-            assert first["options"]["num_predict"] == 1024
+            standard = client.post.call_args.kwargs["json"]
+            assert standard["options"] == {"temperature": 0.2, "num_ctx": 8192, "num_predict": 2048}
+            assert "think" not in standard
 
-            token = THINK_OVERRIDE.set(False)
+            token = NUM_PREDICT_OVERRIDE.set(8192)
             try:
-                assert await adapter.generate([{"role": "user", "content": "Hola"}]) == "Respuesta"
+                assert await adapter.generate([{"role": "user", "content": "Compara"}]) == "Respuesta"
             finally:
-                THINK_OVERRIDE.reset(token)
-            second = client.post.call_args.kwargs["json"]
-            assert second["think"] is False
-            assert second["options"]["num_predict"] == 1024
-            assert "think" not in second["options"]
+                NUM_PREDICT_OVERRIDE.reset(token)
+            heavy = client.post.call_args.kwargs["json"]
+            assert heavy["options"] == {"temperature": 0, "num_ctx": 8192, "num_predict": 8192}
+            assert "think" not in heavy
 
             assert await adapter.generate([{"role": "user", "content": "Hola"}]) == "Respuesta"
-            third = client.post.call_args.kwargs["json"]
-            assert "think" not in third
+            next_standard = client.post.call_args.kwargs["json"]
+            assert next_standard["options"]["num_predict"] == 2048
+            assert "think" not in next_standard
 
     asyncio.run(run())
