@@ -106,6 +106,10 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
     assert.equal(await upcomingBadge.textContent(),'PRÓXIMAMENTE');
     assert.equal(await upcomingBadge.locator('svg').count(),1);
     assert.equal(await upcomingBadge.evaluate(element=>getComputedStyle(element).position),'static');
+    assert.equal(await upcomingBadge.evaluate(element=>getComputedStyle(element).display),'flex');
+    const genreBottom=await page.locator('.product-detail-page .game-detail-genre').evaluate(el=>el.getBoundingClientRect().bottom);
+    const badgeTop=await upcomingBadge.evaluate(el=>el.getBoundingClientRect().top);
+    assert.ok(badgeTop>=genreBottom,'Upcoming badge must be below the genre and platform line');
     assert.equal(await page.locator('.purchase-panel-status').textContent(),'✓ Comprado');
     await page.goto(url+'#/games/2001');
     await page.getByRole('heading',{name:'Horizon Zero Dawn Remastered'}).waitFor();
