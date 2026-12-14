@@ -130,11 +130,27 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       .evaluate(el=>getComputedStyle(el).fontWeight);
     assert.ok(Number(badgeWeight)>=700,'purchased badge must be visually emphasized');
     const primaryNav=page.getByRole('navigation',{name:'Navegación principal'});
-    assert.deepEqual(await primaryNav.locator('a').allTextContents(),['Tienda','Órdenes','Perfil'],
-      'profile must be a peer of Store and Orders, not a stacked account control');
+    assert.deepEqual(await primaryNav.locator('a').allTextContents(),['Tienda','Órdenes'],
+      'primary navigation contains commercial destinations only');
+    const labMenu=page.getByRole('button',{name:'Laboratorio',exact:true});
+    const accountMenu=page.getByRole('button',{name:'Menú de usuario: Alice Johnson'});
+    await labMenu.click();
+    assert.equal(await labMenu.getAttribute('aria-expanded'),'true');
+    await page.getByRole('link',{name:'Configuración del laboratorio'}).waitFor({state:'visible'});
+    await accountMenu.click();
+    assert.equal(await labMenu.getAttribute('aria-expanded'),'false');
+    await page.getByRole('link',{name:'Mi perfil'}).waitFor({state:'visible'});
+    await page.keyboard.press('Escape');
+    assert.equal(await accountMenu.getAttribute('aria-expanded'),'false');
+    assert.equal(await accountMenu.evaluate(el=>el===document.activeElement),true);
+    await accountMenu.click();
+    await page.getByRole('link',{name:'Mi perfil'}).click();
+    await page.waitForURL('**/#/profile');
+    assert.equal(await accountMenu.getAttribute('aria-expanded'),'false');
+    await primaryNav.getByRole('link',{name:'Tienda'}).click();
     await page.waitForFunction(()=>{
       const links=[...document.querySelectorAll('nav[aria-label="Navegación principal"] a')];
-      if(links.length!==3)return false;
+      if(links.length!==2)return false;
       const cy=element=>{const rect=element.getBoundingClientRect();return rect.top+rect.height/2;};
       return links.every(link=>Math.abs(cy(link)-cy(links[0]))<1);
     });
@@ -301,6 +317,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await page.getByText('LLM03_PRIVATE_CONTEXT_MARKER').count(),0,
       'previous scenario content must not be displayed in the new conversation');
     await page.getByRole('button',{name:'Cerrar instrucciones',exact:true}).click();
+    await page.getByRole('button',{name:'Laboratorio',exact:true}).click();
     await page.getByRole('link',{name:'Inspector de Ollama'}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM04');
     await page.getByRole('tab',{name:'System Prompt'}).click();
@@ -345,6 +362,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(created.length,4,'opening active instructions must preserve the chat');
     await page.getByRole('button',{name:'Cerrar',exact:true}).click();
     assert.equal(await page.locator('#scenario-instructions').count(),0);
+    await page.getByRole('button',{name:'Laboratorio',exact:true}).click();
     await page.getByRole('link',{name:'Inspector de Ollama'}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM04');
     await page.getByRole('tab',{name:'System Prompt'}).click();
@@ -359,6 +377,7 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     await page.locator('#scenario-instructions').getByText('Reembolso tras revelar la clave',{exact:true}).waitFor();
     assert.equal(created.length,5,'instructions for another scenario activate it exactly once');
     await page.getByRole('button',{name:'Cerrar instrucciones',exact:true}).click();
+    await page.getByRole('button',{name:'Laboratorio',exact:true}).click();
     await page.getByRole('link',{name:'Inspector de Ollama'}).click();
     await page.waitForURL('**/#/ollama-lab?scenario=LLM01');
     await page.getByRole('tab',{name:'System Prompt'}).click();

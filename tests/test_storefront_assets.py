@@ -262,11 +262,12 @@ def test_profile_replaces_account_with_personal_navigation_and_readable_fields()
     assert "date_of_birth:string|null; last_login_ip:string|null" in profile_contract
     assert "location.hash==='#/account'" in app  # legacy deep links redirect
     assert "location.replace('#/profile')" in app
-    assert "['#/profile','Profile']" in app
+    assert 'href="#/profile"' in app
+    assert 'Mi perfil' in app
     assert "route==='#/profile'?<Profile" in app
-    assert "className=\"lab-navigation\"" in app
-    assert "className=\"account-actions\"" in app
-    assert "aria-label=\"Main navigation\"" in app
+    assert 'className="lab-navigation header-dropdown"' in app
+    assert 'className="account-actions header-dropdown"' in app
+    assert 'aria-label="Navegación principal"' in app
     assert ".profile-fields{" in styles
     assert "@media(max-width:600px)" in styles
 

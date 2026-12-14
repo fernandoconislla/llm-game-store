@@ -119,6 +119,7 @@ test('two Chromium tabs share one conversation and replies without polling', {ti
     assert.equal(conversationReads,readBaseline,'idle tabs must not poll conversation history');
     // Signing out of one tab invalidates the shared browser session and
     // unmounts private chat history in its peer, without leaking Alice to guests.
+    await a.getByRole('button',{name:/Menú de usuario:/}).click();
     await a.getByRole('button',{name:'Cerrar sesión'}).click();
     await b.getByText('Modo invitado',{exact:false}).waitFor({timeout:20000});
     assert.equal(await b.locator('.levelup-message').count(),0);

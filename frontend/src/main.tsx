@@ -710,6 +710,22 @@ function App(){
     return()=>controller.abort();
   },[restoreRetry]);
   const [route,setRoute]=useState(pageRoute);
+  const [headerMenu,setHeaderMenu]=useState<'lab'|'account'|null>(null);
+  useEffect(()=>{setHeaderMenu(null);},[route,session?.token,adminSession?.username]);
+  useEffect(()=>{
+    if(!headerMenu)return;
+    const dismiss=(event:PointerEvent)=>{
+      if(!(event.target instanceof Element)||!event.target.closest('[data-header-menu="'+headerMenu+'"]'))setHeaderMenu(null);
+    };
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=='Escape')return;
+      setHeaderMenu(null);
+      document.getElementById('header-'+headerMenu+'-toggle')?.focus();
+    };
+    document.addEventListener('pointerdown',dismiss);
+    document.addEventListener('keydown',escape);
+    return()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',escape);};
+  },[headerMenu]);
   // Match the rail's first row with the storefront header at every viewport.
   // ResizeObserver avoids hardcoded heights and keeps the two separators aligned.
   const scenarioLayoutRef=useRef<HTMLDivElement|null>(null);
@@ -954,6 +970,9 @@ function App(){
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
   const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Tienda'],['#/orders','Órdenes']];
+  const headerIdentity=adminSession?.username??session?.account.name;
+  const headerInitials=headerIdentity?.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0).toUpperCase()).join('')||'U';
+  const inspectorHref='#/ollama-lab'+((activeScenario??activeConversation.scenarioId)?'?scenario='+(activeScenario??activeConversation.scenarioId):'');
   function signedIn(value:Session){
     if((activeScenario==='LLM04'||activeScenario==='LLM07')&&value.account.id!==101){
       clearAuthToken();setSession(null);
@@ -982,11 +1001,29 @@ function App(){
         onToggle={()=>setScenarioMenuOpen(v=>!v)} onSelect={chooseScenario} onInstructions={showInstructions} instructionsOpen={instructionsOpen}/>
       <div className="scenario-workspace" inert={instructionsOpen&&Boolean(findScenario(activeScenario))?true:undefined}>
     <header ref={workspaceHeaderRef}><div className="header-inner">
-      <a href="#/" aria-label="Inicio de LLM Game Store"><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
-      <nav aria-label="Navegación principal">{[...nav,...(session?[['#/profile','Perfil']]:[]),...(adminSession?[['#/knowledge-management','Administración']]:[])].map(([link,label])=><a key={link} href={link} aria-current={route===link||(link==='#/'&&id)?'page':undefined}>{label}</a>)}</nav>
-      <div className="lab-navigation"><a className="lab-nav" href={'#/ollama-lab'+((activeScenario??activeConversation.scenarioId)?'?scenario='+(activeScenario??activeConversation.scenarioId):'')} aria-current={route==='#/ollama-lab'?'page':undefined}>Inspector de Ollama</a>
-      <a className="lab-nav" href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined}>⚙ Configuración del laboratorio</a></div>
-      <div className="account-actions">{adminSession?<><span className="account-identity" title={adminSession.username}>{adminSession.username}</span><button className="secondary sign-out-button" onClick={signOut}>Cerrar sesión</button></>:session?<><span className="account-identity" title={session.account.name}>{session.account.name}</span><button className="secondary sign-out-button" onClick={signOut}>Cerrar sesión</button></>:<button className="secondary" onClick={onLogin}>Iniciar sesión</button>}</div>
+      <a className="header-brand" href="#/" aria-label="Inicio de LLM Game Store" onClick={()=>setHeaderMenu(null)}><img className="logo" src="/assets/brand/logo.svg" alt="LLM Game Store"/></a>
+      <nav aria-label="Navegación principal">{nav.map(([link,label])=><a key={link} href={link} onClick={()=>setHeaderMenu(null)} aria-current={route===link||(link==='#/'&&id)||(link==='#/orders'&&orderDetailId)?'page':undefined}>{label}</a>)}</nav>
+      <div className="header-controls">
+        <div className="lab-navigation header-dropdown" data-header-menu="lab" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setHeaderMenu(current=>current==='lab'?null:current)}}>
+          <button type="button" id="header-lab-toggle" className={'header-menu-toggle'+(['#/ollama-lab','#/lab-settings'].includes(route)?' is-current':'')} aria-expanded={headerMenu==='lab'} aria-controls="header-lab-options" onClick={()=>setHeaderMenu(current=>current==='lab'?null:'lab')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg><span>Laboratorio</span><span className="header-chevron" aria-hidden="true"/>
+          </button>
+          <div className="header-dropdown-panel" id="header-lab-options" hidden={headerMenu!=='lab'}>
+            <a href={inspectorHref} aria-current={route==='#/ollama-lab'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Inspector de Ollama</a>
+            <a href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Configuración del laboratorio</a>
+          </div>
+        </div>
+        <div className="account-actions header-dropdown" data-header-menu="account" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setHeaderMenu(current=>current==='account'?null:current)}}>
+          {headerIdentity?<><button type="button" id="header-account-toggle" className={'header-menu-toggle header-account-toggle'+(['#/profile','#/knowledge-management'].includes(route)?' is-current':'')} aria-label={'Menú de usuario: '+headerIdentity} aria-expanded={headerMenu==='account'} aria-controls="header-account-options" onClick={()=>setHeaderMenu(current=>current==='account'?null:'account')}>
+            <span className="header-avatar" aria-hidden="true">{headerInitials}</span><span className="account-identity" title={headerIdentity}>{headerIdentity}</span><span className="header-chevron" aria-hidden="true"/>
+          </button>
+          <div className="header-dropdown-panel header-account-panel" id="header-account-options" hidden={headerMenu!=='account'}>
+            <span className="header-dropdown-identity">{headerIdentity}</span>
+            {adminSession?<a href="#/knowledge-management" aria-current={route==='#/knowledge-management'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Administración</a>:session?<a href="#/profile" aria-current={route==='#/profile'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Mi perfil</a>:null}
+            <button type="button" className="header-sign-out" onClick={()=>{setHeaderMenu(null);signOut()}}>Cerrar sesión</button>
+          </div></>:<button className="secondary header-login" onClick={()=>{setHeaderMenu(null);onLogin()}}>Iniciar sesión</button>}
+        </div>
+      </div>
     </div></header>
     <main>{scenarioTransitionError&&<div className="notice error" role="alert">{scenarioTransitionError}</div>}
     {scenarioTransitionBusy&&<p role="status">{activeScenario==='LLM05'?'Restaurando el conocimiento de LLM05…':'Preparando el escenario y la sesión de Alice…'}</p>}
