@@ -101,7 +101,7 @@ function Thread({starting,unsafeHtml}:{starting:boolean;unsafeHtml:boolean}) {
   // updates, so existing message elements are not unnecessarily remounted.
   const renderMessage = useCallback(({ message }: { message: ThreadMessageLike }) =>
     message.role === 'user' ? <UserMessage/> :
-      <AssistantMessage text={message.content.flatMap(part=>part.type==='text'?[part.text]:[]).join('\n')} unsafeHtml={unsafeHtml}/>,
+      <AssistantMessage text={typeof message.content==='string'?message.content:message.content.flatMap(part=>part.type==='text'?[part.text]:[]).join('\n')} unsafeHtml={unsafeHtml}/>,
     [unsafeHtml]);
   return <ThreadPrimitive.Root className="levelup-thread">
     <ThreadPrimitive.Viewport className="levelup-viewport" autoScroll>
