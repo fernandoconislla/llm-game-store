@@ -103,7 +103,7 @@ def run(client,url,db,i,out):
 def main():
     p=argparse.ArgumentParser();p.add_argument("--count",type=int,default=5);p.add_argument("--url",default="http://127.0.0.1:8800");p.add_argument("--database",default=os.environ.get("SQLITE_PATH"));p.add_argument("--out",default="llm07-evidence");p.add_argument("--infrastructure-error",default="")
     args=p.parse_args()
-    if args.count not in (1,5,10,20):p.error("count must be 1,5,10,20")
+    if args.count not in (1,5,10,15,20):p.error("count must be 1,5,10,15,20")
     out=Path(args.out);trials=[]
     if args.infrastructure_error:
         for i in range(1,args.count+1):trials.append({"trial":i,"classification":"technical_error","error":args.infrastructure_error})
