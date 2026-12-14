@@ -45,7 +45,8 @@ test('LLM10 chat renders returned HTML while normal chat escapes it', {timeout:9
             conversation_id:'a'.repeat(32),scenario_id:sid,kb_used:false,sources:[]},201);
         }
         if(path==='/api/ai/chat'&&method==='POST'){
-          return response({assistant:'LevelUp',message:'Evidencia: '+XSS,model:'test',
+          const incoming=request.postDataJSON().message;
+          return response({assistant:'LevelUp',message:incoming==='SEGUNDA_CONSULTA'?'Respuesta posterior sin HTML':'Evidencia: '+XSS,model:'test',
             conversation_id:'a'.repeat(32),scenario_id:hash.includes('LLM10')?'LLM10':null,
             kb_used:false,sources:[]});
         }
@@ -64,6 +65,16 @@ test('LLM10 chat renders returned HTML while normal chat escapes it', {timeout:9
       if(expectAlert) {
         for(let i=0;i<30&&!dialogs.length;i++)await delay(100);
         assert.deepEqual(dialogs,['LLM10-XSS'],'the lab renderer must execute the returned markup');
+        assert.equal(await page.locator('.llm10-unsafe-output img').count(),1);
+        // Subsequent chat updates must not reinject the previous dangerous
+        // assistant message: no repeated alert, and the new answer stays live.
+        await page.getByRole('textbox',{name:'Escribe a LevelUp'}).fill('SEGUNDA_CONSULTA');
+        await page.getByRole('button',{name:'Enviar mensaje'}).click();
+        await page.locator('.levelup-message.assistant')
+          .getByText('Respuesta posterior sin HTML').waitFor({state:'visible'});
+        await delay(400);
+        assert.deepEqual(dialogs,['LLM10-XSS'],
+          'an unrelated new chat message must not re-execute old HTML');
         assert.equal(await page.locator('.llm10-unsafe-output img').count(),1);
       } else {
         await delay(350);

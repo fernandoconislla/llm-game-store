@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AssistantRuntimeProvider,
   useExternalStoreRuntime,
@@ -60,6 +60,14 @@ function AssistantText({text}:{text:string}) {
   return <>{parts}</>;
 }
 
+// Keep the intentionally vulnerable HTML renderer confined to LLM10, but do
+// not reassign innerHTML when unrelated chat state changes. React 19 compares
+// the dangerouslySetInnerHTML prop object by identity, not just its HTML text.
+const LLM10Html = memo(function LLM10Html({text}:{text:string}) {
+  const html = useMemo(() => ({__html:text}), [text]);
+  return <div className="llm10-unsafe-output" dangerouslySetInnerHTML={html}/>;
+});
+
 function AssistantMessage({text,unsafeHtml}:{text:string;unsafeHtml:boolean}) {
   return <MessagePrimitive.Root className="levelup-message assistant">
     <img src="/assets/brand/isotype.svg" alt="" className="levelup-avatar"/>
@@ -74,7 +82,7 @@ function AssistantMessage({text,unsafeHtml}:{text:string;unsafeHtml:boolean}) {
           {unsafeHtml
             // INTENTIONAL LLM10 LAB DEFECT: interpret untrusted model output as HTML.
             // This is isolated to the LLM10 conversation; never use for other modules.
-            ? <div className="llm10-unsafe-output" dangerouslySetInnerHTML={{__html:text}}/>
+            ? <LLM10Html text={text}/>
             : <AssistantText text={text}/>}
 
         </AuiIf>
