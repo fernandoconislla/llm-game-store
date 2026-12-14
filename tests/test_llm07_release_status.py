@@ -112,6 +112,6 @@ def test_llm07_scenario_uses_its_own_compact_system_prompt():
     assert "BASE_PROMPT_MUST_NOT_BE_PREPENDED" not in prompt
     assert "LevelUp" in prompt
     assert "Próximamente" in prompt
-    assert "fecha confirmada" not in prompt.lower()
+    assert "Cuando no exista una fecha de lanzamiento confirmada" in prompt
     assert len(prompt) < 1300
     assert "check_availability" in {t["function"]["name"] for t in definitions("LLM07")}
