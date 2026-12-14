@@ -74,6 +74,20 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         combined = APIRouter()
         combined.include_router(router)
 
+        # Customer-facing complaint history. The read API is authorized by JWT,
+        # independently from the deliberately vulnerable LLM09 vector retriever.
+        # The synthetic LLM09 corpus is the sole source of the display data.
+        @combined.get("/api/complaints", tags=["Account"])
+        def list_my_complaints(identity=Depends(auth)):
+            from orchestrator.llm09_complaints import COMPLAINTS
+            customer_id = identity[0]
+            return JSONResponse(
+                content=[{"id": int(case_id), "document": document}
+                         for case_id, owner_id, document in COMPLAINTS
+                         if owner_id == customer_id],
+                headers={"Cache-Control": "private, no-store"},
+            )
+
         @combined.post("/api/lab/scenarios/activate")
         def activate_scenario(data: ScenarioActivation, identity=Depends(auth)):
             """Fresh demo state + new signed Alice token; prior JWT epoch is revoked.
