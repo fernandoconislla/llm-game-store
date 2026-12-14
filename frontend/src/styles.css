@@ -654,7 +654,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 /* Order badges must not inherit the catalogue's absolute-positioned cover ribbon. */
 .order-game-info .order-upcoming-badge,.game-detail-content .detail-upcoming-badge{position:static;inset:auto;z-index:auto;display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;justify-self:start;width:max-content;max-width:100%;min-height:27px;padding:5px 10px;border:1px solid var(--warning);border-radius:6px;background:color-mix(in srgb,var(--warning) 12%,var(--panel));color:var(--warning);font-size:.73rem;font-weight:900;letter-spacing:.045em;line-height:1.2;text-transform:uppercase;white-space:normal}
 .order-game-info .order-upcoming-badge svg,.game-detail-content .detail-upcoming-badge svg{flex:0 0 16px}
-.game-detail-content .detail-upcoming-badge{margin:0 0 12px}
+.game-detail-content .detail-upcoming-badge{display:flex;margin:0 0 12px}
 .order-game-info .order-upcoming-note{display:block;max-width:450px;color:var(--warning);font-size:.79rem;line-height:1.45}
 .store-cover-wrap{position:relative}
 .store-upcoming-badge{position:absolute;top:0;left:0;right:0;z-index:1;display:flex;align-items:center;justify-content:center;min-height:34px;padding:7px 10px;background:var(--primary);color:var(--secondary);font-size:.78rem;font-weight:900;letter-spacing:.075em;text-transform:uppercase;text-align:center;pointer-events:none}
