@@ -526,7 +526,7 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
     }}</Resource>
   </section>;
 }
-type CustomerComplaint={id:number;document:string};
+type CustomerComplaint={id:number;document:string;status:"in_progress"};
 function Complaints({session,revision,onExpired}:{session:Session;revision:number;onExpired:AuthRequired}) {
   const resource=useResource<CustomerComplaint[]>('/api/complaints',session.token,revision,onExpired);
   return <section className="complaints-page" aria-labelledby="complaints-title">
@@ -541,7 +541,7 @@ function Complaints({session,revision,onExpired}:{session:Session;revision:numbe
           <div className="complaint-card-header"><div>
             <span className="eyebrow">RECLAMO #{complaint.id}</span>
             <h2>Solicitud de soporte</h2>
-          </div><span className="complaint-status">En curso</span></div>
+          </div><span className="complaint-status">{complaint.status==="in_progress"?"En curso":"Estado no disponible"}</span></div>
           <h3>Descripción del reclamo</h3>
           <p>{complaint.document}</p>
           <div className="complaint-card-footer">Estamos revisando tu solicitud. Si necesitas información adicional, puedes consultar con nuestro equipo de soporte.</div>
