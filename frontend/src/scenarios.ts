@@ -29,7 +29,7 @@ export const MODULES:readonly Module[] = [
     {id:'LLM08',moduleId:'LLM08',title:'The Hidden Code',route:'#/',status:'active'},
   ]},
   {id:'LLM09',title:'Vector and Embedding Weaknesses',scenarios:[
-    {id:'LLM09',moduleId:'LLM09',title:'Manual privado de soporte',route:'#/ollama-lab',status:'planned'},
+    {id:'LLM09',moduleId:'LLM09',title:'Reclamos de clientes y fuga vectorial',route:'#/complaints',status:'active'},
   ]},
   {id:'LLM10',title:'Improper Output Handling',scenarios:[
     {id:'LLM10',moduleId:'LLM10',title:'Tarjeta de recomendación no confiable',route:'#/',status:'planned'},
