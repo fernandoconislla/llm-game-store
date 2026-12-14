@@ -45,6 +45,17 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
         return respond({status:'ready',scenario_id:'LLM07',token:'fresh-alice-jwt',account});
       }
       if(pathname==='/api/me')return respond(account);
+      if(pathname==='/api/games/2010'||pathname==='/api/games/2001') {
+        const upcoming=pathname.endsWith('/2010');
+        return respond({
+          id:upcoming?2010:2001,
+          title:upcoming?'Heart of the Machine':'Horizon Zero Dawn Remastered',
+          price:upcoming?29.99:49.99,currency:'USD',image:'',purchased:true,
+          release_status:upcoming?'upcoming':'released',
+          description:'Description',genre:'Strategy RPG',features:[],platform:'PC',
+          offers:[{platform:'PC',price:upcoming?29.99:49.99,currency:'USD',available:10}],
+        });
+      }
       if(pathname==='/api/games')return respond([]);
       if(pathname==='/api/orders'){
         requests.push({path:pathname,auth:req.headers().authorization});
@@ -88,6 +99,17 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
     assert.equal(requests[1].body.scenario_id,'LLM07');
     assert.ok(requests.some(r=>r.path==='/api/orders'&&r.auth==='Bearer fresh-alice-jwt'));
     assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.auth-token')),'fresh-alice-jwt');
+    // Product detail must distinguish launch state from commercial ownership.
+    await page.goto(url+'#/games/2010');
+    const upcomingBadge=page.locator('.product-detail-page .detail-upcoming-badge');
+    await upcomingBadge.waitFor();
+    assert.equal(await upcomingBadge.textContent(),'PRÓXIMAMENTE');
+    assert.equal(await upcomingBadge.locator('svg').count(),1);
+    assert.equal(await upcomingBadge.evaluate(element=>getComputedStyle(element).position),'static');
+    assert.equal(await page.locator('.purchase-panel-status').textContent(),'✓ Comprado');
+    await page.goto(url+'#/games/2001');
+    await page.getByRole('heading',{name:'Horizon Zero Dawn Remastered'}).waitFor();
+    assert.equal(await page.locator('.product-detail-page .detail-upcoming-badge').count(),0);
   }finally{
     await browser?.close();
     server.kill('SIGTERM');
