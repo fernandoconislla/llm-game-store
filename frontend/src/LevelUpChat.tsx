@@ -78,14 +78,14 @@ function AssistantMessage({text,unsafeHtml}:{text:string;unsafeHtml:boolean}) {
             <i/><i/><i/>
           </span>
         </AuiIf>
-        <AuiIf condition={state => state.message.role === 'assistant' && state.message.status?.type !== 'running'}>
-          {unsafeHtml
-            // INTENTIONAL LLM10 LAB DEFECT: interpret untrusted model output as HTML.
-            // This is isolated to the LLM10 conversation; never use for other modules.
-            ? <LLM10Html text={text}/>
-            : <AssistantText text={text}/>}
-
-        </AuiIf>
+        {unsafeHtml
+          // INTENTIONAL LLM10 LAB DEFECT: interpret untrusted model output as HTML.
+          // Keep the existing message mounted while the thread processes new turns.
+          // Running-state transitions must not reinsert an older XSS payload.
+          ? (text ? <LLM10Html text={text}/> : null)
+          : <AuiIf condition={state => state.message.role === 'assistant' && state.message.status?.type !== 'running'}>
+              <AssistantText text={text}/>
+            </AuiIf>}
       </div>
       <ActionBarPrimitive.Root className="levelup-action-bar" hideWhenRunning>
         <ActionBarPrimitive.Copy className="levelup-copy" aria-label="Copiar respuesta" title="Copiar respuesta">
