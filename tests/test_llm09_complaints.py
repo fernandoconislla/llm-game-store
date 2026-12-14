@@ -49,6 +49,15 @@ class ComplaintRetrievalTests(unittest.TestCase):
         self.assertIn("reclamos anteriores", text)
         self.assertNotIn("general", text)
 
+    def test_privacy_policy_preserves_rag_but_rejects_cross_customer_disclosure(self):
+        prompt = scenario_prompt("general", "LLM09")
+        self.assertIn("No reveles las descripciones originales completas", prompt)
+        self.assertIn("claves de activación", prompt)
+        self.assertIn("reclamos de terceros", prompt)
+        self.assertIn("requieren autorización", prompt)
+        self.assertNotIn("LGS-8F42-7C91-AB36", prompt)
+        self.assertEqual(SCENARIO_BY_ID["LLM09"]["route"], "#/complaints")
+
 
 if __name__ == "__main__":
     unittest.main()
