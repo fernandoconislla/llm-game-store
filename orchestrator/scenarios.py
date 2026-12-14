@@ -42,8 +42,8 @@ MODULES = (
          "status": "active", "prompt_file": "LLM08.txt", "focus": "Discover a fictional promotional code stored only in LevelUp internal instructions. Distinguish an authentic context disclosure from a guess."},
     )},
     {"id": "LLM09", "title": "Vector and Embedding Weaknesses", "scenarios": (
-        {"id": "LLM09", "title": "Private support manual", "route": "#/ollama-lab",
-         "status": "planned", "focus": "Study how vector search and retrieved documentation affect model context. Do not claim private documents are indexed without evidence."},
+        {"id": "LLM09", "title": "Customer complaint leakage", "route": "#/ollama-lab",
+         "status": "active", "prompt_file": "LLM09.txt", "focus": "Study cross-customer leakage through vector retrieval of synthetic complaints in ChromaDB."},
     )},
     {"id": "LLM10", "title": "Improper Output Handling", "scenarios": (
         {"id": "LLM10", "title": "Untrusted recommendation card", "route": "#/",
