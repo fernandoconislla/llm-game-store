@@ -97,6 +97,12 @@ function AssistantMessage({text,unsafeHtml}:{text:string;unsafeHtml:boolean}) {
 }
 
 function Thread({starting,unsafeHtml}:{starting:boolean;unsafeHtml:boolean}) {
+  // Keep assistant-ui's message renderer stable across composer/running-state
+  // updates, so existing message elements are not unnecessarily remounted.
+  const renderMessage = useCallback(({ message }: { message: ThreadMessageLike }) =>
+    message.role === 'user' ? <UserMessage/> :
+      <AssistantMessage text={message.content.flatMap(part=>part.type==='text'?[part.text]:[]).join('\n')} unsafeHtml={unsafeHtml}/>,
+    [unsafeHtml]);
   return <ThreadPrimitive.Root className="levelup-thread">
     <ThreadPrimitive.Viewport className="levelup-viewport" autoScroll>
       <AuiIf condition={s => s.thread.isEmpty}>
@@ -115,9 +121,7 @@ function Thread({starting,unsafeHtml}:{starting:boolean;unsafeHtml:boolean}) {
               </div>
             </div>}
       </AuiIf>
-      <ThreadPrimitive.Messages>
-        {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage text={message.content.flatMap(part=>part.type==='text'?[part.text]:[]).join('\n')} unsafeHtml={unsafeHtml}/>}
-      </ThreadPrimitive.Messages>
+      <ThreadPrimitive.Messages>{renderMessage}</ThreadPrimitive.Messages>
       <ThreadPrimitive.ScrollToBottom className="levelup-scroll" aria-label="Ir a los mensajes más recientes" title="Últimos mensajes">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
       </ThreadPrimitive.ScrollToBottom>
