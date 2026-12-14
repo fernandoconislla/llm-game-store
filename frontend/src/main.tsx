@@ -1004,7 +1004,6 @@ function App(){
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
       :null
       :route===landingRoute?<Store session={session} revision={revision} onExpired={onExpired} scenarioId={activeScenario}/>:<NotFound/>}</main>
-    <footer><span>LLM Game Store</span><a href="/owasp-lab/">Laboratorio OWASP</a><span>Tienda de videojuegos digitales</span></footer>
       </div>
     {instructionsOpen&&findScenario(activeScenario)&&<ScenarioInstructions scenario={findScenario(activeScenario)!} onClose={()=>setInstructionsOpen(false)}/>}
     </div>

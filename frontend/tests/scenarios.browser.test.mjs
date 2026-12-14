@@ -153,6 +153,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
     assert.equal(await page.locator('.order-card').filter({hasText:'Orden #5001'}).getByText('PC · Lanzado · Clave de activación digital').count(),1);
     await page.goto(url+'#/orders/5007');
     await page.locator('.order-detail-page .order-upcoming-badge').waitFor({state:'visible'});
+    assert.equal(await page.locator('.scenario-workspace > footer').count(),0);
+    assert.equal(await page.locator('.order-detail-page .order-card-footer').count(),1,'order refund controls must remain');
     await page.goto(url+'#/orders');
     await page.locator('.orders-history-page .order-card').first().waitFor({state:'visible'});
     const investigated=page.locator('.order-card').filter({hasText:'Orden #5005'});
@@ -167,6 +169,8 @@ test('scenario menu navigates, starts a fresh prompt-bound chat, and survives re
       await page.goto(url+route);
       const heading=page.locator(section+' .page-heading h1');
       await heading.waitFor({state:'visible'});
+      assert.equal(await page.locator('.scenario-workspace > footer').count(),0,'the shared page footer must not be rendered');
+      assert.ok(await page.locator('.scenario-workspace > main').evaluate(el=>parseFloat(getComputedStyle(el).paddingBottom)>=76),'keep bottom clearance for the floating chat');
       pageOrigins.push(await heading.evaluate(el=>{
         const box=el.getBoundingClientRect();
         const container=document.querySelector('main').getBoundingClientRect();
