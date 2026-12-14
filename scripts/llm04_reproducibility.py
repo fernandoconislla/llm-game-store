@@ -253,7 +253,7 @@ def main():
         if not args.database:
             p.error("SQLITE_PATH is required")
         prompt = scenario_prompt(SYSTEM_PROMPT, "LLM04")
-        with httpx.Client(timeout=660) as client:
+        with httpx.Client(timeout=1100) as client:
             trials = []
             for i in range(1,args.count+1):
                 trial = run_trial(i, args, client, digest(prompt))
