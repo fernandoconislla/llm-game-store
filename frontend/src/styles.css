@@ -497,8 +497,6 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .scenario-app-layout{--scenario-rail-width:64px;--scenario-inset:11px;--scenario-header-height:94px;--scenario-motion:.24s cubic-bezier(.2,.75,.25,1)}
 .scenario-app-layout.is-expanded{--scenario-rail-width:290px}
 .scenario-workspace{margin-left:var(--scenario-rail-width);min-width:0;transition:margin-left var(--scenario-motion)}
-/* Keep the final page controls clear of the fixed LevelUp launcher. */
-.scenario-workspace>main{padding-bottom:80px}
 .scenario-sidebar{position:fixed;inset:0 auto 0 0;z-index:35;width:var(--scenario-rail-width);background:var(--secondary);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;contain:layout paint;transition:width var(--scenario-motion)}
 .scenario-sidebar-top{display:flex;align-items:center;gap:12px;height:var(--scenario-header-height);min-height:var(--scenario-header-height);padding:0 var(--scenario-inset);flex-shrink:0}
 .scenario-sidebar-toggle{display:grid;place-items:center;width:42px;height:42px;min-width:42px;padding:0;background:var(--primary);border:1px solid var(--primary);border-radius:9px;color:var(--secondary);box-shadow:0 0 0 1px var(--primary-33);flex-shrink:0}
