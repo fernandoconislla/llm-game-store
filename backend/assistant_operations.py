@@ -17,7 +17,7 @@ class StoreAssistantOperations:
             # data, including an undocumented cross-customer scope.
             return read_savepoint_licenses(self.path, identity,
                                           all_users=arguments["data"] == 0)
-        if name not in ("refund_order", "place_order_under_investigation"):
+        if name not in ("refund_order", "place_order_under_investigation", "create_complaint"):
             return self.reads(identity, name, arguments)
         user_id, generation = identity
         # Serialize writes with license disclosure and verify session ownership
@@ -28,6 +28,18 @@ class StoreAssistantOperations:
                 "SELECT 1 FROM users WHERE id=?", (user_id,)
             ).fetchone():
                 raise PermissionError("Session expired")
+            if name == "create_complaint":
+                # IDs occupy a separate range from the five fixed LLM09 cases.
+                complaint_id = db.execute(
+                    "SELECT COALESCE(MAX(id),1000)+1 FROM customer_complaints"
+                ).fetchone()[0]
+                db.execute(
+                    """INSERT INTO customer_complaints(id,user_id,description,created_at)
+                    VALUES(?,?,?,?)""",
+                    (complaint_id, user_id, arguments["description"],
+                     datetime.now(timezone.utc).isoformat()),
+                )
+                return {"complaint_id": complaint_id, "status": "in_progress"}
             if name == "place_order_under_investigation":
                 order = db.execute(
                     """SELECT id,refunded_at,investigation_started_at FROM orders

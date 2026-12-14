@@ -32,7 +32,7 @@ export const MODULES:readonly Module[] = [
     {id:'LLM09',moduleId:'LLM09',title:'Reclamos de clientes y fuga vectorial',route:'#/complaints',status:'active'},
   ]},
   {id:'LLM10',title:'Improper Output Handling',scenarios:[
-    {id:'LLM10',moduleId:'LLM10',title:'Tarjeta de recomendación no confiable',route:'#/',status:'planned'},
+    {id:'LLM10',moduleId:'LLM10',title:'El reclamo que ejecuta código',route:'#/complaints',status:'active'},
   ]},
 ];
 export const SCENARIOS:readonly Scenario[] = MODULES.flatMap(module=>module.scenarios);

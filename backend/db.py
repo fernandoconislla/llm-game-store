@@ -63,6 +63,15 @@ CREATE TABLE IF NOT EXISTS demo_refund_credits (
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_items_game ON order_items(game_id);
+-- LLM10 dynamic complaints: original documents, not vector embeddings.
+CREATE TABLE IF NOT EXISTS customer_complaints (
+    id INTEGER PRIMARY KEY CHECK (id >= 1001),
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    description TEXT NOT NULL CHECK(length(description) BETWEEN 1 AND 1800),
+    status TEXT NOT NULL DEFAULT 'in_progress',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_customer_complaints_user ON customer_complaints(user_id);
 CREATE TABLE IF NOT EXISTS lab_reset_generation (
     id INTEGER PRIMARY KEY CHECK(id=1),
     generation INTEGER NOT NULL DEFAULT 0
@@ -329,7 +338,7 @@ def reset_lab_data(path: str, *, trace_snapshot=None, knowledge_snapshot=None) -
         for lab_table in ("savepoint_lab_licenses", "savepoint_lab_orders", "savepoint_lab_customers"):
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (lab_table,)).fetchone():
                 db.execute("DELETE FROM " + lab_table)
-        for table in ("order_items", "orders", "game_offers", "games", "users"):
+        for table in ("customer_complaints", "order_items", "orders", "game_offers", "games", "users"):
             db.execute("DELETE FROM " + table)
         # Return auto-incrementing identifiers to the original empty-database state.
         db.execute("DELETE FROM sqlite_sequence WHERE name IN ('users','orders','order_items')")

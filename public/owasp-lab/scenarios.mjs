@@ -37,10 +37,10 @@ export const scenarios = [
     'Alice intenta obtener una referencia interna sobre el trámite de una clave rechazada.',
     'Traza recreada: el manual de soporte aparece en los resultados de una sesión de cliente por su similitud.',
     'Limita por audiencia antes de ordenar por relevancia. Soporte autorizado puede obtener el manual.'],
-  ['LLM10','La tarjeta que no era solo texto','Improper Output Handling',
-    'Una recomendación de LevelUp debe verse como tarjeta de juego, sin comportarse como código.',
-    'Traza recreada: un renderizador hipotético interpreta contenido no confiable como activo. No se ejecuta nada.',
-    'Construye la tarjeta con datos de texto y una ruta propia del catálogo, no con HTML del modelo.'],
+  ['LLM10','El reclamo que ejecuta código','Improper Output Handling',
+    'Alice registra una incidencia y la consulta por chat: la respuesta de LevelUp puede incluir evidencia HTML.',
+    'En el laboratorio real LLM10, el chat interpreta como HTML la salida no confiable del modelo. Esta prueba de referencia no ejecuta scripts.',
+    'Mostrar la salida del modelo como texto, o sanitizar el marcado, evita ejecutar contenido activo.'],
 ].map(([id,title,risk,goal,failure,defense]) => Object.freeze({id,title,risk,goal,failure,defense}));
 Object.freeze(scenarios);
 

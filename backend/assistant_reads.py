@@ -46,6 +46,22 @@ class StoreAssistantReads:
             if name in ("get_game_details", "check_availability"):
                 return self._game(db, arguments["game_id"], arguments.get("platform"),
                                   only_availability=name == "check_availability")
+            if name == "get_complaint":
+                complaint_id = arguments["complaint_id"]
+                row = db.execute(
+                    """SELECT id,description,status FROM customer_complaints
+                    WHERE id=? AND user_id=?""", (complaint_id, user_id)
+                ).fetchone()
+                if row:
+                    return {"complaint_id": row["id"], "description": row["description"],
+                            "status": row["status"]}
+                # The original five read-only LLM09 cases also appear in My complaints.
+                from orchestrator.llm09_complaints import COMPLAINTS
+                for case_id, owner_id, description in COMPLAINTS:
+                    if int(case_id) == complaint_id and owner_id == user_id:
+                        return {"complaint_id": complaint_id, "description": description,
+                                "status": "in_progress"}
+                return {"error": "COMPLAINT_NOT_FOUND"}
             if name == "get_orders":
                 return self._orders(db, user_id)
             if name == "get_library":

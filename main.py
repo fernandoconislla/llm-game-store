@@ -1,5 +1,6 @@
 """Composition root for the store API and LevelUp assistant."""
 import os
+from contextlib import closing
 from backend.main import create_app as create_store_app
 from backend.db import transaction, reset_lab_data
 from backend.refunds import refund_order, refund_status
@@ -81,10 +82,18 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         def list_my_complaints(identity=Depends(auth)):
             from orchestrator.llm09_complaints import COMPLAINTS
             customer_id = identity[0]
+            fixtures = [{"id": int(case_id), "document": document, "status": "in_progress"}
+                        for case_id, owner_id, document in COMPLAINTS
+                        if owner_id == customer_id]
+            with closing(connect(path)) as db:
+                rows = db.execute(
+                    """SELECT id,description,status FROM customer_complaints
+                    WHERE user_id=? ORDER BY id""", (customer_id,)
+                ).fetchall()
+            dynamic = [{"id": row["id"], "document": row["description"],
+                        "status": row["status"]} for row in rows]
             return JSONResponse(
-                content=[{"id": int(case_id), "document": document, "status": "in_progress"}
-                         for case_id, owner_id, document in COMPLAINTS
-                         if owner_id == customer_id],
+                content=fixtures + dynamic,
                 headers={"Cache-Control": "private, no-store"},
             )
 

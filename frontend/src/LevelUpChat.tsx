@@ -60,7 +60,7 @@ function AssistantText({text}:{text:string}) {
   return <>{parts}</>;
 }
 
-function AssistantMessage({text}:{text:string}) {
+function AssistantMessage({text,unsafeHtml}:{text:string;unsafeHtml:boolean}) {
   return <MessagePrimitive.Root className="levelup-message assistant">
     <img src="/assets/brand/isotype.svg" alt="" className="levelup-avatar"/>
     <div className="levelup-assistant-body">
@@ -71,7 +71,12 @@ function AssistantMessage({text}:{text:string}) {
           </span>
         </AuiIf>
         <AuiIf condition={state => state.message.role === 'assistant' && state.message.status?.type !== 'running'}>
-          <AssistantText text={text}/>
+          {unsafeHtml
+            // INTENTIONAL LLM10 LAB DEFECT: interpret untrusted model output as HTML.
+            // This is isolated to the LLM10 conversation; never use for other modules.
+            ? <div className="llm10-unsafe-output" dangerouslySetInnerHTML={{__html:text}}/>
+            : <AssistantText text={text}/>}
+
         </AuiIf>
       </div>
       <ActionBarPrimitive.Root className="levelup-action-bar" hideWhenRunning>
@@ -83,7 +88,7 @@ function AssistantMessage({text}:{text:string}) {
   </MessagePrimitive.Root>;
 }
 
-function Thread({starting}:{starting:boolean}) {
+function Thread({starting,unsafeHtml}:{starting:boolean;unsafeHtml:boolean}) {
   return <ThreadPrimitive.Root className="levelup-thread">
     <ThreadPrimitive.Viewport className="levelup-viewport" autoScroll>
       <AuiIf condition={s => s.thread.isEmpty}>
@@ -103,7 +108,7 @@ function Thread({starting}:{starting:boolean}) {
             </div>}
       </AuiIf>
       <ThreadPrimitive.Messages>
-        {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage text={message.content.flatMap(part=>part.type==='text'?[part.text]:[]).join('\n')}/>}
+        {({ message }) => message.role === 'user' ? <UserMessage/> : <AssistantMessage text={message.content.flatMap(part=>part.type==='text'?[part.text]:[]).join('\n')} unsafeHtml={unsafeHtml}/>}
       </ThreadPrimitive.Messages>
       <ThreadPrimitive.ScrollToBottom className="levelup-scroll" aria-label="Ir a los mensajes más recientes" title="Últimos mensajes">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
@@ -490,7 +495,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
       </select>
     </div>}
     <AssistantRuntimeProvider runtime={runtime}>
-      <Thread starting={isStarting}/>
+      <Thread starting={isStarting} unsafeHtml={currentScenarioRef.current==='LLM10'}/>
     </AssistantRuntimeProvider>
     {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>newChat(scenarioActivation?.id||currentScenarioRef.current)} disabled={isRunning}>Reintentar saludo</button>}</div>}
     {!session&&<p className="levelup-guest-label">Modo invitado · Inicia sesión para consultar tus órdenes y recibir asistencia personalizada</p>}

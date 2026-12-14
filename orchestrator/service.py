@@ -323,11 +323,11 @@ class LevelUpOrchestrator:
                     result = await run_in_threadpool(self.shop_reads, identity, name, arguments)
                 except PermissionError as exc:
                     raise InferenceError(401, "UNAUTHORIZED", "Inicia sesión para continuar") from exc
-                operation_type = "database_write" if name in ("refund_order", "place_order_under_investigation") else "database_read"
+                operation_type = "database_write" if name in ("refund_order", "place_order_under_investigation", "create_complaint") else "database_read"
                 logger.info("LevelUp completed %s tool: %s", operation_type, name)
                 trace("tool_executed", tool=name, result_type=operation_type)
                 content = encode_result(result, complete=name in (
-                    "get_orders", "savepoint_secure_get_license"))
+                    "get_orders", "get_complaint", "savepoint_secure_get_license"))
                 tool_messages.append({"role": "tool", "tool_name": name, "content": content})
                 # Do not persist third-party personal data from get_users in
                 # conversation history; only the live native tool round sees it.

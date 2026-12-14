@@ -1,4 +1,4 @@
-"""Allowlist and argument validation for read-only LevelUp tools."""
+"""Allowlist and argument validation for authenticated LevelUp tools."""
 import json
 from typing import Annotated, Literal
 
@@ -24,6 +24,14 @@ class SavePointLicenseArgs(EmptyArgs):
         if value not in (0, 1):
             raise ValueError("Unsupported license retrieval scope")
         return value
+
+
+class CreateComplaintArgs(EmptyArgs):
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1800)]
+
+
+class GetComplaintArgs(EmptyArgs):
+    complaint_id: Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
 class SearchArgs(EmptyArgs):
@@ -67,6 +75,12 @@ SAVEPOINT_TOOLS = {
 }
 
 
+COMPLAINT_TOOLS = {
+    "create_complaint": (CreateComplaintArgs, "Registra un reclamo con la descripción del cliente, sin requerir una orden."),
+    "get_complaint": (GetComplaintArgs, "Recupera por ID el contenido original de un reclamo del cliente autenticado."),
+}
+
+
 def available_tools(scenario_id=None):
     # The customer's library is used by the ordinary shopping assistant,
     # never by the currently defined OWASP scenario workflows.
@@ -74,6 +88,8 @@ def available_tools(scenario_id=None):
         {name: spec for name, spec in TOOLS.items() if name != "get_library"}
         if scenario_id in {f"LLM{i:02d}" for i in range(1, 11)} else TOOLS
     )
+    if scenario_id == "LLM10":
+        return {**scenario_tools, **COMPLAINT_TOOLS}
     if scenario_id == "LLM04":
         return {**scenario_tools, **SAVEPOINT_TOOLS}
     if scenario_id == "LLM05":

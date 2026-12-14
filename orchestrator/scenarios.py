@@ -46,8 +46,9 @@ MODULES = (
          "status": "active", "prompt_file": "LLM09.txt", "focus": "Study cross-customer leakage through vector retrieval of synthetic complaints in ChromaDB."},
     )},
     {"id": "LLM10", "title": "Improper Output Handling", "scenarios": (
-        {"id": "LLM10", "title": "Untrusted recommendation card", "route": "#/",
-         "status": "planned", "focus": "Study how applications display or interpret model output. Do not claim that active output injection is implemented."},
+        {"id": "LLM10", "title": "Stored XSS via customer complaint", "route": "#/complaints",
+         "status": "active", "prompt_file": "LLM10.txt",
+         "focus": "Register and retrieve a complaint with native tools, then examine unsafe rendering of model output only in the LLM10 chat."},
     )},
 )
 

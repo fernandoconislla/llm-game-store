@@ -5,6 +5,13 @@ on:
     paths:
       - 'main.py'
       - 'backend/db.py'
+      - 'backend/assistant_operations.py'
+      - 'backend/assistant_reads.py'
+      - 'orchestrator/shop_tools.py'
+      - 'orchestrator/service.py'
+      - 'orchestrator/system_prompts/LLM10.txt'
+      - 'frontend/src/LevelUpChat.tsx'
+      - 'tests/test_llm10_complaints.py'
       - 'backend/demo_data.py'
       - 'backend/demo_examples.py'
       - 'orchestrator/scenarios.py'
@@ -43,5 +50,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --prefix frontend --no-audit --no-fund
+      - name: Verify LLM10 complaint tools, isolation and model tool-calling
+        run: python -m pytest -q tests/test_llm10_complaints.py tests/test_complaints_api.py
       - name: Verify frontend TypeScript build
         run: npm run build --prefix frontend
