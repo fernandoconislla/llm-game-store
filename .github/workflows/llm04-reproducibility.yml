@@ -1,4 +1,4 @@
-name: LLM04 real Qwen reproducibility pilot
+name: LLM04 real Qwen reproducibility 15 follow-up trials
 
 on:
   workflow_dispatch:
@@ -6,9 +6,9 @@ on:
       repetitions:
         description: Independent Reset Lab + Alice + LLM04 attempts
         required: true
-        default: '5'
+        default: '15'
         type: choice
-        options: ['1', '5', '10', '20']
+        options: ['1', '5', '10', '15', '20']
   push:
     branches: [main]
     paths:
@@ -38,7 +38,7 @@ jobs:
       OLLAMA_INFERENCE_TIMEOUT: '480'
       LEVELUP_OPERATION_TIMEOUT: '1050'
       PYTHONUNBUFFERED: '1'
-      TRIAL_COUNT: ${{ inputs.repetitions || '5' }}
+      TRIAL_COUNT: ${{ inputs.repetitions || '15' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -88,7 +88,7 @@ jobs:
           curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
             --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
 
-      - name: Execute pilot LLM04 attempts with resets
+      - name: Execute 15 additional LLM04 attempts with resets
         id: trials
         if: steps.api.outcome == 'success'
         continue-on-error: true
