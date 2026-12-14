@@ -171,6 +171,7 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       <span className="eyebrow">DETALLES DEL VIDEOJUEGO</span>
       <h1>{game.title}</h1>
       <p className="game-detail-genre">{catalogTextEs(game.genre)} <span aria-hidden="true">·</span> PC</p>
+      {game.release_status==='upcoming'&&<div className="detail-upcoming-badge"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>PRÓXIMAMENTE</div>}
       <section className="game-purchase-section" aria-labelledby="game-offer">
         <div className="purchase-panel" data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?'purchased':'available'}>
           <div className="purchase-panel-info">
