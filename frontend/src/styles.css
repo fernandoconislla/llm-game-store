@@ -702,6 +702,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
   .scenario-workspace .header-inner>nav{order:2;width:100%;border-left:0;padding-left:0;gap:20px}
   .scenario-workspace .header-inner>nav>a{min-height:36px;padding-block:6px}
   .header-controls{margin-left:auto}
+  .header-controls .header-dropdown{position:static}
+  .header-controls .header-dropdown-panel{top:calc(100% + 4px);right:12px;min-width:min(220px,calc(100cqw - 24px));max-width:calc(100cqw - 24px)}
   .header-controls .lab-navigation .header-menu-toggle>span:not(.header-chevron){font-size:.76rem}
 }
 @container (max-width:355px){
