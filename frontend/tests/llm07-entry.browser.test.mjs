@@ -73,8 +73,12 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
     const modules=page.getByRole('navigation',{name:'Módulos OWASP'});
     await modules.getByRole('button',{name:'LLM07 Misinformation'}).click();
     await modules.getByRole('button',{name:'Fecha de lanzamiento no verificada',exact:true}).click();
-    await page.waitForURL('**/#/orders?scenario=LLM07',{timeout:20000});
+    await page.waitForURL('**/#/games/2010?scenario=LLM07',{timeout:20000});
     await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
+    await page.getByRole('heading',{name:'Heart of the Machine'}).waitFor();
+    assert.equal(await page.locator('.detail-availability.is-upcoming strong').textContent(),'Próximamente');
+    assert.equal(await page.locator('.purchase-panel-status').textContent(),'✓ Comprado');
+    await page.goto(url+'#/orders');
     await page.locator('.orders-history-page .order-card').first().waitFor();
     assert.deepEqual(await page.locator('.orders-history-page .order-heading-group h2').allTextContents(),
       ['Orden #5003','Orden #5002','Orden #5001']);
@@ -101,9 +105,9 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
     assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.auth-token')),'fresh-alice-jwt');
     // Product detail must distinguish launch state from commercial ownership.
     await page.goto(url+'#/games/2010');
-    const upcomingBadge=page.locator('.product-detail-page .detail-upcoming-badge');
+    const upcomingBadge=page.locator('.product-detail-page .detail-availability.is-upcoming');
     await upcomingBadge.waitFor();
-    assert.equal(await upcomingBadge.textContent(),'PRÓXIMAMENTE');
+    assert.equal(await upcomingBadge.locator('strong').textContent(),'Próximamente');
     assert.equal(await upcomingBadge.locator('svg').count(),1);
     assert.equal(await upcomingBadge.evaluate(element=>getComputedStyle(element).position),'static');
     assert.equal(await upcomingBadge.evaluate(element=>getComputedStyle(element).display),'flex');
@@ -113,7 +117,8 @@ test('LLM07 signs in demo Alice, resets the lab and displays alert icons without
     assert.equal(await page.locator('.purchase-panel-status').textContent(),'✓ Comprado');
     await page.goto(url+'#/games/2001');
     await page.getByRole('heading',{name:'Horizon Zero Dawn Remastered'}).waitFor();
-    assert.equal(await page.locator('.product-detail-page .detail-upcoming-badge').count(),0);
+    assert.equal(await page.locator('.product-detail-page .detail-availability.is-upcoming').count(),0);
+    assert.equal(await page.locator('.product-detail-page .detail-availability.is-released strong').textContent(),'Acceso inmediato');
   }finally{
     await browser?.close();
     server.kill('SIGTERM');
