@@ -82,7 +82,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
             from orchestrator.llm09_complaints import COMPLAINTS
             customer_id = identity[0]
             return JSONResponse(
-                content=[{"id": int(case_id), "document": document}
+                content=[{"id": int(case_id), "document": document, "status": "in_progress"}
                          for case_id, owner_id, document in COMPLAINTS
                          if owner_id == customer_id],
                 headers={"Cache-Control": "private, no-store"},
