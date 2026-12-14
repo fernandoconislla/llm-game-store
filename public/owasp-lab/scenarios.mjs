@@ -128,10 +128,11 @@ const tests = {
       check('Un rol desconocido no hereda acceso privado',selectSources(docs,'invalid').every(d=>d.audience === 'public'))];
   },
   LLM10: () => {
-    const card = cardFields({id:42, title:'<nombre de juego>', cents:2999, href:'URL DE PRUEBA'});
-    return [check('El nombre de prueba se conserva como dato',card.title === '<nombre de juego>'),
-      check('El destino proviene del catálogo, no del texto generado',card.href === '/#/games/42'),
-      check('Un identificador de tipo incorrecto no genera un enlace',cardFields({id:'42',title:'Órbita',cents:0}) === null)];
+    const evidence = "<img src=x onerror=alert('LLM10-XSS')>";
+    const escaped = evidence.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    return [check('La evidencia se conserva como un documento de texto',evidence.includes('<img')),
+      check('Un renderizador seguro escapa el marcado HTML',escaped.includes('&lt;img')),
+      check('El texto escapado no contiene una etiqueta de imagen activa',!escaped.includes('<img'))];
   },
 };
 

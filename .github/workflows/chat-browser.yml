@@ -30,6 +30,9 @@ jobs:
       - name: Verify LLM07 automatic sign-in and investigation icons
         working-directory: frontend
         run: node --test tests/llm07-entry.browser.test.mjs
+      - name: Verify LLM10 unsafe HTML is isolated to its own chat
+        working-directory: frontend
+        run: node --test tests/llm10-output.browser.test.mjs
       - name: Exercise existing multi-tab browser flows
         working-directory: frontend
         run: node --test tests/chatTabs.browser.test.mjs tests/scenarios.browser.test.mjs

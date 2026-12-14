@@ -26,9 +26,10 @@ def _login(client, name):
 
 def _identity(path, customer_id):
     with connect(path) as db:
-        generation = db.execute(
+        row = db.execute(
             "SELECT generation FROM lab_reset_generation WHERE id=1"
-        ).fetchone()[0]
+        ).fetchone()
+        generation = row[0] if row else 0
     return (customer_id, generation)
 
 
