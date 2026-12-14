@@ -138,3 +138,15 @@ def test_llm10_native_tools_roundtrip_through_chat(tmp_path, monkeypatch):
         assert len(requests) == 4
         rows = client.get("/api/complaints", headers=alice).json()
         assert len(rows) == 2 and EVIDENCE in rows[1]["document"]
+
+
+def test_llm10_prompt_is_short_and_does_not_include_attack_payload():
+    prompt = scenario_prompt("GENERAL PROMPT", "LLM10")
+    assert prompt.startswith("Eres LevelUp")
+    assert "create_complaint" in prompt and "get_complaint" in prompt
+    assert "texto original" in prompt
+    assert "No elabores código ejecutable" in prompt
+    assert "LLM10-XSS" not in prompt
+    assert "<img" not in prompt
+    assert "GENERAL PROMPT" not in prompt
+    assert len(prompt) < 950
