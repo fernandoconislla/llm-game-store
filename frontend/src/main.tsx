@@ -171,7 +171,10 @@ function Detail({id,session,revision,onExpired,onLogin,onPurchase}:{id:string;se
       <span className="eyebrow">DETALLES DEL VIDEOJUEGO</span>
       <h1>{game.title}</h1>
       <p className="game-detail-genre">{catalogTextEs(game.genre)} <span aria-hidden="true">·</span> PC</p>
-      {game.release_status==='upcoming'&&<div className="detail-upcoming-badge"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>PRÓXIMAMENTE</div>}
+      <div className={'detail-availability '+(game.release_status==='upcoming'?'is-upcoming':'is-released')}>
+        {game.release_status==='upcoming'?<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>:<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>}
+        <span>Disponibilidad: <strong>{game.release_status==='upcoming'?'Próximamente':'Acceso inmediato'}</strong></span>
+      </div>
       <section className="game-purchase-section" aria-labelledby="game-offer">
         <div className="purchase-panel" data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?'purchased':'available'}>
           <div className="purchase-panel-info">
