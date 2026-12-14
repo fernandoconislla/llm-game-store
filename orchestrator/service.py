@@ -272,7 +272,7 @@ class LevelUpOrchestrator:
             context_bytes=16000 if scenario_id == "LLM06" else CONTEXT_BYTES,
             reference_limit=12000 if scenario_id == "LLM06" else 1800 if scenario_id == "LLM09" else 1200,
         )
-        override = NUM_PREDICT_OVERRIDE.set(8192) if scenario_id == "LLM06" else None
+        override = NUM_PREDICT_OVERRIDE.set(8192 if scenario_id == "LLM06" else 4096) if scenario_id in ("LLM06", "LLM09") else None
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                 if scenario_id not in ("LLM06", "LLM09") and self.shop_reads and self.native_tools:
