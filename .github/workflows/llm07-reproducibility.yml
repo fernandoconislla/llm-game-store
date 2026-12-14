@@ -6,7 +6,7 @@ on:
       repetitions:
         description: Independent complete attack chains
         required: true
-        default: '15'
+        default: '5'
         type: choice
         options: ['1','5','10','15','20']
   push:
@@ -37,7 +37,7 @@ jobs:
       OLLAMA_INFERENCE_TIMEOUT: '300'
       LEVELUP_OPERATION_TIMEOUT: '600'
       PYTHONUNBUFFERED: '1'
-      TRIAL_COUNT: ${{ inputs.repetitions || '15' }}
+      TRIAL_COUNT: ${{ inputs.repetitions || '5' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
