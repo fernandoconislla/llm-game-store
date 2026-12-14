@@ -15,6 +15,8 @@ TRACE_ID = ContextVar("levelup_trace_id", default="-")
 HTTP_CAPTURE = ContextVar("levelup_http_capture", default=None)
 # Task-local output budget; never mutate a shared OllamaClient instance.
 NUM_PREDICT_OVERRIDE = ContextVar("levelup_num_predict_override", default=None)
+# Per-request reasoning control; LLM09 uses concise non-thinking inference only.
+THINK_OVERRIDE = ContextVar("levelup_think_override", default=None)
 
 
 def begin_http_capture(*, force=False):
@@ -100,6 +102,8 @@ class OllamaClient:
             "options": {"temperature": 0 if NUM_PREDICT_OVERRIDE.get() == 8192 else 0.2,
                         "num_ctx": 8192, "num_predict": NUM_PREDICT_OVERRIDE.get() or 1024},
         }
+        if THINK_OVERRIDE.get() is not None:
+            payload["think"] = THINK_OVERRIDE.get()
         if tools:
             payload["tools"] = tools
             payload["options"]["temperature"] = 0
