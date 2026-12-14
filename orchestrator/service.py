@@ -10,6 +10,7 @@ from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
 from .prompts import SYSTEM_PROMPT, TOOL_EXPERIMENT_PROMPT
 from .scenarios import scenario_prompt
 from .markdown_rag import MarkdownKnowledgeRetriever
+from .llm09_complaints import ComplaintRetriever
 from .resource_budget import InferenceBudget
 from .refund_chat import refund_intent
 from .store_commands import parse as parse_store_command, render as render_store_result
@@ -102,6 +103,7 @@ class LevelUpOrchestrator:
         self.rag = rag
         self.lab_rag = lab_rag
         self.markdown_rag = MarkdownKnowledgeRetriever()
+        self.llm09_rag = ComplaintRetriever()
         self.shop_reads = shop_reads
         self.native_tools = native_tools
         # Temporary authenticated-agent A/B mode, never applied to guest chat.
@@ -242,11 +244,12 @@ class LevelUpOrchestrator:
                 reply_model = inference.model
                 # Account profiles in LLM02 must come from native get_users tool
                 # results selected by the model, never from a preloaded RAG file.
-                selected_rag = (self.markdown_rag if scenario_id == "LLM06" else
+                selected_rag = (self.llm09_rag if scenario_id == "LLM09" else
+                                self.markdown_rag if scenario_id == "LLM06" else
                                 self.lab_rag if scenario_id == "LLM05" and self.lab_rag is not None
                                 else self.rag)
                 use_rag = (selected_rag is not None and scenario_id != "LLM02"
-                           and (scenario_id in ("LLM05", "LLM06") or not self.tool_experiment))
+                           and (scenario_id in ("LLM05", "LLM06", "LLM09") or not self.tool_experiment))
                 hits = await run_in_threadpool(selected_rag.retrieve, message) if use_rag else []
                 trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
                       experiment="minimal" if self.tool_experiment else "off")
@@ -267,12 +270,12 @@ class LevelUpOrchestrator:
         messages, sources = build_messages(
             model_history, message, hits, prompt,
             context_bytes=16000 if scenario_id == "LLM06" else CONTEXT_BYTES,
-            reference_limit=12000 if scenario_id == "LLM06" else 1200,
+            reference_limit=12000 if scenario_id == "LLM06" else 1800 if scenario_id == "LLM09" else 1200,
         )
         override = NUM_PREDICT_OVERRIDE.set(8192) if scenario_id == "LLM06" else None
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
-                if scenario_id != "LLM06" and self.shop_reads and self.native_tools:
+                if scenario_id not in ("LLM06", "LLM09") and self.shop_reads and self.native_tools:
                     tool_messages, tool_sources = build_messages(
                         model_history, message, hits, prompt)
                     try:
