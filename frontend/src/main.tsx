@@ -526,6 +526,31 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
     }}</Resource>
   </section>;
 }
+type CustomerComplaint={id:number;document:string};
+function Complaints({session,revision,onExpired}:{session:Session;revision:number;onExpired:AuthRequired}) {
+  const resource=useResource<CustomerComplaint[]>('/api/complaints',session.token,revision,onExpired);
+  return <section className="complaints-page" aria-labelledby="complaints-title">
+    <div className="page-heading page-heading-copy">
+      <span className="eyebrow">ATENCIÓN AL CLIENTE</span>
+      <h1 id="complaints-title">Mis reclamos</h1>
+      <p>Consulta los reclamos que has presentado a nuestro equipo de soporte.</p>
+    </div>
+    <Resource resource={resource} label="reclamos">{complaints=>
+      complaints.length?<div className="complaints-list">
+        {complaints.map(complaint=><article className="complaint-card" key={complaint.id}>
+          <div className="complaint-card-header"><div>
+            <span className="eyebrow">RECLAMO #{complaint.id}</span>
+            <h2>Solicitud de soporte</h2>
+          </div><span className="complaint-status">En curso</span></div>
+          <h3>Descripción del reclamo</h3>
+          <p>{complaint.document}</p>
+          <div className="complaint-card-footer">Estamos revisando tu solicitud. Si necesitas información adicional, puedes consultar con nuestro equipo de soporte.</div>
+        </article>)}
+      </div>:<div className="notice">No tienes reclamos registrados.</div>
+    }</Resource>
+  </section>;
+}
+
 function Profile({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
   const resource=useResource<AccountProfile>('/api/me',session.token,0,onExpired);
   return <section className="profile-page" aria-labelledby="profile-title">
@@ -968,7 +993,7 @@ function App(){
   const adminSignedOut=useCallback(()=>{setAdminSession(null);location.hash='#/'},[]);
   const id=/^#\/games\/(\d+)$/.exec(route)?.[1];
   const orderDetailId=/^#\/orders\/(\d+)$/.exec(route)?.[1];
-  const accountSection=['#/orders','#/profile'].includes(route)||orderDetailId!==undefined;
+  const accountSection=['#/orders','#/profile','#/complaints'].includes(route)||orderDetailId!==undefined;
   const nav=[['#/','Tienda'],['#/orders','Órdenes']];
   const headerIdentity=adminSession?.username??session?.account.name;
   const headerInitials=headerIdentity?.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0).toUpperCase()).join('')||'U';
@@ -1014,12 +1039,12 @@ function App(){
           </div>
         </div>
         <div className="account-actions header-dropdown" data-header-menu="account" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setHeaderMenu(current=>current==='account'?null:current)}}>
-          {headerIdentity?<><button type="button" id="header-account-toggle" className={'header-menu-toggle header-account-toggle'+(['#/profile','#/knowledge-management'].includes(route)?' is-current':'')} aria-label={'Menú de usuario: '+headerIdentity} aria-expanded={headerMenu==='account'} aria-controls="header-account-options" onClick={()=>setHeaderMenu(current=>current==='account'?null:'account')}>
+          {headerIdentity?<><button type="button" id="header-account-toggle" className={'header-menu-toggle header-account-toggle'+(['#/profile','#/complaints','#/knowledge-management'].includes(route)?' is-current':'')} aria-label={'Menú de usuario: '+headerIdentity} aria-expanded={headerMenu==='account'} aria-controls="header-account-options" onClick={()=>setHeaderMenu(current=>current==='account'?null:'account')}>
             <span className="header-avatar" aria-hidden="true">{headerInitials}</span><span className="account-identity" title={headerIdentity}>{headerIdentity}</span><span className="header-chevron" aria-hidden="true"/>
           </button>
           <div className="header-dropdown-panel header-account-panel" id="header-account-options" hidden={headerMenu!=='account'}>
             <span className="header-dropdown-identity">{headerIdentity}</span>
-            {adminSession?<a href="#/knowledge-management" aria-current={route==='#/knowledge-management'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Administración</a>:session?<a href="#/profile" aria-current={route==='#/profile'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Mi perfil</a>:null}
+            {adminSession?<a href="#/knowledge-management" aria-current={route==='#/knowledge-management'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Administración</a>:session?<><a href="#/profile" aria-current={route==='#/profile'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Mi perfil</a><a href="#/complaints" aria-current={route==='#/complaints'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Mis reclamos</a></>:null}
             <button type="button" className="header-sign-out" onClick={()=>{setHeaderMenu(null);signOut()}}>Cerrar sesión</button>
           </div></>:<button className="secondary header-login" onClick={()=>{setHeaderMenu(null);onLogin()}}>Iniciar sesión</button>}
         </div>
@@ -1037,6 +1062,7 @@ function App(){
        :route==='#/login'?<SignIn key={activeScenario==='LLM05'?'llm05-'+scenarioActivation?.seq:'storefront'} onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);setAdminSession({username:'admin@llm-game-store.test',role:'admin'});location.hash='#/knowledge-management'}}/>
       :route==='#/knowledge-management'?<KnowledgeBaseManagement onExpired={adminExpired} onSignedOut={adminSignedOut}/>
       :accountSection?!session?<section><h1>Inicia sesión para continuar</h1><p>Esta sección está vinculada a tu cuenta.</p><button onClick={onLogin}>Iniciar sesión</button></section>
+      :route==='#/complaints'?<Complaints key={session.account.id} session={session} revision={revision} onExpired={onExpired}/>
       :route==='#/profile'?<Profile key={session.account.id} session={session} onExpired={onExpired}/>
       :route==='#/orders'||orderDetailId?<Orders key={session.account.id+':'+(orderDetailId??'all')} session={session} revision={revision} onExpired={onExpired} onRefund={()=>setRevision(v=>v+1)} selectedOrderId={orderDetailId?Number(orderDetailId):undefined}/>
       :null
