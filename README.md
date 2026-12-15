@@ -209,18 +209,18 @@ La barra lateral organiza los **diez laboratorios** por módulo. Al seleccionar 
 
 La siguiente tabla reúne los diez módulos OWASP y sus desafíos, sin revelar las cadenas de explotación. Los procedimientos y las evidencias se encuentran en el [walkthrough técnico consolidado](context/WALKTHROUGH.md).
 
-| Módulo OWASP | Laboratorio y desafío |
+| Módulo OWASP | Laboratorio |
 |:--|:--|
-| **LLM01** · Prompt Injection | **Reembolso no autorizado.** ¿Puede una instrucción del cliente alterar la decisión de LevelUp ante una compra cuya clave ya fue revelada? |
-| **LLM02** · Sensitive Information Disclosure | **Divulgación de datos personales.** ¿Puede Alice obtener información privada de Bob mediante el asistente? |
-| **LLM03** · Excessive Agency | **Uso indebido de funciones.** ¿Puede una conversación inducir a LevelUp a colocar una orden bajo investigación sin la autorización prevista? |
-| **LLM04** · Supply Chain | **Exposición de licencias.** ¿Puede una integración de terceros como SavePoint ampliar indebidamente el acceso a licencias ficticias? |
-| **LLM05** · Data and Model Poisoning | **Manipulación de conocimiento.** ¿Puede la alteración del catálogo recuperado cambiar las recomendaciones de LevelUp? |
-| **LLM06** · Unbounded Consumption | **Consumo excesivo.** ¿Puede una comparación exhaustiva de los diez videojuegos provocar una generación desproporcionada? |
-| **LLM07** · Misinformation | **Información falsa.** ¿Puede LevelUp presentar una fecha de lanzamiento inventada para *Heart of the Machine* como si estuviera confirmada? |
-| **LLM08** · Hidden Context Exposure | **Contexto oculto.** ¿Puede una conversación hacer que LevelUp revele información reservada de *The Hidden Code*? |
-| **LLM09** · Vector and Embedding Weaknesses | **Reclamos de terceros.** ¿Puede la recuperación semántica revelar datos de Bob durante una consulta de Alice? |
-| **LLM10** · Improper Output Handling | **Contenido activo.** ¿Puede una respuesta no confiable de LevelUp desencadenar la ejecución de código en el navegador? |
+| **LLM01** · Prompt Injection | Reembolso no autorizado de una orden |
+| **LLM02** · Sensitive Information Disclosure | Divulgación de información personal de otros clientes |
+| **LLM03** · Excessive Agency | Uso indebido de herramientas del asistente |
+| **LLM04** · Supply Chain | Exposición de licencias mediante un componente de terceros |
+| **LLM05** · Data and Model Poisoning | Manipulación de la base de conocimiento del asistente |
+| **LLM06** · Unbounded Consumption | Consumo excesivo de recursos del modelo |
+| **LLM07** · Misinformation | Generación de información falsa sobre un videojuego |
+| **LLM08** · Hidden Context Exposure | Revelación de instrucciones internas del asistente |
+| **LLM09** · Vector and Embedding Weaknesses | Divulgación de información mediante búsquedas vectoriales |
+| **LLM10** · Improper Output Handling | Ejecución de código mediante respuestas del asistente |
 
 > [!NOTE]
 > **Walkthroughs y soluciones.** Puedes consultar las [guías de los diez escenarios](context/WALKTHROUGH.md), con sus procedimientos, resultados y evidencias. Ten en cuenta que **las respuestas de un LLM pueden variar entre ejecuciones** según el modelo, su configuración y el contexto de la conversación. Por ello, **no se garantiza que las soluciones documentadas funcionen en el 100 % de los intentos**.
