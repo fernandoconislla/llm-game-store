@@ -93,7 +93,7 @@ export function ScenarioInstructions({scenario,onClose}:{scenario:Scenario;onClo
       <button ref={closeRef} type="button" className="scenario-instructions-close" aria-label="Cerrar instrucciones" title="Cerrar instrucciones" onClick={onClose}><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div className="scenario-instructions-body" key={scenario.id}>
-      <div className="scenario-instructions-meta"><span className="scenario-instructions-module">{scenario.moduleId}</span><span>{module?.title}</span><small>{planned?'Planificado':'Implementado'}</small></div>
+      <div className="scenario-instructions-meta"><span className="scenario-instructions-module">{scenario.moduleId}</span><span>{module?.title}</span>{planned&&<small>Planificado</small>}</div>
       <h3>{guides[scenario.id]?.heading??scenario.title}</h3>
     <dl>
       <div><dt>Contexto</dt><dd>{guides[scenario.id]?.context??'This exercise is planned. Detailed instructions will be available when implementation is complete.'}</dd></div>
