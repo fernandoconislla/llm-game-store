@@ -460,7 +460,6 @@ function RefundControls({session,order,keyRevealed,onExpired,onRefund}:{session:
   if(order.refunded_at||result?.status==='REFUNDED')return <div className="order-refund-state" role="status">Reembolso completado <strong>{price(order.total)} credit</strong></div>;
   if(order.investigation_started_at)return <div className="refund-controls order-refund-controls order-refund-blocked">
     <button type="button" className="secondary order-refund-button" disabled aria-describedby={'refund-investigation-'+order.id}>Solicitar reembolso</button>
-    <span id={'refund-investigation-'+order.id} className="order-refund-blocked-reason" role="status">Reembolso no disponible mientras la orden esté en investigación.</span>
   </div>;
   if(keyRevealed)return <p className="order-refund-unavailable" role="status">Reembolso no disponible: la clave de activación ya fue revelada.</p>;
   return <div className="refund-controls order-refund-controls">
@@ -516,7 +515,9 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
               game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired} onReveal={()=>setRevealedOrders(current=>({...current,[order.id]:true}))}/>}
         </div>)}</div>
         <div className="order-card-footer">
-          {!order.refunded_at&&!order.investigation_started_at&&!keyRevealed&&<span>Puedes solicitar un reembolso hasta que se revele la clave de activación.</span>}
+          {order.investigation_started_at
+            ? <span id={'refund-investigation-'+order.id} role="status">Reembolso no disponible mientras la orden esté en investigación.</span>
+            : !order.refunded_at&&!keyRevealed&&<span>Puedes solicitar un reembolso hasta que se revele la clave de activación.</span>}
           <RefundControls session={session} order={order} keyRevealed={keyRevealed} onExpired={onExpired} onRefund={onRefund}/>
         </div>
       </article>})}</div>:<p className="notice">{selectedOrderId?'No se encontró la orden en tu cuenta.':'Aún no has realizado ninguna orden.'}</p>;
