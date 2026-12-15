@@ -1,0 +1,37 @@
+name: Scenario automatic Alice login regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/src/main.tsx'
+      - 'frontend/tests/scenario-auto-login.browser.test.mjs'
+      - '.github/workflows/scenario-auto-login.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenario-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install frontend and Chromium
+        run: |
+          npm install --prefix frontend --no-audit --no-fund
+          cd frontend
+          npx playwright install --with-deps chromium
+      - name: Type-check and compile storefront
+        run: npm run build --prefix frontend
+      - name: Exercise guest, Bob, expired JWT, direct-link and LLM05 flows
+        run: |
+          cd frontend
+          node --test tests/scenario-auto-login.browser.test.mjs
+      - name: Preserve failure logs
+        if: failure()
+        run: git status --short

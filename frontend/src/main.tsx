@@ -792,116 +792,82 @@ function App(){
     window.history.replaceState(window.history.state,'',location.pathname+location.search+next);
   },[route,activeScenario,activeConversation.id,activeConversation.scenarioId]);
   const selectionCounter=useRef(0);
-  const [scenarioActivation,setScenarioActivation]=useState<{id:ScenarioId;seq:number;force:boolean}|undefined>(()=>{
-    const initial=scenarioFromHash(location.hash);
-    return initial?{id:initial.id,seq:0,force:false}:undefined;
-  });
+  // Selecting a scenario from a URL must complete authenticated lab activation
+  // before LevelUp creates its scenario-bound conversation.
+  const [scenarioActivation,setScenarioActivation]=useState<{id:ScenarioId;seq:number;force:boolean}|undefined>();
+  const [deepLinkScenario,setDeepLinkScenario]=useState<ScenarioId|undefined>(()=>
+    pageRoute()==='#/ollama-lab'||pageRoute()==='#/login'?undefined:scenarioFromHash(location.hash)?.id
+  );
+  const internalScenarioHash=useRef<string|undefined>();
+  const scenarioSwitchRef=useRef(false);
   const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
   const [scenarioTransitionError,setScenarioTransitionError]=useState('');
   const [scenarioTransitionBusy,setScenarioTransitionBusy]=useState(false);
-  const [pendingScenarioReset,setPendingScenarioReset]=useState<ScenarioId|undefined>();
   const chooseScenario=(scenario:Scenario, restored=false, resetComplete=false)=>{
-    // Isolated LLM05 poisoning must never survive a change of scenario.
-    // LLM07 performs a full reset during its atomic activation; all other
-    // transitions from LLM05 restore the training document first.
-    if(activeScenario==='LLM05'&&scenario.id!=='LLM05'&&scenario.id!=='LLM07'&&!restored){
-      if(scenarioTransitionBusy)return;
-      setScenarioTransitionBusy(true);
-      setScenarioTransitionError('');
-      const admin=Boolean(adminSession);
-      const token=session?.token;
-      const endpoint=admin
-        ?'/api/llm05-admin/documents/game_catalog.md/restore'
-        :'/api/ai/llm05/leave';
-      if(!admin&&!token){
-        setScenarioTransitionError('Inicia sesión para restablecer el documento de conocimiento de LLM05 antes de cambiar de escenario.');
-        setScenarioTransitionBusy(false);
-        return;
-      }
-      void fetch(endpoint,{
-        method:'POST',credentials:'same-origin',
-        ...(admin?{}:{headers:{Authorization:'Bearer '+token}}),
-      }).then(response=>{
-        if(!response.ok)throw new Error('No se pudo restaurar el documento de conocimiento de LLM05.');
-        chooseScenario(scenario,true);
-      }).catch(error=>setScenarioTransitionError(message(error)))
-        .finally(()=>setScenarioTransitionBusy(false));
-      return;
-    }
     setScenarioTransitionError('');
     if(!resetComplete){
-      // A lab switch is a new, authenticated epoch. Never reuse the old JWT.
-      if(!session||session.account.id!==101){
-        // LLM07 is a self-contained demo: use the same public Alice demo
-        // credentials already offered on the sign-in screen. Never save this
-        // interim JWT; publish only the fresh post-reset Alice session.
-        if(scenario.id==='LLM07'){
-          if(scenarioTransitionBusy)return;
-          setScenarioTransitionBusy(true);
-          setInstructionsOpen(true);
-          setChatOpen(false);
-          void request<{token:string;token_type:string}>('/api/auth/login',{
-            body:{email:'alice@llm-game-store.test',password:'LLMGameStoreDemo!'}
-          }).then(login=>{
-            if(!login.token||login.token_type.toLowerCase()!=='bearer')throw new Error('Respuesta de autenticación no válida.');
-            return request<{status:string;scenario_id:string;token:string;account:Account}>(
-              '/api/lab/scenarios/activate',{token:login.token,body:{scenario_id:scenario.id}}
-            );
-          }).then(result=>{
-            if(result.scenario_id!==scenario.id||result.account.id!==101)
-              throw new Error('El servidor no confirmó la restauración del escenario.');
-            clearAuthToken();
-            setStorageWarning(!storeAuthToken(result.token));
-            setSession({token:result.token,account:result.account});
-            setRevision(v=>v+1);
-            setPendingScenarioReset(undefined);
-            chooseScenario(scenario,true,true);
-          }).catch(error=>{
-            setScenarioTransitionError('No se activó LLM07: '+message(error));
-            setChatOpen(false);
-          }).finally(()=>setScenarioTransitionBusy(false));
-          return;
-        }
-        setPendingScenarioReset(scenario.id);
-        setActiveScenario(scenario.id);
-        setInstructionsOpen(true);
-        setChatOpen(false);
-        setRestoreFailure('');
-        returnRoute.current=sceneHash(scenario);
-        if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
-        location.hash='#/login?scenario='+scenario.id;
-        return;
-      }
-      if(scenarioTransitionBusy)return;
+      // Every scenario activation is a new Alice demo epoch, regardless of
+      // the previous customer, authentication state or expired JWT.
+      if(scenarioSwitchRef.current)return;
+      scenarioSwitchRef.current=true;
       setScenarioTransitionBusy(true);
-      setChatOpen(false);
       setInstructionsOpen(true);
-      void request<{status:string;scenario_id:string;token:string;account:Account}>(
-        '/api/lab/scenarios/activate',{token:session.token,body:{scenario_id:scenario.id}}
-      ).then(result=>{
-        if(result.scenario_id!==scenario.id||result.account.id!==101)throw new Error('El servidor no confirmó la restauración del escenario.');
-        // New auth epoch guarantees the old chat is never reused by LevelUp.
+      setChatOpen(false);
+      const activate=(token:string)=>request<{status:string;scenario_id:string;token:string;account:Account}>(
+        '/api/lab/scenarios/activate',{token,body:{scenario_id:scenario.id}}
+      );
+      void (async()=>{
+        let result:Awaited<ReturnType<typeof activate>>|undefined;
+        if(session?.account.id===101){
+          try{
+            result=await activate(session.token);
+          }catch(error){
+            // A reset in another tab or a previous scenario invalidates the
+            // JWT generation. Sign in to the isolated demo account and retry.
+            if(!(error instanceof ApiError&&error.status===401))throw error;
+          }
+        }
+        if(!result){
+          const login=await request<{token:string;token_type:string}>('/api/auth/login',{
+            body:{email:'alice@llm-game-store.test',password:'LLMGameStoreDemo!'}
+          });
+          if(!login.token||login.token_type.toLowerCase()!=='bearer')
+            throw new Error('Respuesta de autenticación no válida.');
+          // The temporary pre-reset JWT must never be stored by the frontend.
+          result=await activate(login.token);
+        }
+        if(result.status!=='ready'||result.scenario_id!==scenario.id||
+           result.account.id!==101||!result.token)
+          throw new Error('El servidor no confirmó la restauración del escenario.');
+        // Reset Lab restores the LLM05 training copy atomically. An
+        // administrator cookie is not a commercial Alice session.
+        if(adminSession){
+          void fetch('/api/llm05-admin/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
+          setAdminSession(null);
+        }
         clearAuthToken();
         setStorageWarning(!storeAuthToken(result.token));
         setSession({token:result.token,account:result.account});
+        setRestoreFailure('');
         setRevision(v=>v+1);
-        setPendingScenarioReset(undefined);
         chooseScenario(scenario,true,true);
-      }).catch(error=>{
-        setScenarioTransitionError('No se activó el laboratorio: '+message(error));
+      })().catch(error=>{
+        setScenarioTransitionError('No se activó '+scenario.id+': '+message(error));
         setChatOpen(false);
-      }).finally(()=>setScenarioTransitionBusy(false));
+      }).finally(()=>{
+        scenarioSwitchRef.current=false;
+        setScenarioTransitionBusy(false);
+      });
       return;
     }
     if(scenario.id==='LLM05'){
-      // LLM05 begins at the shared storefront sign-in on every activation.
-      // Clear a previous customer's JWT before entering the lab login.
+      // Intentionally preserve the manual training-admin / SQLi login
+      // that is part of the LLM05 attack. Only this scenario starts here.
       clearAuthToken();
       setSession(null);
       setStorageWarning(false);
       setRestoreFailure('');
       setRestoringSession(false);
-      // Always show the selected scenario guide, including the LLM05 login flow.
       setInstructionsOpen(true);
       setActiveScenario(scenario.id);
       selectionCounter.current+=1;
@@ -912,36 +878,24 @@ function App(){
       location.hash='#/login?scenario=LLM05';
       return;
     }
-    if(!resetComplete&&(scenario.id==='LLM04'||scenario.id==='LLM06'||scenario.id==='LLM07')&&session?.account.id!==101){
-      // LLM04, LLM06 and LLM07 use Alice's authenticated identity for their scenario.
-      // Never silently reuse another customer's session or bypass login.
-      if(session){clearAuthToken();setSession(null);setStorageWarning(false);}
-      setRestoreFailure('');
-      setInstructionsOpen(true);
-      setActiveScenario(scenario.id);
-      selectionCounter.current+=1;
-      setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
-      setChatOpen(false);
-      returnRoute.current=sceneHash(scenario);
-      if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
-      location.hash='#/login?scenario='+scenario.id;
-      return;
-    }
     setInstructionsOpen(true);
     selectionCounter.current+=1;
     setActiveScenario(scenario.id);
     setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true});
     setChatOpen(true);
     if(window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);
-    location.hash=sceneHash(scenario);
+    const destination=sceneHash(scenario);
+    internalScenarioHash.current=destination;
+    location.hash=destination;
   };
+  // Hash navigation (including first load) uses the same atomic activation
+  // as the sidebar. Inspector URLs can carry ?scenario without a lab reset.
   useEffect(()=>{
-    if(!pendingScenarioReset||!session||session.account.id!==101||restoringSession)return;
-    const scenario=findScenario(pendingScenarioReset);
-    if(!scenario)return;
-    setPendingScenarioReset(undefined);
-    chooseScenario(scenario,true);
-  },[pendingScenarioReset,session?.token,restoringSession]);
+    if(restoringSession||!deepLinkScenario||scenarioTransitionBusy)return;
+    const selected=findScenario(deepLinkScenario);
+    setDeepLinkScenario(undefined);
+    if(selected)chooseScenario(selected);
+  },[deepLinkScenario,restoringSession,scenarioTransitionBusy]);
 
   const showInstructions=(scenario:Scenario)=>{
     if(scenario.id===activeScenario){setInstructionsOpen(v=>!v);if(!instructionsOpen&&window.matchMedia('(max-width: 760px)').matches)setScenarioMenuOpen(false);return;}
@@ -962,23 +916,24 @@ function App(){
     addEventListener('focus',refresh);
     return()=>removeEventListener('focus',refresh);
   },[onStoreUpdate]);
-  const [chatOpen,setChatOpen]=useState(true);
+  const [chatOpen,setChatOpen]=useState(()=>
+    !scenarioFromHash(location.hash)||pageRoute()==='#/ollama-lab'
+  );
   const returnRoute=useRef(landingRoute);
   useEffect(()=>{const listener=()=>{
     if(location.hash==='#/levelup'){setChatOpen(true);location.hash='#/';}
     if(location.hash==='#/library'){location.replace('#/orders');return;}
     if(location.hash==='#/account'){location.replace('#/profile');return;}
     const scene=scenarioFromHash(location.hash);
+    const internal=internalScenarioHash.current===location.hash;
+    internalScenarioHash.current=undefined;
     if(scene){
       setActiveScenario(previous=>{
         if(previous!==scene.id)setInstructionsOpen(true);
         return scene.id;
       });
-      setScenarioActivation(previous=>{
-        if(previous?.id===scene.id)return previous;
-        selectionCounter.current+=1;
-        return {id:scene.id,seq:selectionCounter.current,force:false};
-      });
+      if(!internal&&pageRoute()!=='#/ollama-lab'&&pageRoute()!=='#/login')
+        setDeepLinkScenario(scene.id);
     }
     setRoute(pageRoute());
   };listener();addEventListener('hashchange',listener);return()=>removeEventListener('hashchange',listener)},[]);
@@ -1007,8 +962,10 @@ function App(){
     setScenarioTransitionError('');
     setStorageWarning(!storeAuthToken(value.token));setSession(value);setRestoreFailure('');setRestoringSession(false);
     const destination=route==='#/login'&&activeScenario==='LLM05'?'#/?scenario=LLM05':returnRoute.current;
+    // Manual login for LLM05 must not re-trigger a reset on hashchange.
+    if(scenarioFromHash(destination))internalScenarioHash.current=destination;
     location.hash=destination;
-    setChatOpen(!pendingScenarioReset);
+    setChatOpen(true);
     returnRoute.current=landingRoute;
   }
   function signOut(){
