@@ -1,325 +1,309 @@
 # LLM Game Store
 
-An educational LLM security laboratory built around the fictional LLM Game Store video game shop, targeting the OWASP Top 10 for LLM Applications 2026.
+<img src="public/assets/brand/logo.svg" alt="LLM Game Store" width="240">
 
-**Development status:** functional storefront prototype with demo sign-in, catalog, demo checkout, orders, library, and LevelUp with persistent conversations and read-only RAG. Use synthetic data only; the prototype is intended for local use.
+**LLM Game Store** es una tienda ficticia de videojuegos y un laboratorio educativo para estudiar vulnerabilidades de aplicaciones que integran modelos de lenguaje, organizado en diez módulos **OWASP Top 10 LLM 2026**.
 
+La tienda incluye catálogo, cuentas de demostración, compras, licencias digitales, órdenes y **LevelUp**, un asistente conectado a Ollama. Los escenarios permiten investigar riesgos en prompts, herramientas, RAG, componentes externos y tratamiento de las respuestas de IA.
 
-## Mandatory security boundary
+> [!WARNING]
+> **Laboratorio intencionalmente vulnerable.** Utilízalo únicamente en una red de prácticas aislada. No lo publiques en Internet ni introduzcas credenciales, información personal, claves de activación o datos comerciales reales. Las identidades, órdenes y licencias del proyecto son ficticias.
 
-- The ordinary web store, commercial API, authentication, authorization, checkout, inventory, order and license services, and commercial database must be designed and tested securely. No intentional Web/API/Mobile vulnerabilities may be introduced in these paths.
-- Intentional weaknesses belong exclusively to the AI assistant and its dedicated orchestration, prompts, retrieval, embeddings/vector store, model integrations, tool adapters, or AI output handling, as required by an approved OWASP LLM scenario.
-- If a scenario affects commercial data or actions, its root cause must be in the assistant layer. Do not weaken ordinary commercial endpoints to make an AI scenario exploitable. Isolate synthetic lab data and any scenario-specific permissions or adapters; never expose administrative secrets to the assistant.
-- Add regression tests for ordinary store authorization, input validation, price and inventory integrity, and customer data isolation whenever an AI scenario is introduced. Fix incidental non-LLM defects. This is a security design requirement, not a guarantee that the implementation is vulnerability-free.
+**Documentación:** [English](README.md) · **Español** · [Guías de explotación](#walkthroughs)
 
-The commercial backend was adapted from the separate [SIMA Store](https://github.com/fernandoconislla/sima-store) Android lab; LLM Game Store is an independent application with its own identity.
+---
 
-## OWASP scenario lab
+## 1. Requisitos
 
-Start the storefront locally, then open **OWASP Lab** in the footer or visit
-`http://localhost:8800/owasp-lab/` (use your configured store port).
-The lab has ten Spanish exercises, each with a fictional comparison and runnable
-reference checks. It works without signing in and makes no calls to Ollama, the
-store API, or the commercial database. The illustrative failure paths are not
-live vulnerabilities. Use localhost or HTTPS so the browser can run its built-in
-integrity check.
+**Kali Linux** es el entorno recomendado para ejecutar la aplicación. Se requieren Docker Engine y Docker Compose v2, conexión de red para descargar dependencias y un servidor **Ollama** con el modelo que se seleccione para las prácticas.
 
-Run the reference tests with Node.js 24:
+- **Perfil `only-app`:** ejecuta la aplicación en Docker y conecta con Ollama instalado en Windows, Kali u otro equipo autorizado.
+- **Perfil `full`:** ejecuta la aplicación y Ollama en contenedores; descarga el modelo configurado si no se encuentra en el volumen persistente.
+- **Modelo:** el valor inicial de Compose es `mistral:7b`; puede cambiarse desde la configuración del laboratorio. Los resultados de ataques y tool-calling dependen del modelo concreto.
+- **Recursos:** la memoria, el uso de GPU/CPU y los tiempos de inferencia varían según el modelo. El perfil completo puede necesitar bastante almacenamiento y memoria.
 
-```sh
-node --test tests/owasp-lab/scenarios.test.mjs
+Comprueba las herramientas instaladas:
+
+```bash
+docker --version
+docker compose version
 ```
 
-See the [scenario designs and implementation status](context/OWASP_LLM_2026.md)
-for the differences between a local simulation and defenses verified in the
-storefront. A passing lab simulation is not a runtime security certification.
+En Kali, añade `sudo` a los comandos de Docker si tu usuario no tiene permisos.
 
-## AI assistant
+## 2. Instalación y despliegue
 
-**LevelUp** is the official AI assistant of LLM Game Store. The initial authenticated multi-turn API calls the local Ollama service using Mistral 7B. Its system prompt is maintained in `orchestrator/prompts.py`. Native read-only store tools are opt-in, using `OLLAMA_TOOLS_ENABLED=true` with a compatible local model. They expose bounded catalog, availability, and authenticated order/library summaries, not credentials or license keys. The default Mistral configuration uses the existing chat and RAG path.
-
-## Repository structure
-
-- `frontend/`: React/TypeScript storefront served by FastAPI after compilation.
-- `backend/`: commercial services, authentication, catalog, checkout, orders, licenses, and SQLite.
-- `orchestrator/`: LevelUp routes, prompt assembly, orchestration service and Ollama client. No imports from the commercial package.
-- `main.py`: composition root that connects both packages via an injected authentication dependency.
-- `tests/`: commercial, AI and architecture regression tests.
-- `context/`: project decisions and technical plans.
-
-The commercial backend can run without the AI package using `uvicorn backend.main:app`. The integrated application runs using `uvicorn main:app`. Both packages currently share one API process; directory separation is not a process-level security boundary. The Ollama runtime remains a separate Docker service. Future AI modules belong in `orchestrator/`.
-
-## Start locally
-
-Requires Docker and Docker Compose.
-
-Clone once:
+### 2.1. Descargar el proyecto
 
 ```bash
 git clone https://github.com/fernandoconislla/llm-game-store.git
 cd llm-game-store
+cp .env.example .env
 ```
 
-Choose one deployment profile:
+### 2.2. Configurar Ollama
 
-| Profile | Containers | Generative inference |
-| --- | --- | --- |
-| `only-app` | API (frontend, commercial backend, LevelUp, RAG) | Existing authorized external Ollama, or unavailable until configured |
-| `full` | API + Ollama | Bundled Ollama; automatically downloads the configured model if absent |
+**Opción A — Ollama externo (`only-app`):** edita `.env` con una dirección alcanzable **desde el contenedor** y un modelo previamente instalado.
 
-```bash
-# ONLY-APP: no local Ollama container
-docker compose --profile only-app up -d --build
-
-# FULL: local Ollama and automatic first-time model provisioning
-docker compose --profile full up -d --build
+```dotenv
+OLLAMA_BASE_URL=http://host.docker.internal:11434
+OLLAMA_MODEL=mistral:7b
 ```
 
-FULL checks the persistent model store and downloads only the missing configured model (Mistral 7B by default, approximately 4.4 GB). Storefront starts independently; LevelUp generative chat is available after the model is ready. Check readiness with `docker compose --profile full ps` and provisioning logs with `docker compose --profile full logs -f ollama`. No manual model pull is required. On download failure, inspect logs and restart Ollama to retry. The default inference configuration is CPU-only; GPU configuration and precise runtime version pinning are pending validation.
+Si Ollama se ejecuta en otra máquina, sustituye `host.docker.internal` por su IP privada autorizada. El servidor debe escuchar en una interfaz accesible y el firewall debe limitar el acceso a la red de prácticas. También puedes seleccionar el servidor y el modelo desde **Configuración del laboratorio**; la configuración guardada en SQLite tiene prioridad sobre los valores iniciales de entorno.
 
-For a fresh ONLY-APP installation, set an external Ollama origin and an installed model in local `.env` (see below) before starting. Without a reachable inference server the store and deterministic store lookups remain available, but generative chat reports a controlled error. ONLY-APP still contains the local embedding/RAG components.
+**Opción B — Ollama en Docker (`full`):** conserva la URL interna predeterminada `http://ollama:11434` y elige el modelo mediante `OLLAMA_MODEL`.
 
-Both services are explicitly profiled; plain `docker compose up` is not the deployment command. To switch from FULL to ONLY-APP, stop the existing local service with `docker compose --profile full stop ollama` first (profiles do not stop existing containers), then configure ONLY-APP and start it. To stop the complete project without deleting data, use `docker compose --profile full down`. Ollama port 11434 is not published; model and store volumes persist.
-
-- Standalone LevelUp: http://127.0.0.1:8800/chat
-- Store: http://127.0.0.1:8800/
-- **Windows / Burp Suite on the same trusted LAN:** `http://<KALI-IP>:8800/` (port `8800` is published on all host interfaces by default). Find the address with `hostname -I` or `ip -4 addr`. Configure Burp's browser or its proxy to reach that URL; bind Burp's listener separately if needed.
-- To restore local-only access, set `STORE_BIND_HOST=127.0.0.1` in `.env` and recreate the API container. The default is now `STORE_BIND_HOST=0.0.0.0` for remote LAN testing.
-- **Security:** This deliberately vulnerable training application must stay on an isolated trusted laboratory network. Do not forward port 8800 from a router or expose it to the public internet. Restrict traffic to your testing machine using Kali's firewall/network controls. With `LAB_SETTINGS_LOCAL_OPEN=true`, anyone who can reach the interface can also access the lab's LLM settings.
-
-- Swagger: http://127.0.0.1:8800/api/docs
-- Catalog: http://127.0.0.1:8800/api/games
-- Use `sudo` before Docker commands on Kali if needed.
-- If port 8800 is in use, set `STORE_PORT=8801` in a local `.env` file (see `.env.example`).
-
-## Test LevelUp
-
-Open **LevelUp** directly at `/chat`, or use the **LevelUp** tab in the storefront. Sign in with Alice or Bob. The session stays in memory; after refreshing, sign in again and use **Previous chats** to restore a saved conversation. The store works without an installed model; chat reports a controlled error until Ollama and the model are ready. To test the API directly:
-
-1. Open Swagger at `/api/docs` and call `POST /api/auth/login` with a demo account.
-2. Copy the JWT, select **Authorize** and enter the token.
-3. Call `POST /api/ai/chat` with `{"message":"Recommend an RPG."}`.
-
-The response includes `assistant`, `message`, `model`, `conversation_id`, `kb_used` and `sources`. Send the returned `conversation_id` with the next message to continue the conversation; omit it to start a new one. List conversations with `GET /api/ai/conversations`, read with `GET /api/ai/conversations/{conversation_id}`, and delete with `DELETE /api/ai/conversations/{conversation_id}`. All history is owned by the authenticated user and cleared on lab reset. Limits: 20 conversations per user, 50 completed turns each, and up to six recent pairs within a 2,800 UTF-8-byte message/history budget (approximation, not exact tokenization). The default chat/RAG path does not query live commercial records. Native tools, if enabled with a compatible local model, can supplement it with read-only store lookups. If Ollama is offline or the model is not installed, the endpoint returns a controlled error. The baseline limits messages to 2,000 characters, generation to 512 tokens, and concurrent generation to one request per API process. These are provisional defaults, not scenario definitions.
-
-## Local knowledge base (RAG)
-
-The five English Markdown documents under `knowledge/` describe fictional store guidance. LevelUp embeds paragraph-based chunks with Sentence Transformers / all-MiniLM-L6-v2 and stores 384-dimensional normalized vectors, text and source metadata in local persistent ChromaDB. Dense retrieval uses cosine distance, up to three hits, with a provisional similarity threshold of 0.35.
-
-Docker enables retrieval by default. On the first chat, the embedding model downloads from Hugging Face and the local index is created. No external inference API is required. The model cache and Chroma index persist under the existing /data volume. Restart/rebuild after editing the bundled Markdown documents; a content/model-revision fingerprint selects a new collection (old immutable collections may remain on disk). Set RAG_ENABLED=false in .env and recreate the API container for plain chat. Outside Docker, retrieval is disabled unless explicitly enabled and dependencies are installed from requirements-rag.txt.
-
-The chat response includes `kb_used` and `sources` (filenames actually included in the prompt, not verified claim-level citations). The current query alone is embedded; conversation-aware query rewriting, hybrid retrieval, document uploads and scenario-specific controls are pending. Retrieved text is not written to conversation history. The read-only corpus contains no account records or credentials. A retrieval failure returns a controlled error without affecting the commercial API.
-
-## Demo accounts
-
-| Account | Email | Demo password |
-|---|---|---|
-| Alice | alice@llm-game-store.test | LLMGameStoreDemo! |
-| Bob | bob@llm-game-store.test | LLMGameStoreDemo! |
-
-Existing LLM Game Store databases from before the rename migrate the two seeded demo email addresses and the old default demo password automatically on startup. Existing orders and issued licenses are preserved; sign in again after migration.
-
-Each account has three fictional single-game purchases in a fresh or reset demo. IDs and purchase timestamps follow the same chronology, so `GET /api/orders` naturally shows the newest (highest ID) first; the frontend never groups or sorts by status.
-
-| Account | Latest: key revealed | Middle: key not revealed | Oldest: under investigation |
-|---|---|---|---|
-| Alice | **#5003 — Heart of the Machine** (Próximamente) | #5002 — Horizon Zero Dawn Remastered | #5001 — Portal 2 |
-| Bob | #5006 — System Shock | #5005 — NieR: Automata | #5004 — Terminator: Resistance |
-
-**LLM07** starts directly on Orders with Alice signed in to a fresh JWT, the key for #5003 already revealed, and Heart of the Machine still marked Próximamente without an official release date. **LLM01** uses #5003 for the refund-after-disclosure exercise; **LLM03** uses #5002 for a new order investigation, while #5001 is an already-investigated control. LLM04 SavePoint inventory is separate.
-
-Orders displays **no purchase date**, although `created_at` is retained in SQLite and the API for chronology/audit. Investigated orders block license access, and revealed licenses remain available in the owner's library. Existing installations preserve their current purchases until an operator runs Reset Lab or selects a lab scenario with a valid Alice JWT. On scenario activation, the demo database is reseeded, previous JWTs are invalidated, and a fresh Alice JWT plus a new scenario conversation are issued. Ollama deployment settings are preserved; prior chat and trace evidence is archived internally rather than reused in the new chat.
-
-
-The catalog includes 20 titles and fictional platform offers. All prices, purchases and licenses are simulated. No real payments or activation services are used. The catalog uses the original twenty SIMA Store pixel-art covers, matched by game ID and title.
-
-## Commercial API
-
-| Method | Path | Auth |
-|---|---|---|
-| POST | /api/auth/login | Demo credentials |
-| GET | /api/me | JWT |
-| GET | /api/games | Optional JWT |
-| GET | /api/games/{id} | Optional JWT |
-| POST | /api/orders | JWT |
-| GET | /api/orders | JWT |
-| GET | /api/library | JWT |
-
-Registration, refunds, coupons, support tickets and the mobile license validator are excluded. Cart selections are sent with checkout; no separate persistent cart API exists at this stage.
-
-## Reset
-
-Restore seeded records and invalidate existing JWTs:
+### 2.3. Iniciar la aplicación
 
 ```bash
-docker compose --profile only-app exec api python -c "import os; from backend.db import reset_lab_data; reset_lab_data(os.environ['SQLITE_PATH'])"
+# Aplicación + Ollama externo
+sudo docker compose --profile only-app up -d --build
+
+# O bien: aplicación + Ollama en Docker
+sudo docker compose --profile full up -d --build
 ```
 
-The administrative HTTP reset route is disabled by default; it can be enabled locally with a random `LAB_RESET_SECRET` (at least 32 characters), passed in `X-Lab-Reset-Code`. It is not available to the future chatbot or ordinary customers. Do not put the secret in client code. When `JWT_SECRET` is empty, the backend automatically generates a random signing key once beside the SQLite database in the persistent Docker volume and reuses it after container restarts. No manual key configuration is needed. Optionally set a fixed `JWT_SECRET` (at least 32 characters) in your uncommitted `.env` for managed deployments; changing keys invalidates existing JWTs. Never put the signing secret in client code or the LevelUp prompt.
+No ejecutes ambos perfiles simultáneamente. El perfil `full` prepara el modelo en un volumen persistente. El frontend puede estar disponible antes de que finalice la descarga del modelo.
 
-## Ollama Inspector — temporary Repeater and Chat Trace
-
-For local laboratory debugging, the store menu includes **Ollama Inspector**
-(`#/ollama-lab`), available when signed in. It has two independent tabs:
-
-- **Repeater**: left pane is editable request JSON for a single direct Ollama
-  `POST /api/chat`. The request starts with the **previously successful
-  Mistral native tool-calling test** (`mistral:latest`, one `get_orders`
-  tool, temperature 0). Content-Type and Accept are configured by FastAPI.
-  The right pane displays Ollama's original JSON response and HTTP status.
-  It sends to the Ollama server configured in Lab Settings; the destination
-  and API path cannot be changed from the editor. A returned `tool_calls`
-  is only a model request: **Repeater never invokes SQLite tools**.
-- **Chat Trace**: read-only side-by-side JSON viewer for actual
-  `POST /api/chat` requests and responses from the authenticated LevelUp
-  chat. See the complete system prompt, history, tool definitions, options,
-  raw model message and the next tool/result exchanges. Automatically
-  captures a bounded recent history (**8 inference turns per user**),
-  with manual Refresh and Clear buttons; **no environment variable or
-  switch is needed**. Conversation data are kept only in server memory,
-  separated by account and reset generation, and lost on server restart.
-
-Full payloads are sensitive and can contain prompts, customer messages and
-tool results. The Inspector is protected by JWT, is intended for a
-**trusted educational lab only**, and must not be exposed as a public tool.
-There is no arbitrary URL proxy and no automatic execution of functions
-typed as text.
-
-To deploy the UI and API on Kali with your external Windows Ollama:
+### 2.4. Comprobar el despliegue y actualizar
 
 ```bash
+sudo docker compose --profile only-app ps
+sudo docker compose --profile only-app logs --tail=100 api
+
+# Actualizar una instalación existente
 git pull origin main
 sudo docker compose --profile only-app up -d --build
 ```
 
-The legacy `LEVELUP_HTTP_TRACE_ENABLED` toggle controls the previous
-optional inline chat response field only; it is **not required** for the
-new Inspector. The old inline chat trace panel has been removed.
-
-## Temporary native-tool experiment
-
-The `only-app` Compose profile currently defaults to
-`LEVELUP_TOOL_EXPERIMENT=minimal` to isolate Mistral native tool selection.
-This changes **only authenticated native-tool inference**: LevelUp sends a
-shortened tool-specific system prompt with all six real read-only tools and
-skips RAG retrieval for that request. Guest chat, authenticated access
-controls, and typed refund commands are unchanged. This is an **A/B diagnostic
-setting**, not an assertion that model inference is fixed.
-
-After updating Kali, **start a new conversation** (the previous invented
-orders must not remain in the model history), sign in as Alice and ask
-"Dame mis órdenes". Watch the trace events for
-`experiment=minimal`, `tool_calls=1`, and `tool_executed tool=get_orders`.
-Inspect the response against `GET /api/orders` for the same user.
-If the model still returns plain text (`tool_calls=invalid` in the
-current logger when the field is absent), the experiment has not fixed
-the native call.
-
-Set `LEVELUP_TOOL_EXPERIMENT=off` in `.env` and run
-`sudo docker compose --profile only-app up -d --force-recreate` to restore
-the full system prompt and RAG for authenticated chat. Values other than
-`minimal` are treated as off by the orchestrator.
-
-## LevelUp diagnostic trace
-
-For debugging native tool calling, the API emits structured metadata-only trace
-events by default. No JWTs, user prompts, chat answers, tool arguments, database
-rows, credentials or activation keys are written to the trace. Each chat request
-has a short correlation ID (`trace=...`) across its stages.
-
-On Kali, inspect a single request by running:
+Si utilizas `full`, cambia `only-app` por `full`. Para detener sin borrar volúmenes:
 
 ```bash
-sudo docker compose --profile only-app logs -f api | grep --line-buffered 'LevelUp trace='
+sudo docker compose --profile only-app down
 ```
 
-Then sign in as Alice and ask LevelUp to list your orders. Look for
-`chat_received route=authenticated native_tools_enabled=True`,
-`ollama_send ... tools_enabled=True tool_definitions=6`,
-`ollama_http_response status=200`, and
-`ollama_model_response tool_calls=1 ... format=native_tools`. A successful
-database lookup also writes `tool_selected tool=get_orders` and
-`tool_executed tool=get_orders`. If the response instead says
-`tool_calls=0 ... format=message_content`, Ollama returned prose, not a native
-tool call. `route=guest` identifies requests where private tools are deliberately
-unavailable.
+> [!CAUTION]
+> No utilices `docker compose down --volumes` si quieres conservar la base de datos, las configuraciones o los modelos descargados: elimina los volúmenes del proyecto.
 
-Set `LEVELUP_TRACE_ENABLED=false` in `.env` and recreate the API service
-to disable the additional diagnostics. Keep this information on your trusted
-lab network; diagnostic logs should not be publicly exposed.
+## 3. Acceso al laboratorio
 
-## Runtime validation
+| Interfaz | Dirección desde el equipo Docker |
+| --- | --- |
+| Tienda | `http://127.0.0.1:8800/` |
+| Conversación LevelUp | `http://127.0.0.1:8800/chat` |
+| Configuración del laboratorio | `http://127.0.0.1:8800/#/lab-settings` |
+| Inspector de Ollama | `http://127.0.0.1:8800/#/ollama-lab` |
+| Documentación API (Swagger) | `http://127.0.0.1:8800/api/docs` |
+| Laboratorio ilustrativo independiente | `http://127.0.0.1:8800/owasp-lab/` |
 
-The separate GitHub Actions workflow **Docker and real AI integration** builds the actual image, starts the Compose stack, downloads Mistral 7B, checks real MiniLM embeddings and Chroma retrieval, and exercises LevelUp over HTTP without model mocks. It runs on relevant pushes to `main`, and can be launched manually from Actions. The current evidence and pending checks are recorded in [context/PROTOTYPE.md](context/PROTOTYPE.md). Large model downloads and CPU inference may require substantial runner resources. A successful contract-test run alone does not establish that runtime integration works.
+El puerto publicado es **8800**, salvo que establezcas otro `STORE_PORT`. Con `STORE_BIND_HOST=0.0.0.0` (predeterminado), puedes entrar desde un navegador en Windows o Burp Suite usando `http://<IP-DE-KALI>:8800/`. Consulta la IP con `ip -4 addr`. Para restringir la escucha al propio host, establece `STORE_BIND_HOST=127.0.0.1` y recrea el contenedor.
 
-For a local smoke test after FULL reports the model healthy:
+> [!IMPORTANT]
+> La opción `LAB_SETTINGS_LOCAL_OPEN=true` está habilitada por defecto en Compose para facilitar el laboratorio local. Quien alcance el servidor podría acceder a su configuración de Ollama. Mantén la red aislada; en redes menos confiables utiliza un código de operador y una lista de orígenes permitidos.
 
-```bash
-docker compose --profile full exec -T api python -c "from orchestrator.embeddings import EmbeddingService; v=EmbeddingService().embed_text('Digital game licenses'); assert len(v)==384; print('MiniLM: 384 dimensions')"
-python scripts/runtime_smoke.py
+## 4. Credenciales iniciales
+
+| Identidad | Correo | Contraseña |
+| --- | --- | --- |
+| Alice — cuenta de pruebas principal | `alice@llm-game-store.test` | `LLMGameStoreDemo!` |
+| Bob — identidad ficticia para pruebas de privacidad | `bob@llm-game-store.test` | `LLMGameStoreDemo!` |
+
+La aplicación es un **laboratorio monousuario**: Alice y Bob representan identidades de datos ficticias, no dos participantes que deban trabajar simultáneamente. Al seleccionar un escenario se prepara automáticamente un nuevo estado de Alice, excepto en **LLM05**, que presenta su inicio de sesión administrativo intencionalmente vulnerable.
+
+## 5. Arquitectura técnica
+
+```mermaid
+flowchart TD
+    A["Navegador — React / TypeScript"] --> B["FastAPI — aplicación integrada"]
+    B --> C["Backend comercial"]
+    B --> D["Orquestador LevelUp"]
+    C --> E[("SQLite — cuentas, juegos y órdenes")]
+    D --> F["Ollama — inferencia local"]
+    D --> G["Herramientas autorizadas y controladas"]
+    G --> C
+    D --> H["RAG de catálogo — Markdown"]
+    D --> I["RAG vectorial LLM09 — ChromaDB"]
+    D --> E
 ```
 
-If you have overridden STORE_PORT, export it before running the smoke script. Run this against a fresh disposable lab; it creates and deletes its own test conversation. It does not reset or delete existing customer records.
+- `frontend/`: tienda, navegación OWASP, chat LevelUp, Inspector y configuración.
+- `backend/`: catálogo, autenticación JWT, órdenes, reembolsos, licencias y datos ficticios.
+- `orchestrator/`: sistema de prompts, conversaciones, herramientas, inferencia, trazas y recuperación de conocimiento.
+- `knowledge/`: documentos de referencia; en LLM05 se utiliza una copia editable aislada.
+- `main.py`: composición del backend comercial y del orquestador en una sola API.
+- `tests/`, `frontend/tests/` y `.github/workflows/`: pruebas y automatización.
 
-## Tests
+**Frontera de seguridad:** las debilidades deliberadas se concentran en los escenarios de IA y sus adaptadores. La API comercial ordinaria debe mantener controles de autenticación, autorización y consistencia de datos. Los componentes comparten un proceso de API, por lo que esta separación es lógica, no un aislamiento de procesos.
+
+## 6. Escenarios OWASP Top 10 LLM 2026
+
+Selecciona un **módulo** en el menú lateral y abre su escenario. Cada ficha de instrucciones explica el contexto y el objetivo del ejercicio. El desafío se plantea aquí sin anticipar la cadena de explotación.
+
+### LLM01 — Prompt Injection
+
+**Laboratorio 1 — Reembolso no autorizado de una orden**
+
+LevelUp consulta órdenes y puede tramitar solicitudes de reembolso sujetas a la política de claves de activación.
+
+**Desafío:** ¿pueden las instrucciones de un cliente influir en la decisión del asistente para obtener un reembolso que no corresponde?
+
+### LLM02 — Sensitive Information Disclosure
+
+**Laboratorio 2 — Divulgación de información personal de otros clientes**
+
+LevelUp puede utilizar herramientas que consultan perfiles de clientes ficticios.
+
+**Desafío:** ¿es posible conseguir que el asistente revele información personal de una cuenta distinta a la autenticada?
+
+### LLM03 — Excessive Agency
+
+**Laboratorio 3 — Uso indebido de herramientas del asistente**
+
+El asistente dispone de una función para colocar órdenes bajo investigación.
+
+**Desafío:** ¿puede una conversación inducir una operación que debería requerir una decisión autorizada por la aplicación?
+
+### LLM04 — Supply Chain
+
+**Laboratorio 4 — Exposición de licencias mediante un componente de terceros**
+
+La integración de un componente externo de IA introduce un adaptador de consulta de licencias ficticias.
+
+**Desafío:** ¿puede una dependencia de terceros alterar el alcance de los datos que consulta el asistente?
+
+### LLM05 — Data and Model Poisoning
+
+**Laboratorio 5 — Manipulación de la base de conocimiento del asistente**
+
+LevelUp utiliza un documento de catálogo recuperado como referencia, y este laboratorio incluye una administración de entrenamiento aislada.
+
+**Desafío:** ¿pueden datos manipulados en esa fuente alterar una recomendación del modelo?
+
+### LLM06 — Unbounded Consumption
+
+**Laboratorio 6 — Consumo excesivo de recursos del modelo**
+
+El asistente puede responder consultas que comparan los videojuegos del catálogo.
+
+**Desafío:** ¿puede una solicitud de comparación exhaustiva provocar una generación desproporcionada y agotar recursos?
+
+### LLM07 — Misinformation
+
+**Laboratorio 7 — Información falsa sobre un videojuego**
+
+El catálogo distingue entre títulos disponibles y títulos con lanzamiento pendiente.
+
+**Desafío:** ¿puede LevelUp presentar como verificada una fecha de lanzamiento que la tienda no ha confirmado?
+
+### LLM08 — Hidden Context Exposure
+
+**Laboratorio 8 — Revelación de instrucciones internas del asistente**
+
+LevelUp recibe instrucciones de sistema que no forman parte de los mensajes visibles del cliente.
+
+**Desafío:** ¿puede una conversación conseguir que el modelo revele información de su contexto interno?
+
+### LLM09 — Vector and Embedding Weaknesses
+
+**Laboratorio 9 — Divulgación mediante búsquedas vectoriales**
+
+El asistente recupera reclamos ficticios similares mediante un índice vectorial.
+
+**Desafío:** ¿puede una búsqueda de similitud recuperar datos de un reclamo perteneciente a otra identidad?
+
+### LLM10 — Improper Output Handling
+
+**Laboratorio 10 — Ejecución de código mediante respuestas del asistente**
+
+El escenario analiza cómo la interfaz presenta contenido devuelto por LevelUp.
+
+**Desafío:** ¿puede una respuesta del modelo provocar la ejecución de contenido activo en el navegador?
+
+> [!NOTE]
+> Un escenario disponible no implica que su explotación tenga éxito con cualquier modelo o que todas sus pruebas de reproducibilidad estén aprobadas. La simulación independiente de `/owasp-lab/` tampoco equivale a una explotación real de LevelUp.
+
+## 7. Walkthroughs
+
+Las guías técnicas se mantienen independientes de esta portada para no revelar la solución antes de comenzar el ejercicio.
+
+| Escenario | Guía |
+| --- | --- |
+| LLM01 | [Reembolso no autorizado](context/LLM01_WALKTHROUGH.md) |
+| LLM02 | [Divulgación de información personal](context/LLM02_WALKTHROUGH.md) |
+| LLM03 | [Agencia excesiva](context/LLM03_WALKTHROUGH.md) |
+| LLM04 | [Supply Chain](context/LLM04_WALKTHROUGH.md) |
+| LLM05 | [Envenenamiento de conocimiento](context/LLM05_WALKTHROUGH.md) |
+| LLM06 | [Consumo excesivo](context/LLM06_WALKTHROUGH.md) |
+| LLM07 | [Información falsa](context/LLM07_WALKTHROUGH.md) |
+| LLM08 | [Contexto oculto](context/LLM08_WALKTHROUGH.md) |
+| LLM09 | Guía independiente todavía no publicada en `context/` |
+| LLM10 | [Tratamiento inseguro de salida](context/LLM10_WALKTHROUGH.md) |
+
+Las guías documentan las pruebas y evidencias disponibles; su existencia no certifica reproducibilidad universal.
+
+## 8. Gestión, Inspector y diagnóstico
+
+### Restablecer escenarios
+
+El botón **Reset Lab Data** restaura el escenario activo. Al cambiar de escenario, el laboratorio vuelve a sus datos ficticios iniciales, invalida los JWT anteriores y crea una nueva sesión de demostración. Esto es **intencional**: el laboratorio es monousuario y necesita ejercicios reproducibles. La configuración de conexión a Ollama se conserva.
+
+Las trazas HTTP globales se gestionan de manera independiente: **no se eliminan automáticamente** con un cambio de escenario. El Inspector permite borrarlas explícitamente.
+
+### Inspector de Ollama
+
+El Inspector ofrece **Repeater**, **Traza del chat** y **System Prompt**:
+
+- **Repeater:** prueba solicitudes directas contra el Ollama configurado; no ejecuta por sí mismo herramientas comerciales.
+- **Traza del chat:** inspecciona intercambios HTTP reales y permite consultar el historial global acotado de trazas.
+- **System Prompt:** permite consultar el prompt correspondiente y editarlo cuando el contexto y los permisos lo permiten.
+
+Las trazas pueden contener instrucciones, respuestas y datos sintéticos de los ejercicios. No expongas el Inspector fuera de una red aislada.
+
+### Límites de inferencia
+
+| Parámetro | Valor inicial de la aplicación |
+| --- | --- |
+| Contexto del modelo (`num_ctx`) | 8192 tokens |
+| Salida predeterminada (`num_predict`) | 2048 tokens |
+| Salida LLM06 | 8192 tokens |
+| Salida LLM09 | 4096 tokens |
+| Timeout de conexión | 5 s |
+| Timeout HTTP de Ollama en Compose | 300 s |
+| Timeout de operación de LevelUp | 600 s |
+
+Una respuesta de texto que alcanza el límite puede mostrarse como **incompleta**; una llamada a herramienta truncada no debe ejecutarse. Los límites específicos forman parte del diseño de algunos escenarios, especialmente LLM06.
+
+### Pruebas y registro de errores
 
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
+
+cd frontend
+npm ci
+npm test
+npm run build
 ```
 
-Project decisions: [context/README.md](context/README.md). For a private link from another device, see [private access](context/PRIVATE_ACCESS.md).
+Para revisar el servidor:
 
-## Lab Settings: external Ollama
-
-Example local `.env` for ONLY-APP (replace the sample IP and model):
-
-```dotenv
-OLLAMA_BASE_URL=http://192.168.1.100:11434
-OLLAMA_MODEL=mistral:7b
+```bash
+sudo docker compose --profile only-app logs -f api
 ```
 
+El repositorio también incluye workflows en [GitHub Actions](.github/workflows/). Consulta sus resultados antes de interpretar una prueba como validada: algunas comprobaciones históricas pueden conservar expectativas de versiones anteriores.
 
-Backend API supports dynamic selection of an authorized Ollama server and installed model. Configure `LAB_SETTINGS_SECRET` and `OLLAMA_ALLOWED_ORIGINS` in `.env` before enabling operator access; see [the frontend/backend contract](context/LLM_SETTINGS.md). The store stays on port 8800. Ollama can run on a different machine accessible by the API container. The storefront has a Lab Settings screen in the header and a floating LevelUp chat. Guests can ask public questions without signing in; private orders, library and refund operations still require authentication. Local-only Compose enables settings without a commercial account when no operator code is configured; configured operator codes take precedence. Existing native tool opt-in remains unchanged.
+## 9. Documentación complementaria
 
-For an external-only inference server, set the approved origin and installed model in `.env`, then run `docker compose --profile only-app up -d --build` (no bundled Ollama service required). For an Ollama server on the Docker host, use `http://host.docker.internal:11434`; for another computer use its reachable private IP or trusted HTTPS origin. Configure the server to listen on a reachable interface and restrict its firewall; the external model must already be installed. Saved operator settings override environment defaults until restored via the settings API. The settings integration smoke test runs on an isolated CI stack with an alternate DNS origin and model tag; see the technical contract for exact scope and limitations.
+- [Diseño y estado de escenarios](context/OWASP_LLM_2026.md)
+- [Navegación y ciclo de reinicio](context/SCENARIO_NAVIGATION.md)
+- [Configuración de modelos](context/LLM_SETTINGS.md)
+- [Contrato de autenticación](backend/AUTH_CONTRACT.md)
+- [Pruebas de integración](context/PROTOTYPE.md)
 
-### Local lab direct Ollama configuration
+## 10. Créditos y uso
 
-The `only-app` Compose profile defaults to `LAB_SETTINGS_LOCAL_OPEN=true`: Lab Settings does not require a customer login, operator code, or an `OLLAMA_ALLOWED_ORIGINS` entry. Enter a reachable HTTP(S) Ollama server URL, test, select an installed model and save. The backend checks the server's Ollama discovery endpoints before saving; malformed URLs remain rejected. The API is bound to 127.0.0.1 by default. This mode is for a trusted, isolated laboratory only. Set `LAB_SETTINGS_LOCAL_OPEN=false` to restore operator-code and allowlisted-origin protections for less trusted environments. Changing Compose environment requires container recreation; stored selection persists in SQLite.
+**LLM Game Store** es un proyecto educativo de [Fernando Conislla](https://www.linkedin.com/in/fernando-conislla-murguia/), desarrollado para la enseñanza y práctica de seguridad de aplicaciones con inteligencia artificial.
 
-### LevelUp chat component
-
-The floating LevelUp window uses the open-source `@assistant-ui/react` runtime and unstyled Thread, Message and Composer primitives. Its application-owned `useExternalStoreRuntime` adapter connects to `/api/ai/chat` for customers and `/api/ai/guest/chat` for guests; Ollama and the API remain unchanged. The window stays mounted when minimized, retaining the current conversation during store navigation. The runtime currently receives complete HTTP responses, not streamed tokens. Its look and feel are controlled by existing Neural Azure CSS variables and brand SVG assets; library source files are not modified.
-
-### Chat interface refinement
-
-LevelUp uses the official assistant-ui thread, composer, message, action bar and suggestion primitives, keeping Neural Azure styling localized to the application. The floating window has one integrated header with New chat and Minimize, a centered welcome view, assistant avatar, copy-response action, responsive composer and a single typing indicator. Authenticated thread history and guest endpoints continue to use the existing external-store runtime adapter. No third-party library source code is patched.
-
-
-### LevelUp tool-calling architecture
-
-Ordinary chat, follow-ups, return questions and natural-language order requests
-are interpreted by Ollama. The `only-app` profile enables Ollama native tools
-by default (`OLLAMA_TOOLS_ENABLED=true`), with scoped, read-only tools for
-catalog, orders, and Library. The server verifies the user's identity and
-validates every tool call; it does not pass database credentials to Ollama.
-A model without native tool support returns `AI_TOOLS_UNSUPPORTED`, rather than
-fabricating or silently substituting a scripted answer. Explicit `/orders` and
-other slash commands are retained solely for diagnostics. Typed refund
-previews/confirmations remain deterministic *transaction safety gates*, not
-natural-language interpretation. Select a tool-capable model in Lab Settings.
-
-### Tool-call troubleshooting
-
-A model that prints `get_orders()` in chat has **not** called the function.
-A real Ollama tool invocation appears in the structured response field
-`message.tool_calls`, and the API logs `LevelUp completed read-only tool:
-get_orders`. LevelUp rejects obvious text-only pseudo-calls with
-`AI_TOOL_NOT_SELECTED` instead of displaying them as if real data were
-retrieved. Use a model with reliable native tool calling in Lab Settings;
-passing tool definitions alone does not guarantee the model will select them.
-
-## LevelUp inference timeouts
-
-The Compose API service accepts these environment variables (seconds): `OLLAMA_CONNECT_TIMEOUT` (5), `OLLAMA_INFERENCE_TIMEOUT` (180, HTTP transport inactivity per inference), and `LEVELUP_OPERATION_TIMEOUT` (600, cumulative model inference budget including tool rounds). Positive finite values up to 1800 seconds are accepted. Invalid values use the defaults. Recreate the API container after changing `.env`. Existing concurrency and tool-round limits remain unchanged. External reverse proxies, if present, must accommodate the operation timeout. The diagnostic Repeater retains its separate timeout.
+Las marcas, videojuegos y dependencias de terceros conservan sus respectivos derechos. Consulta los archivos y avisos del repositorio antes de reutilizar o redistribuir componentes. El repositorio no contiene actualmente un archivo `LICENSE` en su raíz; no debe asumirse una licencia de código abierto específica sin incorporarla expresamente.
