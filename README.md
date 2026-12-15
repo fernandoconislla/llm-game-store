@@ -98,7 +98,7 @@ Si Ollama está instalado en el propio host Kali, puedes indicar `http://host.do
 sudo docker compose --profile full up -d --build
 ```
 
-Sin `.env`, este perfil usa la URL interna `http://ollama:11434` y prepara el modelo predeterminado `mistral:7b` si todavía no está descargado. Puedes cambiar el servidor o modelo efectivo desde **Configuración del laboratorio**, pero si quieres que Docker descargue automáticamente otro modelo, define `OLLAMA_MODEL` antes de iniciar el perfil.
+Sin `.env`, este perfil usa la URL interna `http://ollama:11434` y prepara el modelo predeterminado `qwen3.5:9b` si todavía no está descargado. Puedes cambiar el servidor o modelo efectivo desde **Configuración del laboratorio**, pero si quieres que Docker descargue automáticamente otro modelo, define `OLLAMA_MODEL` antes de iniciar el perfil.
 
 Elige **un perfil**. Si cambias desde `full` a `only-app`, detén primero el contenedor Ollama del perfil anterior. La tienda puede estar accesible antes de que el modelo termine de prepararse.
 
