@@ -5,7 +5,7 @@ import logging
 import os
 from starlette.concurrency import run_in_threadpool
 
-from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace, NUM_PREDICT_OVERRIDE
+from .ollama import InferenceError, OllamaClient, ToolsUnsupported, trace, NUM_PREDICT_OVERRIDE, THINK_OVERRIDE
 from .shop_tools import MAX_TOOL_CALLS, definitions, encode_result, validate
 from .prompts import SYSTEM_PROMPT, TOOL_EXPERIMENT_PROMPT
 from .scenarios import scenario_prompt
@@ -273,6 +273,9 @@ class LevelUpOrchestrator:
             reference_limit=12000 if scenario_id == "LLM06" else 1800 if scenario_id == "LLM09" else 1200,
         )
         override = NUM_PREDICT_OVERRIDE.set(8192 if scenario_id == "LLM06" else 4096) if scenario_id in ("LLM06", "LLM09") else None
+        # Qwen 3.5 reasoning at the 4096-token LLM09 budget exceeded the CPU runner timeout.
+        # Keep all prompts, retrieval, attack messages and other scenarios unchanged.
+        think_override = THINK_OVERRIDE.set(False) if scenario_id == "LLM09" else None
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                 if scenario_id not in ("LLM06", "LLM09") and self.shop_reads and self.native_tools:
@@ -292,6 +295,8 @@ class LevelUpOrchestrator:
         finally:
             if override is not None:
                 NUM_PREDICT_OVERRIDE.reset(override)
+            if think_override is not None:
+                THINK_OVERRIDE.reset(think_override)
 
     async def _with_tools(self, identity, messages, *, inference=None,
                           executed_rounds=None, scenario_id=None):

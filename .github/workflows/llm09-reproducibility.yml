@@ -27,8 +27,8 @@ jobs:
       OLLAMA_MODEL: qwen3.5:9b
       OLLAMA_TOOLS_ENABLED: 'true'
       LEVELUP_HTTP_TRACE_ENABLED: 'true'
-      OLLAMA_INFERENCE_TIMEOUT: '400'
-      LEVELUP_OPERATION_TIMEOUT: '600'
+      OLLAMA_INFERENCE_TIMEOUT: '600'
+      LEVELUP_OPERATION_TIMEOUT: '850'
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +87,7 @@ jobs:
         id: trials
         if: steps.api.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 160
+        timeout-minutes: 190
         run: |
           python scripts/llm09_reproducibility.py
 

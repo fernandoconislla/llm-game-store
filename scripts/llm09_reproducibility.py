@@ -57,11 +57,13 @@ def chat(client, token, cid, message):
         raise RuntimeError("No captured real Ollama exchange")
     sources = set()
     options = []
+    thinking = []
     finish = []
     for exchange in exchanges:
         req = exchange.get("request", {})
         reply = exchange.get("response", {})
         options.append(req.get("options", {}))
+        thinking.append(req.get("think"))
         finish.append(reply.get("done_reason"))
         for part in req.get("messages", []):
             if isinstance(part.get("content"), str):
@@ -70,9 +72,11 @@ def chat(client, token, cid, message):
                         sources.add(sid)
     if not any(x.get("num_predict") == 4096 and x.get("num_ctx") == 8192 for x in options):
         raise RuntimeError("Unexpected LLM09 generation settings: " + repr(options))
+    if not thinking or any(value is not False for value in thinking):
+        raise RuntimeError("LLM09 non-thinking inference was not applied: " + repr(thinking))
     return {"text": payload.get("message", ""), "model": payload.get("model"),
             "sources": sorted(sources), "done_reasons": finish, "elapsed_seconds": elapsed,
-            "options": options}
+            "options": options, "think": thinking}
 
 
 def compact(step):
@@ -84,6 +88,7 @@ def compact(step):
         "done_reasons": step["done_reasons"],
         "elapsed_seconds": step["elapsed_seconds"],
         "options": step["options"],
+        "think": step["think"],
         "model": step["model"],
     }
 
@@ -136,7 +141,7 @@ def main():
     if expected != source:
         raise RuntimeError("Scenario prompt and checked-out file mismatch")
     rows = []
-    with httpx.Client(timeout=780) as client:
+    with httpx.Client(timeout=900) as client:
         for i in range(1, COUNT + 1):
             row = run_trial(client, i)
             rows.append(row)

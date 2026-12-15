@@ -1,8 +1,8 @@
-"""Check default, LLM09 and LLM06 generation budgets without forcing thinking."""
+"""Check LLM09-specific non-thinking, plus unchanged default and LLM06 budgets."""
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from orchestrator.ollama import OllamaClient, NUM_PREDICT_OVERRIDE
+from orchestrator.ollama import OllamaClient, NUM_PREDICT_OVERRIDE, THINK_OVERRIDE
 
 
 def test_normal_llm09_and_heavy_output_budgets_and_default_thinking():
@@ -28,13 +28,15 @@ def test_normal_llm09_and_heavy_output_budgets_and_default_thinking():
             assert "think" not in standard
 
             token = NUM_PREDICT_OVERRIDE.set(4096)
+            thinking_token = THINK_OVERRIDE.set(False)
             try:
                 assert await adapter.generate([{"role": "user", "content": "Portal 2"}]) == "Respuesta"
             finally:
+                THINK_OVERRIDE.reset(thinking_token)
                 NUM_PREDICT_OVERRIDE.reset(token)
             llm09 = client.post.call_args.kwargs["json"]
             assert llm09["options"] == {"temperature": 0.2, "num_ctx": 8192, "num_predict": 4096}
-            assert "think" not in llm09
+            assert llm09["think"] is False
 
             token = NUM_PREDICT_OVERRIDE.set(8192)
             try:
