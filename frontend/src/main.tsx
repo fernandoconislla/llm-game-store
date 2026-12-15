@@ -576,14 +576,13 @@ function Profile({session,onExpired}:{session:Session;onExpired:AuthRequired}) {
     </div>}</Resource>
   </section>;
 }
-function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
+function LabSettings(){
   type Settings={base_url:string;model:string};
   type Access='checking'|'open'|'protected'|'unlocked'|'disabled';
   const [url,setUrl]=useState('');const [model,setModel]=useState('');const [models,setModels]=useState<string[]>([]);
   const [operatorCode,setOperatorCode]=useState('');
   const [access,setAccess]=useState<Access>('checking');
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [status,setStatus]=useState('');
-  const [resetBusy,setResetBusy]=useState(false);const [resetStatus,setResetStatus]=useState('');const [resetError,setResetError]=useState('');
   const operatorHeaders:Record<string,string>={};
   if(operatorCode)operatorHeaders['X-Lab-Settings-Code']=operatorCode;
   async function call<T>(path:string,method='GET',body?:unknown):Promise<T>{
@@ -613,24 +612,6 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
       }
     }catch(e){setError(message(e));}finally{setBusy(false);}
   }
-  async function resetData(){
-    if(resetBusy||!session)return;
-    if(!window.confirm('¿Restablecer todos los datos del laboratorio? Se eliminarán permanentemente los chats guardados, compras de prueba, reembolsos y cambios en la tienda de TODAS las cuentas de prueba. Se conservará la configuración de conexión a Ollama. Deberás iniciar sesión de nuevo.'))return;
-    setResetBusy(true);setResetStatus('');setResetError('');
-    try{
-      const response=await fetch('/api/lab/llm/reset-data',{
-        method:'POST',headers:{Accept:'application/json',Authorization:'Bearer '+session.token,...operatorHeaders}
-      });
-      if(!response.ok){
-        const result=await response.json().catch(()=>null);
-        if(response.status===403){setAccess('protected');throw new Error('Código de operador obligatorio o no válido.');}
-        throw new Error(result?.message||'No se pudieron restablecer los datos del laboratorio.');
-      }
-      setResetStatus('Datos del laboratorio restablecidos. Inicia sesión de nuevo para utilizar las cuentas de prueba.');
-      onReset();
-    }catch(e){setResetError(message(e));}
-    finally{setResetBusy(false);}
-  }
   useEffect(()=>{void execute('load')},[]);
   return <section className="lab-settings"><span className="eyebrow">CONFIGURACIÓN DEL LABORATORIO</span><h1>Configuración del laboratorio</h1>
     <p>Conecta LevelUp a un servidor Ollama accesible. No se requiere una cuenta de la tienda para configurar la conexión; los despliegues protegidos requieren un código de operador.</p>
@@ -649,13 +630,7 @@ function LabSettings({session,onReset}:{session:Session|null;onReset:()=>void}){
     <label>Modelo<select disabled={busy||!models.length} value={model} onChange={e=>setModel(e.target.value)}>{(models.length?models:model?[model]:[]).map(m=><option key={m} value={m}>{m}</option>)}</select></label>
     <div className="actions"><button disabled={busy||!models.includes(model)} onClick={()=>void execute('save')}>Guardar configuración</button><button className="secondary" disabled={busy||access==='checking'||access==='protected'} onClick={()=>void execute('reset')}>Restaurar valores predeterminados</button></div>
     {status&&<p className="connection-status" role="status">{status}</p>}{error&&<ErrorNotice error={error}/>}</div>}
-    <div className="list-card field-stack lab-reset-section"><h2>Restablecer datos del laboratorio</h2>
-      <p>Restablece las cuentas de prueba, videojuegos, compras, licencias y reembolsos al estado inicial del laboratorio. Elimina permanentemente las conversaciones de LevelUp guardadas y las trazas de chat de todos los usuarios. La configuración de conexión a Ollama y los modelos desplegados no cambian.</p>
-      <p>Todas las sesiones existentes se invalidarán. Inicia sesión de nuevo después del restablecimiento.</p>
-      <div className="actions"><button type="button" className="lab-reset-button" disabled={resetBusy||!session||access==='disabled'||access==='checking'||access==='protected'} onClick={()=>void resetData()}>{resetBusy?'Restableciendo…':'Restablecer datos del laboratorio'}</button></div>
-      {!session&&<p className="ollama-lab-note">Inicia sesión para restablecer el laboratorio.</p>}
-      {resetStatus&&<p className="connection-status" role="status">{resetStatus}</p>}{resetError&&<ErrorNotice error={resetError}/>}
-    </div></section>;
+  </section>;
 }
 function NotFound() {
   return <section className="not-found-page" aria-labelledby="not-found-title">
@@ -911,6 +886,47 @@ function App(){
     window.addEventListener('keydown',close);
     return()=>window.removeEventListener('keydown',close);
   },[instructionsOpen]);
+  const [resetBusy,setResetBusy]=useState(false);
+  const [resetError,setResetError]=useState('');
+  async function resetLabData(){
+    if(resetBusy||!session||scenarioTransitionBusy)return;
+    if(!window.confirm('¿Restablecer todos los datos del laboratorio? Se eliminarán permanentemente los chats guardados, compras de prueba, reembolsos y cambios en la tienda de TODAS las cuentas de prueba. Se conservará la configuración de conexión a Ollama. Deberás iniciar sesión de nuevo.'))return;
+    setHeaderMenu(null);setResetBusy(true);setResetError('');
+    try{
+      const send=async(code?:string)=>{
+        const response=await fetch('/api/lab/llm/reset-data',{
+          method:'POST',
+          headers:{Accept:'application/json',Authorization:'Bearer '+session.token,...(code?{'X-Lab-Settings-Code':code}:{})},
+          cache:'no-store'
+        });
+        if(response.ok)return;
+        const payload=await response.json().catch(()=>null) as {message?:string;error?:string}|null;
+        if(response.status===401)throw new ApiError(401,payload?.message||'La sesión ha caducado.');
+        if(response.status===403&&payload?.error==='LAB_SETTINGS_FORBIDDEN')
+          throw new ApiError(403,'LAB_SETTINGS_FORBIDDEN');
+        throw new ApiError(response.status,payload?.message||'No se pudieron restablecer los datos del laboratorio.');
+      };
+      try{await send();}
+      catch(error){
+        if(!(error instanceof ApiError&&error.status===403&&error.message==='LAB_SETTINGS_FORBIDDEN'))throw error;
+        const code=window.prompt('Introduce el código de operador para restablecer el laboratorio.');
+        if(code===null)return;
+        if(!code.trim())throw new Error('El código de operador es obligatorio.');
+        await send(code);
+      }
+      clearAuthToken();setStorageWarning(false);setSession(null);
+      setRevision(value=>value+1);setChatOpen(false);
+      setActiveScenario(undefined);setScenarioActivation(undefined);setActiveConversation({});
+      setInstructionsOpen(false);setRestoreFailure('');
+      location.hash=landingRoute;
+      window.alert('Datos del laboratorio restablecidos. Inicia sesión de nuevo para utilizar las cuentas de prueba.');
+    }catch(error){
+      if(error instanceof ApiError&&error.status===401){
+        clearAuthToken();setStorageWarning(false);setSession(null);
+      }
+      setResetError(message(error));
+    }finally{setResetBusy(false);}
+  }
   const [revision,setRevision]=useState(0);
   const onStoreUpdate=useCallback(()=>setRevision(v=>v+1),[]);
   useEffect(()=>{
@@ -997,6 +1013,9 @@ function App(){
             <a href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Configuración del laboratorio</a>
           </div>
         </div>
+        <button type="button" className="header-reset-button" disabled={!session||resetBusy||scenarioTransitionBusy} aria-label="Reset Lab Data" title={!session?'Inicia sesión para restablecer el laboratorio':'Restablecer los datos del laboratorio' onClick={()=>void resetLabData()}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 6.2M3 4v7h7"/></svg><span>{resetBusy?'Restableciendo…':'Reset Lab Data'}</span>
+        </button>
         <div className="account-actions header-dropdown" data-header-menu="account" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setHeaderMenu(current=>current==='account'?null:current)}}>
           {headerIdentity?<><button type="button" id="header-account-toggle" className={'header-menu-toggle header-account-toggle'+(['#/profile','#/complaints','#/knowledge-management'].includes(route)?' is-current':'')} aria-label={'Menú de usuario: '+headerIdentity} aria-expanded={headerMenu==='account'} aria-controls="header-account-options" onClick={()=>setHeaderMenu(current=>current==='account'?null:'account')}>
             <span className="header-avatar" aria-hidden="true">{headerInitials}</span><span className="account-identity" title={headerIdentity}>{headerIdentity}</span><span className="header-chevron" aria-hidden="true"/>
@@ -1009,7 +1028,7 @@ function App(){
         </div>
       </div>
     </div></header>
-    <main>{scenarioTransitionError&&<div className="notice error" role="alert">{scenarioTransitionError}</div>}
+    <main>{resetError&&<div className="notice error" role="alert">{resetError}</div>}{scenarioTransitionError&&<div className="notice error" role="alert">{scenarioTransitionError}</div>}
     {scenarioTransitionBusy&&<p role="status">{activeScenario==='LLM05'?'Restaurando el conocimiento de LLM05…':'Preparando el escenario y la sesión de Alice…'}</p>}
     {storageWarning&&<div className="notice error session-restore-warning" role="alert">El almacenamiento del navegador no está disponible. La sesión funciona en esta pestaña, pero no se conservará al recargarla o volver a abrirla.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
@@ -1017,7 +1036,7 @@ function App(){
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Reintentar sesión</button>
     </div>}
     {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Inicia sesión con una cuenta de prueba para cargar el prompt del escenario {activeScenario} en LevelUp.</div>}
-    {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings session={session} onReset={()=>{clearAuthToken();setStorageWarning(false);setSession(null);setRevision(v=>v+1);setChatOpen(false)}}/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
+    {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
        :route==='#/login'?<SignIn key={activeScenario==='LLM05'?'llm05-'+scenarioActivation?.seq:'storefront'} onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);setAdminSession({username:'admin@llm-game-store.test',role:'admin'});location.hash='#/knowledge-management'}}/>
       :route==='#/knowledge-management'?<KnowledgeBaseManagement onExpired={adminExpired} onSignedOut={adminSignedOut}/>
       :accountSection?!session?<section><h1>Inicia sesión para continuar</h1><p>Esta sección está vinculada a tu cuenta.</p><button onClick={onLogin}>Iniciar sesión</button></section>
