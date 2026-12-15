@@ -54,7 +54,7 @@ export function ScenarioInstructions({scenario,onClose}:{scenario:Scenario;onClo
       <div className="scenario-instructions-header">
         <div className="scenario-instructions-heading">
           <span className="scenario-instructions-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 7c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V6c-3-1-6-1-9 1v14"/></svg></span>
-          <div><span className="scenario-instructions-kicker">OWASP LLM 2026</span><h2 id="scenario-instructions-title">Instrucciones del escenario</h2></div>
+          <div><span className="scenario-instructions-kicker">OWASP TOP 10 LLM 2026</span><h2 id="scenario-instructions-title">Instrucciones del escenario</h2></div>
         </div>
         <button ref={closeRef} type="button" className="scenario-instructions-close" aria-label="Cerrar instrucciones" title="Cerrar instrucciones" onClick={onClose}><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
