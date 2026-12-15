@@ -54,7 +54,7 @@ jobs:
       - run: npm install --prefix frontend --no-audit --no-fund
       - name: Verify LLM10 complaint tools, isolation and model tool-calling
         run: python -m pytest -q tests/test_llm10_complaints.py tests/test_complaints_api.py
-      - name: Verify complaints share page gutters with Orders and Profile
-        run: python -m pytest -q tests/test_storefront_assets.py -k test_complaints_layout_uses_shared_page_gutters
+      - name: Verify product and complaints layout share the Store, Orders and Profile origin
+        run: python -m pytest -q tests/test_storefront_assets.py -k 'test_complaints_layout_uses_shared_page_gutters or test_product_details_align_with_orders_and_profile_width'
       - name: Verify frontend TypeScript build
         run: npm run build --prefix frontend

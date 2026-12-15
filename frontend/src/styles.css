@@ -98,6 +98,8 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .levelup-http-trace p{font-size:.78rem;line-height:1.5;color:var(--contrast-70)}
 .levelup-trace-exchange{border-top:1px solid var(--contrast-25);padding-top:10px;margin-top:10px;min-width:0}
 .levelup-trace-exchange strong{display:block;overflow-wrap:anywhere;margin-bottom:8px}
+/* Product details use the same left-aligned 920px content column as Orders and Profile. */
+.product-detail-page{width:100%;max-width:920px;min-width:0;margin-inline:0}
 .game-detail-content{min-width:0;max-width:1050px}
 .game-detail-genre{display:inline-flex;align-items:center;gap:12px;font-size:.86rem;font-weight:700;color:var(--primary);margin:4px 0 18px}
 .game-detail-section{padding:22px 0;border-top:1px solid var(--contrast-15)}

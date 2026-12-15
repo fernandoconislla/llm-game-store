@@ -408,3 +408,18 @@ def test_complaints_layout_uses_shared_page_gutters():
     assert ".complaints-page{padding:" not in css
     assert '<section className="complaints-page" aria-labelledby="complaints-title">' in frontend
     assert '<div className="page-heading page-heading-copy">' in frontend
+
+
+def test_product_details_align_with_orders_and_profile_width():
+    """Product detail uses the same left origin and 920px card column as orders."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    css = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    frontend = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    assert ".product-detail-page{width:100%;max-width:920px;min-width:0;margin-inline:0}" in css
+    assert ".orders-history-page .list-stack,.order-detail-page .list-stack{max-width:920px" in css
+    assert ".profile-card{max-width:920px}" in css
+    assert 'className="detail product-detail-page"' in frontend
+    assert 'className="back product-back"' in frontend
+    assert ".product-detail-page{grid-template-columns:minmax(0,1fr)}" in css
