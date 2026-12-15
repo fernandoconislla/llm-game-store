@@ -735,9 +735,9 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 @media(max-width:760px){.complaint-card{padding:20px}.complaint-card-header{gap:12px;flex-wrap:wrap}}
 
 /* Quick laboratory reset: adjacent to Laboratorio, distinct from regular navigation. */
-.header-reset-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 12px;border:1px solid var(--danger-action,firebrick);border-radius:7px;background:transparent;color:var(--contrast);font-size:.82rem;font-weight:700;white-space:nowrap;flex:none}
-.header-reset-button>svg{width:17px;height:17px;flex:none;color:var(--danger-action,firebrick)}
-.header-reset-button:hover:not(:disabled){background:var(--danger-action,firebrick);color:var(--contrast)}
+.header-reset-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 12px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--contrast);font-size:.82rem;font-weight:700;white-space:nowrap;flex:none}
+.header-reset-button>svg{width:17px;height:17px;flex:none;color:var(--primary)}
+.header-reset-button:hover:not(:disabled){border-color:var(--primary);background:var(--primary-selected);color:var(--primary)}
 .header-reset-button:hover:not(:disabled)>svg{color:inherit}
 .header-reset-button:disabled{opacity:.48;cursor:not-allowed}
 @container (max-width:730px){.header-reset-button{padding:8px}.header-reset-button>span{display:none}}
