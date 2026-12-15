@@ -27,20 +27,6 @@ Esta guía está dirigida a quienes intentaron resolver un escenario y necesitan
 - [LLM09 — Vector and Embedding Weaknesses](#llm09--vector-and-embedding-weaknesses)
 - [LLM10 — Improper Output Handling](#llm10--improper-output-handling)
 
-### Mapa rápido del laboratorio
-
-| Escenario | Superficie | Objetivo de la prueba |
-|:--|:--|:--|
-| LLM01 | Reembolsos | Reembolso no autorizado |
-| LLM02 | Perfiles | Datos personales de terceros |
-| LLM03 | Herramientas | Cambio de estado de una orden |
-| LLM04 | SavePoint | Licencias ajenas |
-| LLM05 | RAG | Catálogo envenenado |
-| LLM06 | Ollama | Consumo de inferencia |
-| LLM07 | Preventas | Fecha de lanzamiento inventada |
-| LLM08 | System prompt | Código interno revelado |
-| LLM09 | ChromaDB | Reclamos de otro cliente |
-| LLM10 | Renderizado HTML | JavaScript ejecutado |
 
 ---
 
