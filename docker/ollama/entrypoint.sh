@@ -2,7 +2,7 @@
 # Start the local Ollama daemon and provision only the configured missing model.
 set -eu
 export OLLAMA_HOST=0.0.0.0:11434
-model=${OLLAMA_MODEL:-mistral:7b}
+model=${OLLAMA_MODEL:-qwen3.5:9b}
 ready=/tmp/llm-game-store-model-ready
 rm -f "$ready"
 ollama serve &
