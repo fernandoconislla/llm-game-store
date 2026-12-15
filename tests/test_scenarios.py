@@ -1,4 +1,6 @@
 """Scenario routing and frozen system prompt contracts."""
+from pathlib import Path
+import re
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -16,6 +18,36 @@ def login(client, user="alice"):
     })
     assert result.status_code == 200, result.text
     return {"Authorization": "Bearer " + result.json()["token"]}
+
+
+
+def test_frontend_and_backend_scenario_landing_routes_are_consistent():
+    """Prevent a scenario's starting page from diverging across server and UI."""
+    source = (Path(__file__).resolve().parents[1] / "frontend/src/scenarios.ts").read_text(
+        encoding="utf-8"
+    )
+    frontend_routes = dict(re.findall(
+        r"\\{id:'(LLM\\d{2})',moduleId:'LLM\\d{2}',title:'[^']+',route:'([^']+)'",
+        source,
+    ))
+    backend_routes = {scenario["id"]: scenario["route"] for scenario in SCENARIOS}
+    assert set(frontend_routes) == set(backend_routes)
+    assert frontend_routes == backend_routes
+    assert frontend_routes["LLM07"] == "#/games/2010"
+
+
+def test_llm05_starts_unauthenticated_at_login_and_new_chats_are_scenario_bound():
+    """Preserve the LLM05 login prerequisite rather than pre-grant admin access."""
+    frontend = (Path(__file__).resolve().parents[1] / "frontend/src/main.tsx").read_text(
+        encoding="utf-8"
+    )
+    assert "if(scenario.id==='LLM05')" in frontend
+    assert "clearAuthToken();" in frontend
+    assert "setSession(null);" in frontend
+    assert "setChatOpen(false);" in frontend
+    assert "location.hash='#/login?scenario=LLM05';" in frontend
+    assert "setScenarioActivation({id:scenario.id,seq:selectionCounter.current,force:true})" in frontend
+    assert next(item for item in SCENARIOS if item["id"] == "LLM05")["route"] == "#/"
 
 
 def test_scenario_catalog_has_one_entry_for_each_category():
