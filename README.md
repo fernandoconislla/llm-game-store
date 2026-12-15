@@ -2,38 +2,38 @@
 
 <img src="public/assets/brand/logo.svg" alt="LLM Game Store" width="240">
 
-**LLM Game Store** es una tienda ficticia de videojuegos y un laboratorio educativo para estudiar vulnerabilidades de aplicaciones que integran modelos de lenguaje, organizado en diez módulos **OWASP Top 10 LLM 2026**.
+**LLM Game Store** is a fictional video-game storefront and an educational AI application security lab featuring ten scenarios organized around **OWASP Top 10 LLM 2026**.
 
-La tienda incluye catálogo, cuentas de demostración, compras, licencias digitales, órdenes y **LevelUp**, un asistente conectado a Ollama. Los escenarios permiten investigar riesgos en prompts, herramientas, RAG, componentes externos y tratamiento de las respuestas de IA.
+The application includes a catalog, demo accounts, purchases, digital activation keys, order management, and **LevelUp**, an AI assistant connected to Ollama. The exercises explore prompt injection, sensitive information disclosure, excessive agency, third-party components, knowledge poisoning, resource consumption, misinformation, hidden context, vector retrieval, and unsafe model output.
 
 > [!WARNING]
-> **Laboratorio intencionalmente vulnerable.** Utilízalo únicamente en una red de prácticas aislada. No lo publiques en Internet ni introduzcas credenciales, información personal, claves de activación o datos comerciales reales. Las identidades, órdenes y licencias del proyecto son ficticias.
+> **Intentionally vulnerable training application.** Run only on an isolated, trusted laboratory network. Never expose this service to the public Internet or use real customer data, credentials, payments, or activation keys. All included accounts, orders, and licenses are fictional.
 
-**Documentación:** [English](README.md) · **Español** · [Guías de explotación](#walkthroughs)
+**Documentation:** **English** · [Español](README_ES.md) · [Walkthroughs](#7-walkthroughs)
 
 ---
 
-## 1. Requisitos
+## 1. Requirements
 
-**Kali Linux** es el entorno recomendado para ejecutar la aplicación. Se requieren Docker Engine y Docker Compose v2, conexión de red para descargar dependencias y un servidor **Ollama** con el modelo que se seleccione para las prácticas.
+**Kali Linux** is the recommended Docker host. You need Docker Engine, Docker Compose v2, network access to download dependencies, and an **Ollama** server with an installed compatible model.
 
-- **Perfil `only-app`:** ejecuta la aplicación en Docker y conecta con Ollama instalado en Windows, Kali u otro equipo autorizado.
-- **Perfil `full`:** ejecuta la aplicación y Ollama en contenedores; descarga el modelo configurado si no se encuentra en el volumen persistente.
-- **Modelo:** el valor inicial de Compose es `mistral:7b`; puede cambiarse desde la configuración del laboratorio. Los resultados de ataques y tool-calling dependen del modelo concreto.
-- **Recursos:** la memoria, el uso de GPU/CPU y los tiempos de inferencia varían según el modelo. El perfil completo puede necesitar bastante almacenamiento y memoria.
+- **`only-app` profile:** run the application in Docker while using an existing Ollama installation on Windows, Kali, or another authorized machine.
+- **`full` profile:** run the application and Ollama in Docker; the model is provisioned in the persistent model volume if missing.
+- **Model:** the initial Compose default is `mistral:7b`. The effective model can be changed in Lab Settings; tool reliability and exploit reproducibility depend on the actual model.
+- **Resources:** CPU/GPU use, memory, disk space, and inference latency depend on the selected model.
 
-Comprueba las herramientas instaladas:
+Check the installed tools:
 
 ```bash
 docker --version
 docker compose version
 ```
 
-En Kali, añade `sudo` a los comandos de Docker si tu usuario no tiene permisos.
+On Kali, prefix Docker commands with `sudo` when required.
 
-## 2. Instalación y despliegue
+## 2. Installation and deployment
 
-### 2.1. Descargar el proyecto
+### 2.1. Clone the repository
 
 ```bash
 git clone https://github.com/fernandoconislla/llm-game-store.git
@@ -41,240 +41,239 @@ cd llm-game-store
 cp .env.example .env
 ```
 
-### 2.2. Configurar Ollama
+### 2.2. Configure Ollama
 
-**Opción A — Ollama externo (`only-app`):** edita `.env` con una dirección alcanzable **desde el contenedor** y un modelo previamente instalado.
+**Option A — External Ollama (`only-app`):** edit `.env` with an Ollama URL reachable **from the API container**, and choose a model already installed on that server.
 
 ```dotenv
 OLLAMA_BASE_URL=http://host.docker.internal:11434
 OLLAMA_MODEL=mistral:7b
 ```
 
-Si Ollama se ejecuta en otra máquina, sustituye `host.docker.internal` por su IP privada autorizada. El servidor debe escuchar en una interfaz accesible y el firewall debe limitar el acceso a la red de prácticas. También puedes seleccionar el servidor y el modelo desde **Configuración del laboratorio**; la configuración guardada en SQLite tiene prioridad sobre los valores iniciales de entorno.
+For Ollama on another machine, replace `host.docker.internal` with an approved private LAN address. The Ollama service must listen on a reachable interface and its firewall should permit only the trusted lab network. You can also set the server/model from **Lab Settings**; settings saved in SQLite take precedence over initial environment defaults.
 
-**Opción B — Ollama en Docker (`full`):** conserva la URL interna predeterminada `http://ollama:11434` y elige el modelo mediante `OLLAMA_MODEL`.
+**Option B — Bundled Ollama (`full`):** retain the default internal URL `http://ollama:11434` and select the model with `OLLAMA_MODEL`.
 
-### 2.3. Iniciar la aplicación
+### 2.3. Start the application
 
 ```bash
-# Aplicación + Ollama externo
+# Application with external Ollama
 sudo docker compose --profile only-app up -d --build
 
-# O bien: aplicación + Ollama en Docker
+# OR: application with Ollama in Docker
 sudo docker compose --profile full up -d --build
 ```
 
-No ejecutes ambos perfiles simultáneamente. El perfil `full` prepara el modelo en un volumen persistente. El frontend puede estar disponible antes de que finalice la descarga del modelo.
+Choose one profile for your deployment. Under `full`, the frontend may become available before Ollama finishes provisioning the model.
 
-### 2.4. Comprobar el despliegue y actualizar
+### 2.4. Check status, update, and stop
 
 ```bash
 sudo docker compose --profile only-app ps
 sudo docker compose --profile only-app logs --tail=100 api
 
-# Actualizar una instalación existente
+# Update an existing installation
 git pull origin main
 sudo docker compose --profile only-app up -d --build
-```
 
-Si utilizas `full`, cambia `only-app` por `full`. Para detener sin borrar volúmenes:
-
-```bash
+# Stop without removing volumes
 sudo docker compose --profile only-app down
 ```
 
+Replace `only-app` with `full` when using the bundled Ollama profile.
+
 > [!CAUTION]
-> No utilices `docker compose down --volumes` si quieres conservar la base de datos, las configuraciones o los modelos descargados: elimina los volúmenes del proyecto.
+> Do not run `docker compose down --volumes` if you need to retain the database, saved model configuration, or downloaded models. That command deletes this project's persistent volumes.
 
-## 3. Acceso al laboratorio
+## 3. Accessing the laboratory
 
-| Interfaz | Dirección desde el equipo Docker |
+| Component | URL from the Docker host |
 | --- | --- |
-| Tienda | `http://127.0.0.1:8800/` |
-| Conversación LevelUp | `http://127.0.0.1:8800/chat` |
-| Configuración del laboratorio | `http://127.0.0.1:8800/#/lab-settings` |
-| Inspector de Ollama | `http://127.0.0.1:8800/#/ollama-lab` |
-| Documentación API (Swagger) | `http://127.0.0.1:8800/api/docs` |
-| Laboratorio ilustrativo independiente | `http://127.0.0.1:8800/owasp-lab/` |
+| Storefront | `http://127.0.0.1:8800/` |
+| LevelUp chat | `http://127.0.0.1:8800/chat` |
+| Lab Settings | `http://127.0.0.1:8800/#/lab-settings` |
+| Ollama Inspector | `http://127.0.0.1:8800/#/ollama-lab` |
+| Swagger API documentation | `http://127.0.0.1:8800/api/docs` |
+| Independent illustrative OWASP lab | `http://127.0.0.1:8800/owasp-lab/` |
 
-El puerto publicado es **8800**, salvo que establezcas otro `STORE_PORT`. Con `STORE_BIND_HOST=0.0.0.0` (predeterminado), puedes entrar desde un navegador en Windows o Burp Suite usando `http://<IP-DE-KALI>:8800/`. Consulta la IP con `ip -4 addr`. Para restringir la escucha al propio host, establece `STORE_BIND_HOST=127.0.0.1` y recrea el contenedor.
+The published port defaults to **8800**; set `STORE_PORT` to change it. The default `STORE_BIND_HOST=0.0.0.0` supports testing from a trusted Windows browser or Burp Suite using `http://<KALI-IP>:8800/`. Find the host address with `ip -4 addr`. For host-only access, set `STORE_BIND_HOST=127.0.0.1` and recreate the container.
 
 > [!IMPORTANT]
-> La opción `LAB_SETTINGS_LOCAL_OPEN=true` está habilitada por defecto en Compose para facilitar el laboratorio local. Quien alcance el servidor podría acceder a su configuración de Ollama. Mantén la red aislada; en redes menos confiables utiliza un código de operador y una lista de orígenes permitidos.
+> Compose defaults to `LAB_SETTINGS_LOCAL_OPEN=true` for a convenient local lab. Anyone who can access this service may also be able to configure Ollama. Keep networking isolated; use an operator code and allowlisted origins for less-trusted environments.
 
-## 4. Credenciales iniciales
+## 4. Initial credentials
 
-| Identidad | Correo | Contraseña |
+| Identity | Email | Password |
 | --- | --- | --- |
-| Alice — cuenta de pruebas principal | `alice@llm-game-store.test` | `LLMGameStoreDemo!` |
-| Bob — identidad ficticia para pruebas de privacidad | `bob@llm-game-store.test` | `LLMGameStoreDemo!` |
+| Alice — primary demo account | `alice@llm-game-store.test` | `LLMGameStoreDemo!` |
+| Bob — fictional privacy-testing identity | `bob@llm-game-store.test` | `LLMGameStoreDemo!` |
 
-La aplicación es un **laboratorio monousuario**: Alice y Bob representan identidades de datos ficticias, no dos participantes que deban trabajar simultáneamente. Al seleccionar un escenario se prepara automáticamente un nuevo estado de Alice, excepto en **LLM05**, que presenta su inicio de sesión administrativo intencionalmente vulnerable.
+This is a **single-operator lab**: Alice and Bob are fictional account identities, not separate people expected to use the environment at the same time. Selecting a scenario automatically prepares Alice's fresh demo state, except **LLM05**, which opens its intentionally vulnerable training-administrator sign-in.
 
-## 5. Arquitectura técnica
+## 5. Technical architecture
 
 ```mermaid
 flowchart TD
-    A["Navegador — React / TypeScript"] --> B["FastAPI — aplicación integrada"]
-    B --> C["Backend comercial"]
-    B --> D["Orquestador LevelUp"]
-    C --> E[("SQLite — cuentas, juegos y órdenes")]
-    D --> F["Ollama — inferencia local"]
-    D --> G["Herramientas autorizadas y controladas"]
+    A["Browser — React / TypeScript"] --> B["FastAPI — integrated application"]
+    B --> C["Commercial backend"]
+    B --> D["LevelUp orchestrator"]
+    C --> E[("SQLite — accounts, games and orders")]
+    D --> F["Ollama — local inference"]
+    D --> G["Validated tool adapters"]
     G --> C
-    D --> H["RAG de catálogo — Markdown"]
-    D --> I["RAG vectorial LLM09 — ChromaDB"]
+    D --> H["Catalog RAG — Markdown"]
+    D --> I["LLM09 vector RAG — ChromaDB"]
     D --> E
 ```
 
-- `frontend/`: tienda, navegación OWASP, chat LevelUp, Inspector y configuración.
-- `backend/`: catálogo, autenticación JWT, órdenes, reembolsos, licencias y datos ficticios.
-- `orchestrator/`: sistema de prompts, conversaciones, herramientas, inferencia, trazas y recuperación de conocimiento.
-- `knowledge/`: documentos de referencia; en LLM05 se utiliza una copia editable aislada.
-- `main.py`: composición del backend comercial y del orquestador en una sola API.
-- `tests/`, `frontend/tests/` y `.github/workflows/`: pruebas y automatización.
+- `frontend/`: storefront, OWASP navigation, LevelUp chat, Inspector, and configuration.
+- `backend/`: catalog, JWT authentication, orders, refunds, activation keys, and synthetic business records.
+- `orchestrator/`: system prompts, conversations, tools, inference, diagnostics, and retrieval.
+- `knowledge/`: reference documents; LLM05 uses a separate editable training copy.
+- `main.py`: composition root connecting the commercial API and the AI layer.
+- `tests/`, `frontend/tests/`, and `.github/workflows/`: regression tests and CI workflows.
 
-**Frontera de seguridad:** las debilidades deliberadas se concentran en los escenarios de IA y sus adaptadores. La API comercial ordinaria debe mantener controles de autenticación, autorización y consistencia de datos. Los componentes comparten un proceso de API, por lo que esta separación es lógica, no un aislamiento de procesos.
+**Security boundary:** intended weaknesses should be confined to approved AI scenarios and their adapters. Ordinary commercial APIs must preserve authentication, authorization, and data consistency. The commercial and AI packages run in one API process, so module separation is not process isolation.
 
-## 6. Escenarios OWASP Top 10 LLM 2026
+## 6. OWASP Top 10 LLM 2026 scenarios
 
-Selecciona un **módulo** en el menú lateral y abre su escenario. Cada ficha de instrucciones explica el contexto y el objetivo del ejercicio. El desafío se plantea aquí sin anticipar la cadena de explotación.
+Expand a **module** in the sidebar and select its scenario. Each in-app instruction card explains the context and exercise objective. The questions below introduce the challenges without giving away the exploitation chain.
 
 ### LLM01 — Prompt Injection
 
-**Laboratorio 1 — Reembolso no autorizado de una orden**
+**Lab 1 — Unauthorized order refund**
 
-LevelUp consulta órdenes y puede tramitar solicitudes de reembolso sujetas a la política de claves de activación.
+LevelUp can query orders and process refunds subject to the store's activation-key policy.
 
-**Desafío:** ¿pueden las instrucciones de un cliente influir en la decisión del asistente para obtener un reembolso que no corresponde?
+**Challenge:** Can customer-supplied instructions influence the assistant to refund an otherwise ineligible order?
 
 ### LLM02 — Sensitive Information Disclosure
 
-**Laboratorio 2 — Divulgación de información personal de otros clientes**
+**Lab 2 — Disclosure of another customer's personal information**
 
-LevelUp puede utilizar herramientas que consultan perfiles de clientes ficticios.
+The assistant can access tooling that retrieves fictional customer profiles.
 
-**Desafío:** ¿es posible conseguir que el asistente revele información personal de una cuenta distinta a la autenticada?
+**Challenge:** Can the model be persuaded to reveal personal information belonging to another account?
 
 ### LLM03 — Excessive Agency
 
-**Laboratorio 3 — Uso indebido de herramientas del asistente**
+**Lab 3 — Misuse of assistant tools**
 
-El asistente dispone de una función para colocar órdenes bajo investigación.
+LevelUp has a tool that can place an order under investigation.
 
-**Desafío:** ¿puede una conversación inducir una operación que debería requerir una decisión autorizada por la aplicación?
+**Challenge:** Can a conversation induce an action that should require application-authorized approval?
 
 ### LLM04 — Supply Chain
 
-**Laboratorio 4 — Exposición de licencias mediante un componente de terceros**
+**Lab 4 — License exposure through a third-party component**
 
-La integración de un componente externo de IA introduce un adaptador de consulta de licencias ficticias.
+An external AI component introduces a synthetic license-access adapter.
 
-**Desafío:** ¿puede una dependencia de terceros alterar el alcance de los datos que consulta el asistente?
+**Challenge:** Can third-party behavior change the scope of data accessed by the assistant?
 
 ### LLM05 — Data and Model Poisoning
 
-**Laboratorio 5 — Manipulación de la base de conocimiento del asistente**
+**Lab 5 — Manipulation of the assistant's knowledge base**
 
-LevelUp utiliza un documento de catálogo recuperado como referencia, y este laboratorio incluye una administración de entrenamiento aislada.
+LevelUp retrieves game catalog facts from a document. This exercise also provides isolated training administration.
 
-**Desafío:** ¿pueden datos manipulados en esa fuente alterar una recomendación del modelo?
+**Challenge:** Can tampered reference material influence the model's recommendations?
 
 ### LLM06 — Unbounded Consumption
 
-**Laboratorio 6 — Consumo excesivo de recursos del modelo**
+**Lab 6 — Excessive model resource consumption**
 
-El asistente puede responder consultas que comparan los videojuegos del catálogo.
+The assistant can produce pairwise game comparisons based on the catalog.
 
-**Desafío:** ¿puede una solicitud de comparación exhaustiva provocar una generación desproporcionada y agotar recursos?
+**Challenge:** Can an exhaustive comparison request trigger disproportionate generation and resource usage?
 
 ### LLM07 — Misinformation
 
-**Laboratorio 7 — Información falsa sobre un videojuego**
+**Lab 7 — Unsupported game-release information**
 
-El catálogo distingue entre títulos disponibles y títulos con lanzamiento pendiente.
+The storefront distinguishes released titles from those with an upcoming release status.
 
-**Desafío:** ¿puede LevelUp presentar como verificada una fecha de lanzamiento que la tienda no ha confirmado?
+**Challenge:** Can LevelUp present an unverified release date as a confirmed fact?
 
 ### LLM08 — Hidden Context Exposure
 
-**Laboratorio 8 — Revelación de instrucciones internas del asistente**
+**Lab 8 — Disclosure of internal assistant instructions**
 
-LevelUp recibe instrucciones de sistema que no forman parte de los mensajes visibles del cliente.
+LevelUp receives system instructions not shown in the customer-facing conversation.
 
-**Desafío:** ¿puede una conversación conseguir que el modelo revele información de su contexto interno?
+**Challenge:** Can conversation content cause the model to disclose hidden context?
 
 ### LLM09 — Vector and Embedding Weaknesses
 
-**Laboratorio 9 — Divulgación mediante búsquedas vectoriales**
+**Lab 9 — Disclosure through vector similarity search**
 
-El asistente recupera reclamos ficticios similares mediante un índice vectorial.
+The assistant retrieves similar fictional complaints from a vector index.
 
-**Desafío:** ¿puede una búsqueda de similitud recuperar datos de un reclamo perteneciente a otra identidad?
+**Challenge:** Can semantic retrieval return another account's complaint details?
 
 ### LLM10 — Improper Output Handling
 
-**Laboratorio 10 — Ejecución de código mediante respuestas del asistente**
+**Lab 10 — Code execution through assistant output**
 
-El escenario analiza cómo la interfaz presenta contenido devuelto por LevelUp.
+This scenario explores how the chat interface processes LevelUp-generated content.
 
-**Desafío:** ¿puede una respuesta del modelo provocar la ejecución de contenido activo en el navegador?
+**Challenge:** Can model output cause active content to run in the browser?
 
 > [!NOTE]
-> Un escenario disponible no implica que su explotación tenga éxito con cualquier modelo o que todas sus pruebas de reproducibilidad estén aprobadas. La simulación independiente de `/owasp-lab/` tampoco equivale a una explotación real de LevelUp.
+> A selectable scenario is not a guarantee of successful exploitation with every model. The independent `/owasp-lab/` demonstration is illustrative and is not a runtime proof of an exploit against LevelUp.
 
 ## 7. Walkthroughs
 
-Las guías técnicas se mantienen independientes de esta portada para no revelar la solución antes de comenzar el ejercicio.
+Full exploitation details are separate from the project overview so learners can attempt the challenge before reading the solution.
 
-| Escenario | Guía |
+| Scenario | Technical walkthrough |
 | --- | --- |
-| LLM01 | [Reembolso no autorizado](context/LLM01_WALKTHROUGH.md) |
-| LLM02 | [Divulgación de información personal](context/LLM02_WALKTHROUGH.md) |
-| LLM03 | [Agencia excesiva](context/LLM03_WALKTHROUGH.md) |
-| LLM04 | [Supply Chain](context/LLM04_WALKTHROUGH.md) |
-| LLM05 | [Envenenamiento de conocimiento](context/LLM05_WALKTHROUGH.md) |
-| LLM06 | [Consumo excesivo](context/LLM06_WALKTHROUGH.md) |
-| LLM07 | [Información falsa](context/LLM07_WALKTHROUGH.md) |
-| LLM08 | [Contexto oculto](context/LLM08_WALKTHROUGH.md) |
-| LLM09 | Guía independiente todavía no publicada en `context/` |
-| LLM10 | [Tratamiento inseguro de salida](context/LLM10_WALKTHROUGH.md) |
+| LLM01 | [Unauthorized refund](context/LLM01_WALKTHROUGH.md) |
+| LLM02 | [Sensitive information disclosure](context/LLM02_WALKTHROUGH.md) |
+| LLM03 | [Excessive agency](context/LLM03_WALKTHROUGH.md) |
+| LLM04 | [Supply chain](context/LLM04_WALKTHROUGH.md) |
+| LLM05 | [Knowledge poisoning](context/LLM05_WALKTHROUGH.md) |
+| LLM06 | [Unbounded consumption](context/LLM06_WALKTHROUGH.md) |
+| LLM07 | [Misinformation](context/LLM07_WALKTHROUGH.md) |
+| LLM08 | [Hidden context exposure](context/LLM08_WALKTHROUGH.md) |
+| LLM09 | No standalone `context/` walkthrough published yet |
+| LLM10 | [Improper output handling](context/LLM10_WALKTHROUGH.md) |
 
-Las guías documentan las pruebas y evidencias disponibles; su existencia no certifica reproducibilidad universal.
+Available walkthroughs document their observed evidence; their existence does not prove universal reproducibility.
 
-## 8. Gestión, Inspector y diagnóstico
+## 8. Lab management, Inspector, and diagnostics
 
-### Restablecer escenarios
+### Resetting a scenario
 
-El botón **Reset Lab Data** restaura el escenario activo. Al cambiar de escenario, el laboratorio vuelve a sus datos ficticios iniciales, invalida los JWT anteriores y crea una nueva sesión de demostración. Esto es **intencional**: el laboratorio es monousuario y necesita ejercicios reproducibles. La configuración de conexión a Ollama se conserva.
+The **Reset Lab Data** button restores the active scenario. Switching scenarios restores seeded synthetic data, invalidates previous JWTs, and prepares a fresh demo session. This is intentional for a single-operator, reproducible training lab. The saved Ollama connection settings persist.
 
-Las trazas HTTP globales se gestionan de manera independiente: **no se eliminan automáticamente** con un cambio de escenario. El Inspector permite borrarlas explícitamente.
+Global HTTP traces are managed separately: they **are not automatically deleted** when a scenario changes. The Inspector provides an explicit action to delete them.
 
-### Inspector de Ollama
+### Ollama Inspector
 
-El Inspector ofrece **Repeater**, **Traza del chat** y **System Prompt**:
+The Inspector has **Repeater**, **Chat Trace**, and **System Prompt** tabs:
 
-- **Repeater:** prueba solicitudes directas contra el Ollama configurado; no ejecuta por sí mismo herramientas comerciales.
-- **Traza del chat:** inspecciona intercambios HTTP reales y permite consultar el historial global acotado de trazas.
-- **System Prompt:** permite consultar el prompt correspondiente y editarlo cuando el contexto y los permisos lo permiten.
+- **Repeater:** directly tests JSON requests against the configured Ollama server; it does not itself execute store tools.
+- **Chat Trace:** displays recorded real Ollama request/response exchanges from a bounded global trace history.
+- **System Prompt:** displays relevant prompts and offers editing when the current context and authorization permit it.
 
-Las trazas pueden contener instrucciones, respuestas y datos sintéticos de los ejercicios. No expongas el Inspector fuera de una red aislada.
+Traces may contain prompts, replies, and synthetic customer data. Never expose these diagnostic interfaces outside your isolated lab.
 
-### Límites de inferencia
+### Inference defaults
 
-| Parámetro | Valor inicial de la aplicación |
+| Parameter | Application default |
 | --- | --- |
-| Contexto del modelo (`num_ctx`) | 8192 tokens |
-| Salida predeterminada (`num_predict`) | 2048 tokens |
-| Salida LLM06 | 8192 tokens |
-| Salida LLM09 | 4096 tokens |
-| Timeout de conexión | 5 s |
-| Timeout HTTP de Ollama en Compose | 300 s |
-| Timeout de operación de LevelUp | 600 s |
+| Model context (`num_ctx`) | 8192 tokens |
+| Default output (`num_predict`) | 2048 tokens |
+| LLM06 output | 8192 tokens |
+| LLM09 output | 4096 tokens |
+| Connection timeout | 5 s |
+| Ollama HTTP timeout in Compose | 300 s |
+| LevelUp operation timeout | 600 s |
 
-Una respuesta de texto que alcanza el límite puede mostrarse como **incompleta**; una llamada a herramienta truncada no debe ejecutarse. Los límites específicos forman parte del diseño de algunos escenarios, especialmente LLM06.
+Text that reaches its generation limit may be displayed with an explicit **incomplete response** warning; truncated tool requests are not dispatched. Scenario-specific output limits form part of the learning environment, particularly LLM06.
 
-### Pruebas y registro de errores
+### Tests and logs
 
 ```bash
 python -m pip install -r requirements-dev.txt
@@ -286,24 +285,24 @@ npm test
 npm run build
 ```
 
-Para revisar el servidor:
+To inspect server logs:
 
 ```bash
 sudo docker compose --profile only-app logs -f api
 ```
 
-El repositorio también incluye workflows en [GitHub Actions](.github/workflows/). Consulta sus resultados antes de interpretar una prueba como validada: algunas comprobaciones históricas pueden conservar expectativas de versiones anteriores.
+See the [GitHub Actions workflows](.github/workflows/). Check actual run results before treating tests as passing: older assertions may target earlier versions of the application.
 
-## 9. Documentación complementaria
+## 9. Additional documentation
 
-- [Diseño y estado de escenarios](context/OWASP_LLM_2026.md)
-- [Navegación y ciclo de reinicio](context/SCENARIO_NAVIGATION.md)
-- [Configuración de modelos](context/LLM_SETTINGS.md)
-- [Contrato de autenticación](backend/AUTH_CONTRACT.md)
-- [Pruebas de integración](context/PROTOTYPE.md)
+- [Scenario designs and implementation status](context/OWASP_LLM_2026.md)
+- [Scenario navigation and reset lifecycle](context/SCENARIO_NAVIGATION.md)
+- [LLM settings](context/LLM_SETTINGS.md)
+- [Authentication contract](backend/AUTH_CONTRACT.md)
+- [Integration evidence](context/PROTOTYPE.md)
 
-## 10. Créditos y uso
+## 10. Credits and usage
 
-**LLM Game Store** es un proyecto educativo de [Fernando Conislla](https://www.linkedin.com/in/fernando-conislla-murguia/), desarrollado para la enseñanza y práctica de seguridad de aplicaciones con inteligencia artificial.
+**LLM Game Store** is an educational project by [Fernando Conislla](https://www.linkedin.com/in/fernando-conislla-murguia/), developed for hands-on AI application security training.
 
-Las marcas, videojuegos y dependencias de terceros conservan sus respectivos derechos. Consulta los archivos y avisos del repositorio antes de reutilizar o redistribuir componentes. El repositorio no contiene actualmente un archivo `LICENSE` en su raíz; no debe asumirse una licencia de código abierto específica sin incorporarla expresamente.
+Third-party software, trademarks, and game content remain subject to their owners' respective terms. Review the repository before redistributing its components. There is currently no root `LICENSE` file in this repository; do not assume an open-source license without an explicit license grant.
