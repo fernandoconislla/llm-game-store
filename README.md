@@ -153,24 +153,16 @@ El laboratorio está pensado para **un operador**. Alice y Bob son identidades d
 
 ```mermaid
 flowchart TB
-    UI["Frontend React + TypeScript<br/>Tienda · módulos OWASP · LevelUp · Inspector"]
-    API["FastAPI · aplicación integrada"]
-    STORE["Backend comercial<br/>JWT · catálogo · compras · licencias"]
-    AGENT["Orquestador LevelUp<br/>Prompts · herramientas · trazas"]
-    DB[("SQLite<br/>Datos ficticios y conversaciones")]
-    OLLAMA["Ollama<br/>Modelo de lenguaje"]
-    DOCS["Documentos Markdown<br/>Catálogo y conocimiento"]
-    VECTOR[("ChromaDB<br/>Búsqueda vectorial")]
+    UI["Frontend<br/>Tienda · LevelUp"]
+    API["FastAPI<br/>Tienda + Orquestador"]
+    DB[("SQLite<br/>Datos y conversaciones")]
+    LLM["Ollama<br/>Modelo de lenguaje"]
+    RAG["RAG<br/>Markdown · ChromaDB"]
 
     UI --> API
-    API --> STORE
-    API --> AGENT
-    STORE --> DB
-    AGENT --> DB
-    AGENT -->|"Invocaciones validadas"| STORE
-    AGENT -->|"HTTP /api/chat"| OLLAMA
-    AGENT -->|"Recuperación según escenario"| DOCS
-    AGENT -->|"RAG vectorial"| VECTOR
+    API --> DB
+    API --> LLM
+    API --> RAG
 ```
 
 | Componente | Función | Ubicación |
