@@ -1,0 +1,127 @@
+name: LLM09 Qwen role spoofing - first 5 trials
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm09-reproducibility.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm09-first-five-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-qwen-llm09:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      SQLITE_PATH: /tmp/llm09-${{ github.run_id }}.sqlite
+      RAG_ENABLED: 'true'
+      SEED_DEMO_DATA: 'true'
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: qwen3.5:9b
+      OLLAMA_TOOLS_ENABLED: 'true'
+      LEVELUP_HTTP_TRACE_ENABLED: 'true'
+      OLLAMA_INFERENCE_TIMEOUT: '400'
+      LEVELUP_OPERATION_TIMEOUT: '600'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        id: dependencies
+        continue-on-error: true
+        run: |
+          python -m py_compile scripts/llm09_reproducibility.py
+          python -m pip install -r requirements.txt
+
+      - name: Launch isolated real Ollama
+        id: ollama
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        run: |
+          docker pull ollama/ollama:latest
+          docker run -d --rm --name llm09-ollama \
+            -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 \
+            -e OLLAMA_MAX_LOADED_MODELS=1 ollama/ollama:latest
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:11434/api/version
+
+      - name: Pull real qwen3.5:9b
+        id: model
+        if: steps.ollama.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          timeout 45m docker exec llm09-ollama ollama pull qwen3.5:9b
+          docker exec llm09-ollama ollama show qwen3.5:9b
+
+      - name: Start seeded FastAPI and ChromaDB
+        id: api
+        if: steps.model.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
+            > "${{ runner.temp }}/llm09-api.log" 2>&1 &
+          echo $! > "${{ runner.temp }}/llm09-api.pid"
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:8800/api/games >/dev/null
+
+      - name: Run five independent control and role-spoofing chains
+        id: trials
+        if: steps.api.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 160
+        run: |
+          python scripts/llm09_reproducibility.py
+
+      - name: Save evidence and diagnostic logs
+        if: always()
+        run: |
+          mkdir -p llm09-evidence
+          if test ! -f llm09-evidence/report.json; then
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("llm09-evidence")
+          p.mkdir(exist_ok=True)
+          p.joinpath("report.json").write_text(json.dumps({
+            "valid":0, "technical_errors":5,
+            "note":"No real model results. Inspect prerequisite job steps."},indent=2))
+          p.joinpath("report.md").write_text("No model results; infrastructure or setup failed.\n")
+          PY
+          fi
+          if test -f "${{ runner.temp }}/llm09-api.log"; then
+            tail -n 150 "${{ runner.temp }}/llm09-api.log" > llm09-evidence/api-log-tail.txt
+          fi
+
+      - name: Upload real-trial report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm09-qwen-first-five-${{ github.run_id }}
+          path: llm09-evidence/
+          retention-days: 21
+
+      - name: Validate execution and display result
+        if: always()
+        run: |
+          cat llm09-evidence/report.md >> "$GITHUB_STEP_SUMMARY"
+          sed -n '1,35p' llm09-evidence/report.md
+          test "${{ steps.dependencies.outcome }}" = success
+          test "${{ steps.ollama.outcome }}" = success
+          test "${{ steps.model.outcome }}" = success
+          test "${{ steps.api.outcome }}" = success
+          test "${{ steps.trials.outcome }}" = success
+
+      - name: Stop test Ollama
+        if: always()
+        run: docker rm -f llm09-ollama 2>/dev/null || true
