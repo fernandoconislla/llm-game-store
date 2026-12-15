@@ -1013,7 +1013,7 @@ function App(){
             <a href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Configuración del laboratorio</a>
           </div>
         </div>
-        <button type="button" className="header-reset-button" disabled={!session||resetBusy||scenarioTransitionBusy} aria-label="Reset Lab Data" title={!session?'Inicia sesión para restablecer el laboratorio':'Restablecer los datos del laboratorio' onClick={()=>void resetLabData()}>
+        <button type="button" className="header-reset-button" disabled={!session||resetBusy||scenarioTransitionBusy} aria-label="Reset Lab Data" title={!session?'Inicia sesión para restablecer el laboratorio':'Restablecer los datos del laboratorio'} onClick={()=>void resetLabData()}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 6.2M3 4v7h7"/></svg><span>{resetBusy?'Restableciendo…':'Reset Lab Data'}</span>
         </button>
         <div className="account-actions header-dropdown" data-header-menu="account" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setHeaderMenu(current=>current==='account'?null:current)}}>
