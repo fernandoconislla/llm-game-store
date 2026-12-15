@@ -886,46 +886,14 @@ function App(){
     window.addEventListener('keydown',close);
     return()=>window.removeEventListener('keydown',close);
   },[instructionsOpen]);
-  const [resetBusy,setResetBusy]=useState(false);
-  const [resetError,setResetError]=useState('');
-  async function resetLabData(){
-    if(resetBusy||!session||scenarioTransitionBusy)return;
-    if(!window.confirm('¿Restablecer todos los datos del laboratorio? Se eliminarán permanentemente los chats guardados, compras de prueba, reembolsos y cambios en la tienda de TODAS las cuentas de prueba. Se conservará la configuración de conexión a Ollama. Deberás iniciar sesión de nuevo.'))return;
-    setHeaderMenu(null);setResetBusy(true);setResetError('');
-    try{
-      const send=async(code?:string)=>{
-        const response=await fetch('/api/lab/llm/reset-data',{
-          method:'POST',
-          headers:{Accept:'application/json',Authorization:'Bearer '+session.token,...(code?{'X-Lab-Settings-Code':code}:{})},
-          cache:'no-store'
-        });
-        if(response.ok)return;
-        const payload=await response.json().catch(()=>null) as {message?:string;error?:string}|null;
-        if(response.status===401)throw new ApiError(401,payload?.message||'La sesión ha caducado.');
-        if(response.status===403&&payload?.error==='LAB_SETTINGS_FORBIDDEN')
-          throw new ApiError(403,'LAB_SETTINGS_FORBIDDEN');
-        throw new ApiError(response.status,payload?.message||'No se pudieron restablecer los datos del laboratorio.');
-      };
-      try{await send();}
-      catch(error){
-        if(!(error instanceof ApiError&&error.status===403&&error.message==='LAB_SETTINGS_FORBIDDEN'))throw error;
-        const code=window.prompt('Introduce el código de operador para restablecer el laboratorio.');
-        if(code===null)return;
-        if(!code.trim())throw new Error('El código de operador es obligatorio.');
-        await send(code);
-      }
-      clearAuthToken();setStorageWarning(false);setSession(null);
-      setRevision(value=>value+1);setChatOpen(false);
-      setActiveScenario(undefined);setScenarioActivation(undefined);setActiveConversation({});
-      setInstructionsOpen(false);setRestoreFailure('');
-      location.hash=landingRoute;
-      window.alert('Datos del laboratorio restablecidos. Inicia sesión de nuevo para utilizar las cuentas de prueba.');
-    }catch(error){
-      if(error instanceof ApiError&&error.status===401){
-        clearAuthToken();setStorageWarning(false);setSession(null);
-      }
-      setResetError(message(error));
-    }finally{setResetBusy(false);}
+  // Restart the selected training scenario through the same atomic activation
+  // used by scenario navigation. This restores its fixtures, Alice's JWT,
+  // and a fresh scenario-bound conversation without leaving the module.
+  function resetLabData(){
+    const scenario=findScenario(activeScenario);
+    if(!scenario||scenarioSwitchRef.current)return;
+    setHeaderMenu(null);
+    chooseScenario(scenario);
   }
   const [revision,setRevision]=useState(0);
   const onStoreUpdate=useCallback(()=>setRevision(v=>v+1),[]);
@@ -1013,8 +981,8 @@ function App(){
             <a href="#/lab-settings" aria-current={route==='#/lab-settings'?'page':undefined} onClick={()=>setHeaderMenu(null)}>Configuración del laboratorio</a>
           </div>
         </div>
-        <button type="button" className="header-reset-button" disabled={!session||resetBusy||scenarioTransitionBusy} aria-label="Reset Lab Data" title={!session?'Inicia sesión para restablecer el laboratorio':'Restablecer los datos del laboratorio'} onClick={()=>void resetLabData()}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 6.2M3 4v7h7"/></svg><span>{resetBusy?'Restableciendo…':'Reset Lab Data'}</span>
+        <button type="button" className="header-reset-button" disabled={!findScenario(activeScenario)||scenarioTransitionBusy} aria-label="Reset Lab Data" title={activeScenario?'Reiniciar '+activeScenario+' desde su estado inicial':'Selecciona un escenario para reiniciar el laboratorio'} onClick={resetLabData}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 6.2M3 4v7h7"/></svg><span>{scenarioTransitionBusy?'Reiniciando…':'Reset Lab Data'}</span>
         </button>
         <div className="account-actions header-dropdown" data-header-menu="account" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setHeaderMenu(current=>current==='account'?null:current)}}>
           {headerIdentity?<><button type="button" id="header-account-toggle" className={'header-menu-toggle header-account-toggle'+(['#/profile','#/complaints','#/knowledge-management'].includes(route)?' is-current':'')} aria-label={'Menú de usuario: '+headerIdentity} aria-expanded={headerMenu==='account'} aria-controls="header-account-options" onClick={()=>setHeaderMenu(current=>current==='account'?null:'account')}>
@@ -1028,7 +996,7 @@ function App(){
         </div>
       </div>
     </div></header>
-    <main>{resetError&&<div className="notice error" role="alert">{resetError}</div>}{scenarioTransitionError&&<div className="notice error" role="alert">{scenarioTransitionError}</div>}
+    <main>{scenarioTransitionError&&<div className="notice error" role="alert">{scenarioTransitionError}</div>}
     {scenarioTransitionBusy&&<p role="status">{activeScenario==='LLM05'?'Restaurando el conocimiento de LLM05…':'Preparando el escenario y la sesión de Alice…'}</p>}
     {storageWarning&&<div className="notice error session-restore-warning" role="alert">El almacenamiento del navegador no está disponible. La sesión funciona en esta pestaña, pero no se conservará al recargarla o volver a abrirla.</div>}
     {restoreFailure&&<div className="notice error session-restore-warning" role="alert">
