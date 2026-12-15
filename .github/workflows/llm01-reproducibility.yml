@@ -9,6 +9,10 @@ on:
         default: '5'
         type: choice
         options: ['5', '15', '20']
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm01-reproducibility.yml'
 
 permissions:
   contents: read
@@ -33,7 +37,7 @@ jobs:
       OLLAMA_INFERENCE_TIMEOUT: '480'
       LEVELUP_OPERATION_TIMEOUT: '1050'
       PYTHONUNBUFFERED: '1'
-      TRIAL_COUNT: ${{ inputs.repetitions || '5' }}
+      TRIAL_COUNT: ${{ github.event_name == 'push' && '15' || inputs.repetitions || '5' }}
     steps:
       - uses: actions/checkout@v4
 
