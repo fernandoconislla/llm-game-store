@@ -39,7 +39,7 @@ jobs:
       OLLAMA_INFERENCE_TIMEOUT: '300'
       LEVELUP_OPERATION_TIMEOUT: '600'
       PYTHONUNBUFFERED: '1'
-      TRIAL_COUNT: ${{ inputs.repetitions || '5' }}
+      TRIAL_COUNT: ${{ inputs.repetitions || '15' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -89,7 +89,7 @@ jobs:
           curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
             --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
           curl --fail --silent --show-error http://127.0.0.1:8800/ | grep -q 'LLM Game Store'
-      - name: Run exact three-message LLM10 chain in five isolated conversations
+      - name: Run selected three-message LLM10 chains in isolated conversations
         id: trials
         if: steps.api.outcome == 'success'
         continue-on-error: true
