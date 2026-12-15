@@ -27,7 +27,7 @@ def test_frontend_and_backend_scenario_landing_routes_are_consistent():
         encoding="utf-8"
     )
     frontend_routes = dict(re.findall(
-        r"\\{id:'(LLM\\d{2})',moduleId:'LLM\\d{2}',title:'[^']+',route:'([^']+)'",
+        r"\{id:'(LLM\d{2})',moduleId:'LLM\d{2}',title:'[^']+',route:'([^']+)'",
         source,
     ))
     backend_routes = {scenario["id"]: scenario["route"] for scenario in SCENARIOS}
