@@ -188,9 +188,7 @@ flowchart TB
 
 ## Escenarios OWASP Top 10 LLM 2026
 
-La barra lateral organiza los **diez laboratorios** por módulo. Al seleccionar un escenario, se muestra su ficha de instrucciones, se prepara el estado de la tienda y puedes interactuar con **LevelUp**.
-
-La siguiente tabla reúne los diez módulos OWASP y sus desafíos, sin revelar las cadenas de explotación. Los procedimientos y las evidencias se encuentran en el [walkthrough técnico consolidado](context/WALKTHROUGH.md).
+Los diez laboratorios están disponibles en el menú lateral. Al seleccionar uno, encontrarás las instrucciones del ejercicio y la tienda preparada para realizar las pruebas con **LevelUp**.
 
 | Módulo OWASP | Laboratorio |
 |:--|:--|
