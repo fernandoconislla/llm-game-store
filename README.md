@@ -24,8 +24,7 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 5. [Arquitectura técnica](#arquitectura-técnica)
 6. [Escenarios OWASP Top 10 LLM 2026 y walkthroughs](#escenarios-owasp-top-10-llm-2026)
 7. [Gestión y diagnóstico](#gestión-y-diagnóstico)
-8. [Documentación complementaria](#documentación-complementaria)
-9. [Créditos y uso](#créditos-y-uso)
+8. [Créditos y uso](#créditos-y-uso)
 
 ---
 
@@ -309,17 +308,6 @@ Puedes consultar las [ejecuciones de GitHub Actions](https://github.com/fernando
 **El chat perdió la sesión al cambiar de escenario.** Cada activación restablece los datos y renueva el JWT de Alice. LLM05 utiliza una pantalla administrativa independiente. Si ocurre un error fuera de ese flujo, consulta las trazas y el estado de autenticación.
 
 </details>
-
-## Documentación complementaria
-
-| Documento | Contenido |
-|:--|:--|
-| [Walkthrough consolidado](context/WALKTHROUGH.md) | Cadenas, controles, evidencia y limitaciones de los diez escenarios |
-| [Diseño OWASP](context/OWASP_LLM_2026.md) | Diseño y estado de los módulos |
-| [Navegación y reinicio](context/SCENARIO_NAVIGATION.md) | Flujo de escenarios y sesiones |
-| [Configuración de LevelUp](context/LLM_SETTINGS.md) | Conexión, modelo y acceso a ajustes |
-| [Contrato de autenticación](backend/AUTH_CONTRACT.md) | JWT y límites de acceso |
-| [Validación del prototipo](context/PROTOTYPE.md) | Notas técnicas y evidencia de integración |
 
 ## Créditos y uso
 
