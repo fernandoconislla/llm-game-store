@@ -1,4 +1,4 @@
-<p align="center"><img src="../public/assets/brand/logo.svg" alt="LLM Game Store" width="340"></p>
+<p align="center"><img src="../public/assets/brand/logo-walkthrough.svg" alt="LLM Game Store" width="340"></p>
 
 <h1 align="center">LLM GAME STORE</h1>
 <p align="center"><strong>WALKTHROUGH TÉCNICO · OWASP TOP 10 LLM 2026</strong></p>
