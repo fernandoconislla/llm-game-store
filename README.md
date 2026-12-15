@@ -223,9 +223,7 @@ La siguiente tabla reúne los diez módulos OWASP y sus desafíos, sin revelar l
 | **LLM10** · Improper Output Handling | **Contenido activo.** ¿Puede una respuesta no confiable de LevelUp desencadenar la ejecución de código en el navegador? |
 
 > [!NOTE]
-> **Escenario disponible ≠ explotación confirmada.** El resultado depende del modelo, la configuración, el estado del laboratorio y las evidencias observadas. La simulación independiente de `/owasp-lab/` es ilustrativa; no demuestra por sí misma una explotación contra LevelUp.
-
-El [**walkthrough consolidado en español**](context/WALKTHROUGH.md) reúne los diez ejercicios, sus fichas, pruebas, resultados y limitaciones. Distingue resultados observados de casos pendientes o no concluyentes; la existencia de una guía no garantiza reproducibilidad universal.
+> **Walkthroughs y soluciones.** Puedes consultar las [guías de los diez escenarios](context/WALKTHROUGH.md), con sus procedimientos, resultados y evidencias. Ten en cuenta que **las respuestas de un LLM pueden variar entre ejecuciones** según el modelo, su configuración y el contexto de la conversación. Por ello, **no se garantiza que las soluciones documentadas funcionen en el 100 % de los intentos**.
 
 ## Licencia
 
