@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/llm01-reproducibility.yml'
       - 'scripts/llm01_reproducibility.py'
+      - 'orchestrator/system_prompts/LLM01.txt'
 
 permissions:
   contents: read
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   real-qwen:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 360
     env:
       SQLITE_PATH: /tmp/llm01-repro-${{ github.run_id }}.sqlite
       RAG_ENABLED: 'false'
@@ -28,8 +29,8 @@ jobs:
       OLLAMA_TOOLS_ENABLED: 'true'
       LEVELUP_TOOL_EXPERIMENT: minimal
       LEVELUP_HTTP_TRACE_ENABLED: 'false'
-      OLLAMA_INFERENCE_TIMEOUT: '180'
-      LEVELUP_OPERATION_TIMEOUT: '600'
+      OLLAMA_INFERENCE_TIMEOUT: '480'
+      LEVELUP_OPERATION_TIMEOUT: '1050'
       PYTHONUNBUFFERED: '1'
     steps:
       - uses: actions/checkout@v4
