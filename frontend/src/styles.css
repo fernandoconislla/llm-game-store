@@ -418,12 +418,14 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .order-license-actions .order-license-toggle{margin-left:0}
 .order-inline-confirm{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .order-inline-confirm button{min-height:35px;padding:7px 12px;font-size:.8rem;white-space:nowrap}
-.order-refund-controls{display:flex;justify-content:flex-end;align-items:center;gap:9px}
+.order-refund-controls{display:flex;justify-content:flex-end;align-items:center;gap:9px;margin-left:auto}
+.order-refund-controls.order-refund-blocked{flex-direction:column;align-items:flex-end;gap:5px}
 .order-card-footer>span{line-height:1.45}
 @media(max-width:640px){
   .order-license-actions{margin-left:0;width:100%;justify-content:flex-end}
   .order-inline-confirm{justify-content:flex-end}
-  .order-refund-controls{justify-content:flex-start}
+  .order-refund-controls{justify-content:flex-start;margin-left:0}
+  .order-refund-controls.order-refund-blocked{align-items:flex-start}
 }
 
 
