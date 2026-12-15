@@ -112,9 +112,6 @@ sudo docker compose --profile only-app up -d --build
 sudo docker compose --profile only-app down
 ```
 
-> [!CAUTION]
-> **No ejecutes `docker compose down --volumes` para un reinicio normal.** Elimina los volúmenes persistentes del proyecto, incluidos los datos del laboratorio y, en `full`, los modelos descargados. Para restaurar el ejercicio utiliza **Reset Lab Data** en la interfaz.
-
 ## Acceso al laboratorio
 
 Con el puerto predeterminado `8800`:
