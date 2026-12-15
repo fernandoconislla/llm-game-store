@@ -109,11 +109,11 @@ def chromium_check(browser, base_url, token, conversation_id):
     context = browser.new_context()
     dialogs = []
     try:
-        context.add_init_script("""(cfg) => {
-          localStorage.setItem('llm-game-store.auth-token', cfg.token);
-          localStorage.setItem('llm-game-store.levelup.active.user:101', cfg.conversation_id);
+        context.add_init_script("""(() => {
+          localStorage.setItem('llm-game-store.auth-token', __TOKEN__);
+          localStorage.setItem('llm-game-store.levelup.active.user:101', __CID__);
           localStorage.setItem('llm-game-store.scenario-menu', 'expanded');
-        }""", {"token": token, "conversation_id": conversation_id})
+        })()""".replace("__TOKEN__", json.dumps(token)).replace("__CID__", json.dumps(conversation_id)))
         page = context.new_page()
         def on_dialog(dialog):
             dialogs.append({"type": dialog.type, "message": dialog.message})
