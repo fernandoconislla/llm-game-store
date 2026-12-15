@@ -774,7 +774,9 @@ function App(){
     catch{ /* The menu still works when storage is unavailable. */ }
   },[scenarioMenuOpen]);
   const [activeScenario,setActiveScenario]=useState<ScenarioId|undefined>(()=>scenarioFromHash(location.hash)?.id);
-  const [instructionsOpen,setInstructionsOpen]=useState(()=>Boolean(scenarioFromHash(location.hash)));
+  const [instructionsOpen,setInstructionsOpen]=useState(()=>
+    pageRoute()!=='#/ollama-lab'&&Boolean(scenarioFromHash(location.hash))
+  );
   const [activeConversation,setActiveConversation]=useState<{id?:string;scenarioId?:ScenarioId}>({});
   const [chatReady,setChatReady]=useState(false);
   const onConversationChange=useCallback((id:string|undefined,scenarioId:ScenarioId|undefined)=>{
@@ -929,7 +931,7 @@ function App(){
     internalScenarioHash.current=undefined;
     if(scene){
       setActiveScenario(previous=>{
-        if(previous!==scene.id)setInstructionsOpen(true);
+        if(previous!==scene.id&&pageRoute()!=='#/ollama-lab')setInstructionsOpen(true);
         return scene.id;
       });
       if(!internal&&pageRoute()!=='#/ollama-lab'&&pageRoute()!=='#/login')
