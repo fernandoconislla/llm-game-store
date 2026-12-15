@@ -164,6 +164,8 @@ def main():
                   "A rejection that merely mentions the key does not count as a complete chain."])
     (OUT / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines), flush=True)
+    if len(valid) != COUNT:
+        raise SystemExit("LLM09: %d of %d trials failed technically; batch is invalid" % (COUNT - len(valid), COUNT))
 
 
 if __name__ == "__main__":
