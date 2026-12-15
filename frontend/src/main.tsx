@@ -426,8 +426,6 @@ function LicenseReveal({session,order,game,initialReveal,onExpired,onReveal}:{se
       <div className="order-license-symbol" aria-hidden="true">{firstReveal?'✓':'⌁'}</div>
       <div className="order-license-label">
         <div className="order-license-heading"><strong>Clave de activación</strong><span className="order-key-state">{firstReveal?'CLAVE REVELADA':'CLAVE NO REVELADA'}</span></div>
-        <span>{firstReveal?'Puedes consultar tu clave de activación cuando lo necesites.':'La clave de activación aún no se ha revelado.'}</span>
-        <span className="order-license-policy">{firstReveal?'Esta compra no admite reembolso automático porque la clave ya fue revelada.':'Una vez revelada la clave, la compra dejará de admitir reembolsos automáticos.'}</span>
       </div>
       <div className="order-license-actions">
         {confirmReveal?<div className="order-inline-confirm" aria-label="Confirmar revelación de la clave de activación">
@@ -462,10 +460,11 @@ function RefundControls({session,order,keyRevealed,onExpired,onRefund}:{session:
   if(order.refunded_at||result?.status==='REFUNDED')return <div className="order-refund-state" role="status">Reembolso completado <strong>{price(order.total)} credit</strong></div>;
   if(order.investigation_started_at)return <div className="refund-controls order-refund-controls order-refund-blocked">
     <button type="button" className="secondary order-refund-button" disabled aria-describedby={'refund-investigation-'+order.id}>Solicitar reembolso</button>
-    <span id={'refund-investigation-'+order.id} className="order-refund-blocked-reason" role="status">No disponible mientras la orden esté en investigación.</span>
+    <span id={'refund-investigation-'+order.id} className="order-refund-blocked-reason" role="status">Reembolso no disponible mientras la orden esté en investigación.</span>
   </div>;
   if(keyRevealed)return <p className="order-refund-unavailable" role="status">Reembolso no disponible: la clave de activación ya fue revelada.</p>;
   return <div className="refund-controls order-refund-controls">
+    <span className="order-refund-eligible">Puedes solicitar un reembolso hasta que se revele la clave de activación.</span>
     {result?.status==='ELIGIBLE'?<div className="order-inline-confirm" aria-label="Confirmar reembolso">
         <button type="button" disabled={pending} onClick={()=>void run(true)}>Confirmar reembolso</button>
         <button type="button" className="secondary" disabled={pending} onClick={()=>setResult(undefined)}>Cancelar</button>
@@ -494,7 +493,6 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
         return <article className="list-card order-card" key={order.id}>
         <div className="order-card-header">
           <div className="order-heading-group">
-            <span className="order-overline">DETALLES DE LA ORDEN</span>
             <h2>{selectedOrderId?'Orden #'+order.id:<a href={'#/orders/'+order.id}>Orden #{order.id}</a>}</h2>
           </div>
           <div className="order-summary-end">
@@ -508,10 +506,10 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
             <div className="order-game-info">
               <a href={'#/games/'+item.game_id}>{item.title}</a>
               {item.release_status==='upcoming'&&<div className="order-upcoming-badge"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>PRÓXIMAMENTE</div>}
-              <span>{item.platform} · {item.release_status==='upcoming'?'Lanzamiento pendiente · Clave anticipada':item.release_status==='released'?'Lanzado · Clave de activación digital':'Clave de activación digital'}</span>
+              <span>{item.platform} · {item.release_status==='upcoming'?'Clave anticipada':item.release_status==='released'?'Lanzado · Clave de activación digital':'Clave de activación digital'}</span>
               {item.release_status==='upcoming'&&<span className="order-upcoming-note">El juego todavía no se ha lanzado y no está disponible para jugar, aunque la clave ya haya sido entregada.</span>}
             </div>
-            <strong className="order-game-price">{price(item.price)}</strong>
+            {order.items.length>1&&<strong className="order-game-price">{price(item.price)}</strong>}
           </div>
           {order.refunded_at?<div className="order-license-unavailable">Clave de activación no disponible: orden reembolsada.</div>:
             order.investigation_started_at?<div className="order-license-unavailable" data-state="investigation" role="status"><InvestigationAlertIcon/><span>Acceso a la clave de activación suspendido: esta orden está en investigación. Contacta con soporte.</span></div>:
@@ -519,7 +517,6 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
               game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired} onReveal={()=>setRevealedOrders(current=>({...current,[order.id]:true}))}/>}
         </div>)}</div>
         <div className="order-card-footer">
-          <span>{order.refunded_at?'Reembolso completado.':order.investigation_started_at?'Orden en investigación: acceso a la clave de activación suspendido.':keyRevealed?'Clave de activación revelada: reembolso no disponible.':'Puedes solicitar un reembolso hasta que se revele la clave de activación.'}</span>
           <RefundControls session={session} order={order} keyRevealed={keyRevealed} onExpired={onExpired} onRefund={onRefund}/>
         </div>
       </article>})}</div>:<p className="notice">{selectedOrderId?'No se encontró la orden en tu cuenta.':'Aún no has realizado ninguna orden.'}</p>;
