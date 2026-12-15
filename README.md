@@ -23,6 +23,7 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 4. [Identidades de prueba](#identidades-de-prueba)
 5. [Arquitectura técnica](#arquitectura-técnica)
 6. [Escenarios OWASP Top 10 LLM 2026 y walkthroughs](#escenarios-owasp-top-10-llm-2026)
+7. [Licencia](#licencia)
 
 ---
 
@@ -225,3 +226,7 @@ En la siguiente tabla se reúnen la categoría OWASP, la superficie de ataque, e
 > **Escenario disponible ≠ explotación confirmada.** El resultado depende del modelo, la configuración, el estado del laboratorio y las evidencias observadas. La simulación independiente de `/owasp-lab/` es ilustrativa; no demuestra por sí misma una explotación contra LevelUp.
 
 El [**walkthrough consolidado en español**](context/WALKTHROUGH.md) reúne los diez ejercicios, sus fichas, pruebas, resultados y limitaciones. Distingue resultados observados de casos pendientes o no concluyentes; la existencia de una guía no garantiza reproducibilidad universal.
+
+## Licencia
+
+Actualmente el repositorio no contiene un archivo `LICENSE` en su raíz. Por tanto, no debe suponerse que el código esté publicado bajo una licencia de código abierto específica ni que se concedan permisos de reutilización o redistribución no establecidos expresamente.
