@@ -54,7 +54,7 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstruc
           </svg>
         </button>
         <div className="scenario-sidebar-brand" aria-hidden={!open}>
-          <span>OWASP LLM 2026</span>
+          <span>OWASP TOP 10 LLM 2026</span>
           <strong>Módulos</strong>
         </div>
       </div>
