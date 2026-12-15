@@ -41,14 +41,13 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
     shop_reads = StoreAssistantOperations(path, StoreAssistantReads(path))
     native_tools = os.getenv("OLLAMA_TOOLS_ENABLED", "true").lower() == "true"
     refunds = RefundConversation(refund_status, refund_order)
-    trace_store = TraceStore()
+    trace_store = TraceStore(path)
     prompt_store = PromptStore(lambda: transaction(path))
 
     def after_reset():
         ensure_savepoint_inventory(path)
         if llm05_lab is not None:
             llm05_lab.reset()
-        trace_store.clear_all()
         if pipeline is not None and hasattr(pipeline, "_public_chunks"):
             pipeline._public_chunks = None
 
@@ -60,8 +59,8 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
             edited = llm05_lab.document.read_text(encoding="utf-8")
             if edited != original:
                 knowledge_snapshot = edited
-        reset_lab_data(path, trace_snapshot=trace_store.export_all(),
-                       knowledge_snapshot=knowledge_snapshot)
+        # Global traces survive lab resets and commercial session changes.
+        reset_lab_data(path, knowledge_snapshot=knowledge_snapshot)
         after_reset()
 
     def router_factory(auth):
@@ -147,6 +146,7 @@ def create_app(*, rag=None, settings_secret=None, **kwargs):
         history.initialize()
         settings.initialize()
         prompt_store.initialize()
+        trace_store.initialize()
         if llm05_lab is not None:
             llm05_lab.initialize()
 

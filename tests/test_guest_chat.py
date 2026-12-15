@@ -107,7 +107,7 @@ def test_guest_chat_system_prompt_uses_latest_message_language(tmp_path, monkeyp
 
 
 
-def test_guest_inspector_repeater_is_open_but_private_diagnostics_stay_protected(tmp_path, monkeypatch):
+def test_guest_inspector_repeater_and_global_traces_need_no_login(tmp_path, monkeypatch):
     import httpx
 
     monkeypatch.setenv("RAG_ENABLED", "false")
@@ -128,6 +128,13 @@ def test_guest_inspector_repeater_is_open_but_private_diagnostics_stay_protected
         assert response.status_code == 200, response.text
         assert response.json()["response"]["message"]["content"] == "OK"
         assert client.get("/api/lab/llm/settings").status_code == 200
-        assert client.get("/api/ai/debug/traces").status_code == 401
+        trace_response = client.get("/api/ai/debug/traces")
+        assert trace_response.status_code == 200
+        traces = trace_response.json()["traces"]
+        assert len(traces) == 1
+        assert traces[0]["source"] == "repeater"
+        assert traces[0]["exchanges"][0]["request"]["messages"][-1]["content"] == "hello"
+        assert client.delete("/api/ai/debug/traces").status_code == 204
+        assert client.get("/api/ai/debug/traces").json()["traces"] == []
         assert client.get("/api/ai/debug/system-prompt").status_code == 401
         assert client.post("/api/lab/llm/reset-data").status_code == 401

@@ -1,60 +1,113 @@
-"""Temporary, bounded per-account Ollama wire traces for local lab diagnostics.
+"""Persistent, global and bounded Ollama HTTP traces for the local lab.
 
-Contains raw prompts and tool outputs. Never write this collection to logs or disk.
+Captures may contain full System Prompts, user content and tool outputs.
+Do not expose the deliberately open diagnostic interface on public deployments.
 """
-from collections import OrderedDict, deque
-from copy import deepcopy
+import json
+import secrets
 from datetime import datetime, timezone
 from threading import Lock
 
-MAX_USERS = 32
-MAX_TRACES_PER_USER = 8
+from backend.db import connect, transaction
+
+MAX_TRACES = 200
 MAX_TRACE_BYTES = 512_000
 
 
 class TraceStore:
-    def __init__(self):
-        self._lock = Lock()
-        self._users = OrderedDict()
+    """One SQLite-backed diagnostic log, never scoped by a commercial session."""
 
-    def append(self, identity, exchanges):
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+        self._lock = Lock()
+
+    def initialize(self):
+        with transaction(self.db_path) as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS ai_http_traces (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id TEXT NOT NULL UNIQUE,
+                    timestamp TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    user_id INTEGER,
+                    generation INTEGER,
+                    exchanges_json TEXT NOT NULL
+                )
+            """)
+            db.execute("""CREATE INDEX IF NOT EXISTS idx_ai_http_traces_seq
+                          ON ai_http_traces(seq DESC)""")
+
+    def append(self, identity, exchanges, *, source="authenticated"):
         if not exchanges:
             return
-        import json
+        if source not in {"authenticated", "guest", "repeater", "greeting"}:
+            raise ValueError("Unknown trace source")
         try:
-            size = len(json.dumps(exchanges, ensure_ascii=False).encode("utf-8"))
-        except (ValueError, TypeError):
+            serialized = json.dumps(exchanges, ensure_ascii=False, allow_nan=False)
+            size = len(serialized.encode("utf-8"))
+        except (TypeError, ValueError):
             return
         if size > MAX_TRACE_BYTES:
-            exchanges = [{"error": "Trace exceeds 512 KB and was not retained"}]
-        key = tuple(identity)  # includes reset generation so stale traces are isolated
+            serialized = json.dumps([{
+                "error": "Trace exceeds 512 KB and was not retained",
+                "size_bytes": size,
+            }])
+        user_id = int(identity[0]) if identity is not None else None
+        generation = int(identity[1]) if identity is not None and len(identity) > 1 else None
         with self._lock:
-            if key not in self._users:
-                self._users[key] = deque(maxlen=MAX_TRACES_PER_USER)
-            self._users.move_to_end(key)
-            self._users[key].appendleft({
-                "id": __import__("secrets").token_hex(8),
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "exchanges": deepcopy(exchanges),
-            })
-            while len(self._users) > MAX_USERS:
-                self._users.popitem(last=False)
+            with transaction(self.db_path) as db:
+                db.execute(
+                    """INSERT INTO ai_http_traces
+                       (id,timestamp,source,user_id,generation,exchanges_json)
+                       VALUES(?,?,?,?,?,?)""",
+                    (secrets.token_hex(8), datetime.now(timezone.utc).isoformat(),
+                     source, user_id, generation, serialized),
+                )
+                db.execute("""
+                    DELETE FROM ai_http_traces
+                    WHERE seq NOT IN (
+                        SELECT seq FROM ai_http_traces
+                        ORDER BY seq DESC LIMIT ?
+                    )
+                """, (MAX_TRACES,))
 
-    def list(self, identity):
-        with self._lock:
-            return deepcopy(list(self._users.get(tuple(identity), ())))
+    def list(self, identity=None):
+        """Global newest-first history. identity is ignored for compatibility."""
+        with connect(self.db_path) as db:
+            rows = db.execute(
+                """SELECT id,timestamp,source,user_id,generation,exchanges_json
+                   FROM ai_http_traces ORDER BY seq DESC LIMIT ?""",
+                (MAX_TRACES,),
+            ).fetchall()
+        return [
+            {
+                "id": row["id"], "timestamp": row["timestamp"],
+                "source": row["source"], "user_id": row["user_id"],
+                "generation": row["generation"],
+                "exchanges": json.loads(row["exchanges_json"]),
+            }
+            for row in rows
+        ]
 
-    def clear(self, identity):
+    def clear(self, identity=None):
+        """Explicitly remove every lab trace; never silently filter by user."""
         with self._lock:
-            self._users.pop(tuple(identity), None)
-
-    def export_all(self):
-        """Snapshot volatile diagnostic traces for the durable lab evidence archive."""
-        with self._lock:
-            return [{"user_id": key[0], "generation": key[1], "traces": deepcopy(list(rows))}
-                    for key, rows in self._users.items()]
+            with transaction(self.db_path) as db:
+                db.execute("DELETE FROM ai_http_traces")
 
     def clear_all(self):
-        """Discard sensitive captures after the lab database is reset."""
-        with self._lock:
-            self._users.clear()
+        self.clear()
+
+    def export_all(self):
+        """Legacy archive compatibility; global traces remain persisted."""
+        groups = {}
+        for trace in self.list():
+            key = (trace["user_id"], trace["generation"])
+            groups.setdefault(key, []).append({
+                "id": trace["id"], "timestamp": trace["timestamp"],
+                "source": trace["source"], "exchanges": trace["exchanges"],
+            })
+        return [
+            {"user_id": user, "generation": generation, "traces": traces}
+            for (user, generation), traces in groups.items()
+        ]

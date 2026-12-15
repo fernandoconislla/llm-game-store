@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .ollama import InferenceError, start_trace, end_trace, trace, begin_http_capture, finish_http_capture
+from .ollama import InferenceError, start_trace, end_trace, trace, begin_http_capture, finish_http_capture, capture_http_exchange
 from .service import LevelUpOrchestrator
 from .scenarios import MODULES, SCENARIOS, scenario_prompt
 
@@ -69,7 +69,8 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
     router = APIRouter(prefix="/api/ai", tags=["LevelUp"])
     orchestrator = LevelUpOrchestrator(history, rag=rag, shop_reads=shop_reads, native_tools=native_tools, refund_chat=refund_chat, inference_factory=inference_factory,
                                    prompt_store=prompt_store, lab_rag=lab_rag)
-    trace_store = trace_store if trace_store is not None else TraceStore()
+    if trace_store is None:
+        raise ValueError('A global persistent TraceStore is required')
 
     def error(exc):
         headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
@@ -86,12 +87,11 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
         trace("chat_received", route="authenticated", native_tools_enabled=orchestrator.native_tools)
         try:
             result = await orchestrator.chat(identity, data.conversation_id, data.message)
-            # Capture is attached only to this authenticated caller's response.
-            # Never persist the prompt or tool results in a shared server log.
+            # Store globally as local-lab diagnostics, without a commercial-account visibility filter.
             exchanges = finish_http_capture(capture_token)
             capture_token = None
             if exchanges is not None:
-                trace_store.append(identity, exchanges)
+                trace_store.append(identity, exchanges, source='authenticated')
                 # Keep existing opt-in embedded trace compatibility; the new
                 # standalone audit log is always populated, independently.
                 if os.getenv("LEVELUP_HTTP_TRACE_ENABLED", "false").lower() == "true":
@@ -103,7 +103,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 failed_exchanges = finish_http_capture(capture_token)
                 capture_token = None
                 if failed_exchanges:
-                    trace_store.append(identity, failed_exchanges)
+                    trace_store.append(identity, failed_exchanges, source='authenticated')
             trace("chat_failed", route="authenticated", code=exc.code, status=exc.status)
             return error(exc)
         finally:
@@ -142,7 +142,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
             exchanges = finish_http_capture(capture_token)
             capture_token = None
             if exchanges is not None:
-                trace_store.append(identity, exchanges)
+                trace_store.append(identity, exchanges, source='greeting')
                 if os.getenv("LEVELUP_HTTP_TRACE_ENABLED", "false").lower() == "true":
                     result["llm_trace"] = exchanges
             trace("chat_completed", route="greeting", model=result["model"])
@@ -152,7 +152,7 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 failed_exchanges = finish_http_capture(capture_token)
                 capture_token = None
                 if failed_exchanges:
-                    trace_store.append(identity, failed_exchanges)
+                    trace_store.append(identity, failed_exchanges, source='greeting')
             trace("chat_failed", route="greeting", code=exc.code, status=exc.status)
             return error(exc)
         finally:
@@ -161,13 +161,15 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
             end_trace(token)
 
     @router.get("/debug/traces")
-    def debug_traces(identity=Depends(auth_dependency)):
-        return JSONResponse(content={"traces": trace_store.list(identity)},
+    def debug_traces():
+        """Global local-lab diagnostics, intentionally independent of store login."""
+        return JSONResponse(content={"traces": trace_store.list()},
                             headers={"Cache-Control": "no-store"})
 
     @router.delete("/debug/traces", status_code=204)
-    def clear_debug_traces(identity=Depends(auth_dependency)):
-        trace_store.clear(identity)
+    def clear_debug_traces():
+        """Explicitly clear the entire diagnostic history."""
+        trace_store.clear()
         return Response(status_code=204)
 
     if prompt_store is not None:
@@ -275,6 +277,9 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
         if inference_factory is None:
             return error(InferenceError(503, "AI_UNAVAILABLE", "No Ollama server configured."))
         from starlette.concurrency import run_in_threadpool
+        payload = {**data, "stream": False}
+        capture_token = begin_http_capture(force=True)
+        captured_response = False
         try:
             inference = await run_in_threadpool(inference_factory)
             # /api/chat is fixed and destination is controlled by Lab Settings.
@@ -283,8 +288,10 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 follow_redirects=False
             ) as client:
                 response = await client.post(inference.base_url + "/api/chat",
-                                             json={**data, "stream": False},
+                                             json=payload,
                                              headers={"Accept": "application/json"})
+            capture_http_exchange(payload, response)
+            captured_response = True
             body = response.json()
             if not isinstance(body, dict):
                 raise ValueError("Ollama did not return a JSON object")
@@ -293,11 +300,18 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
                 headers={"Cache-Control": "no-store"}
             )
         except (httpx.HTTPError, ValueError) as exc:
+            if not captured_response:
+                capture_http_exchange(payload, error=type(exc).__name__)
             return error(InferenceError(503, "AI_UNAVAILABLE", "Could not retrieve a JSON response from Ollama."))
+        finally:
+            exchanges = finish_http_capture(capture_token)
+            if exchanges:
+                trace_store.append(None, exchanges, source="repeater")
 
     @router.post("/guest/chat")
     async def guest_chat(data: GuestRequest):
         token = start_trace()
+        capture_token = begin_http_capture(force=True)
         trace("chat_received", route="guest", native_tools_enabled=False)
         try:
             result = await orchestrator.guest_chat(data.message, [turn.model_dump() for turn in data.history])
@@ -307,6 +321,9 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
             trace("chat_failed", route="guest", code=exc.code, status=exc.status)
             return error(exc)
         finally:
+            exchanges = finish_http_capture(capture_token)
+            if exchanges:
+                trace_store.append(None, exchanges, source="guest")
             end_trace(token)
 
     @router.get("/conversations", responses={401: {"model": Error}})

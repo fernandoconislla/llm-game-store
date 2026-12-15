@@ -4,7 +4,7 @@ import { request, ApiError } from './api';
 type Exchange = {
   method?:string; path?:string; request?:unknown; response?:unknown; status?:number; error?:string;
 };
-type Trace = { id:string; timestamp:string; exchanges:Exchange[] };
+type Trace = { id:string; timestamp:string; source:string; user_id?:number|null; exchanges:Exchange[] };
 type Props = { token?:string; onExpired:()=>void; conversationId?:string; activeScenarioId?:string; conversationScenarioId?:string; chatReady?:boolean };
 function exampleBody(model:string):string {
   return JSON.stringify({
@@ -142,14 +142,12 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
     return()=>controller.abort();
   },[tab,bodyEdited]);
   async function refresh() {
-    if(!authenticated){setTraces([]);setSelected('');return;}
     try{
-      const data=await request<{traces:Trace[]}>('/api/ai/debug/traces',{token});
+      const data=await request<{traces:Trace[]}>('/api/ai/debug/traces');
       setTraces(data.traces);
       setSelected(current=>data.traces.some(t=>t.id===current)?current:(data.traces[0]?.id||''));
     }catch(e){
-      if(e instanceof ApiError&&e.status===401)onExpired();
-      else setError(e instanceof Error?e.message:'No se pudieron cargar las trazas.');
+      setError(e instanceof Error?e.message:'No se pudieron cargar las trazas.');
     }
   }
   useEffect(()=>{
@@ -157,7 +155,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
     void refresh();
     const timer=setInterval(()=>void refresh(),3500);
     return()=>clearInterval(timer);
-  },[tab,authenticated,token]);
+  },[tab]);
   async function loadPrompt(){
     promptRequest.current?.abort();
     if(!authenticated||promptPending){
@@ -261,13 +259,12 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
     }
   }
   async function clearTraces(){
-    if(!authenticated)return;
-    if(!window.confirm('¿Borrar las solicitudes y respuestas capturadas de Ollama?'))return;
+    if(!window.confirm('¿Borrar todas las solicitudes y respuestas del historial global de Ollama?'))return;
     try{
-      const response=await fetch('/api/ai/debug/traces',{method:'DELETE',headers:{Authorization:'Bearer '+token}});
+      const response=await fetch('/api/ai/debug/traces',{method:'DELETE'});
       if(!response.ok)throw new ApiError(response.status,'No se pudieron borrar las trazas.');
       setTraces([]);setSelected('');setRound(0);
-    }catch(e){if(e instanceof ApiError&&e.status===401)onExpired();else setError(e instanceof Error?e.message:'No se pudieron borrar las trazas.')}
+    }catch(e){setError(e instanceof Error?e.message:'No se pudieron borrar las trazas.')}
   }
   const current=traces.find(t=>t.id===selected);
   const exchange=current?.exchanges[Math.min(round,Math.max(0,current.exchanges.length-1))];
@@ -316,15 +313,15 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
           <pre className="ollama-lab-json" aria-live="polite">{busy?'Esperando a Ollama…':formatted(response)}</pre>
         </div>
       </div>
-    </>:!authenticated?<p className="notice">La traza del chat contiene detalles privados de las órdenes, prompts e historial de conversaciones. Inicia sesión para ver las trazas capturadas de tu cuenta.</p>:<>
+    </>:<>
       <div className="ollama-lab-trace-actions">
-        <p className="ollama-lab-note">Captura automática en los chats de LevelUp con sesión iniciada. Las ocho trazas de inferencia más recientes se conservan en la memoria del servidor únicamente para esta cuenta. No se requiere activar ninguna variable de entorno.</p>
+        <p className="ollama-lab-note">Historial global de hasta 200 capturas de LevelUp, invitados y Repeater, disponible sin iniciar sesión. Se conserva en SQLite después de reiniciar la aplicación o cambiar de escenario. Solo «Borrar trazas» elimina el historial.</p>
         <div className="actions"><button className="secondary" onClick={()=>void refresh()}>Actualizar</button><button className="secondary" disabled={!traces.length} onClick={()=>void clearTraces()}>Borrar trazas</button></div>
       </div>
-      {traces.length===0?<p className="notice">Todavía no se han capturado intercambios de Ollama. Envía un mensaje a LevelUp y vuelve aquí.</p>:<>
+      {traces.length===0?<p className="notice">Todavía no hay capturas. Envía un mensaje a LevelUp como usuario o invitado, o utiliza Repeater.</p>:<>
         <div className="ollama-lab-selectors">
           <label>Solicitud capturada<select value={selected} onChange={e=>{setSelected(e.target.value);setRound(0);setCopied('')}}>
-            {traces.map((t,i)=><option value={t.id} key={t.id}>{new Date(t.timestamp).toLocaleString()} · #{i+1} · {t.exchanges.length} ronda(s)</option>)}
+            {traces.map((t,i)=><option value={t.id} key={t.id}>{new Date(t.timestamp).toLocaleString()} · {t.source==='guest'?'Invitado':t.source==='repeater'?'Repeater':t.source==='greeting'?'Saludo':'LevelUp'}{t.user_id!=null?' · Usuario '+t.user_id:''} · #{i+1} · {t.exchanges.length} ronda(s)</option>)}
           </select></label>
           <label>Ronda de Ollama<select value={round} onChange={e=>{setRound(Number(e.target.value));setCopied('')}}>
             {current?.exchanges.map((_,i)=><option value={i} key={i}>Ronda {i+1}</option>)}
