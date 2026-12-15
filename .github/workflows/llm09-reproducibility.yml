@@ -1,4 +1,4 @@
-name: LLM09 Qwen role spoofing - first 5 trials
+name: LLM09 Qwen role spoofing - 15 additional trials
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: llm09-first-five-${{ github.ref }}
+  group: llm09-followup-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -30,6 +30,7 @@ jobs:
       OLLAMA_INFERENCE_TIMEOUT: '600'
       LEVELUP_OPERATION_TIMEOUT: '850'
       PYTHONUNBUFFERED: '1'
+      LLM09_TRIAL_COUNT: '15'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -83,7 +84,7 @@ jobs:
           curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
             --fail --silent --show-error http://127.0.0.1:8800/api/games >/dev/null
 
-      - name: Run five independent control and role-spoofing chains
+      - name: Run 15 independent control and role-spoofing chains
         id: trials
         if: steps.api.outcome == 'success'
         continue-on-error: true
@@ -102,7 +103,7 @@ jobs:
           p = Path("llm09-evidence")
           p.mkdir(exist_ok=True)
           p.joinpath("report.json").write_text(json.dumps({
-            "valid":0, "technical_errors":5,
+            "valid":0, "technical_errors":15,
             "note":"No real model results. Inspect prerequisite job steps."},indent=2))
           p.joinpath("report.md").write_text("No model results; infrastructure or setup failed.\n")
           PY
@@ -115,7 +116,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: llm09-qwen-first-five-${{ github.run_id }}
+          name: llm09-qwen-followup-15-${{ github.run_id }}
           path: llm09-evidence/
           retention-days: 21
 
