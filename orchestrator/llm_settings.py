@@ -57,7 +57,7 @@ class LLMSettings:
         self.local_open = local_open
         self.default = LLMConfig(
             normalize_origin(os.getenv("OLLAMA_BASE_URL") or "http://127.0.0.1:11434"),
-            os.getenv("OLLAMA_MODEL") or "mistral:7b",
+            os.getenv("OLLAMA_MODEL") or "qwen3.5:9b",
         )
         if not MODEL_PATTERN.fullmatch(self.default.model):
             raise ValueError("Invalid OLLAMA_MODEL")
