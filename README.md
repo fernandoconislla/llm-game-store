@@ -206,9 +206,9 @@ La siguiente tabla reúne los diez módulos OWASP y sus desafíos, sin revelar l
 | **LLM10** · Improper Output Handling | Ejecución de código mediante respuestas del asistente |
 
 > [!NOTE]
-> **¿Quieres reproducir las pruebas?** En el [walkthrough de los diez laboratorios](context/WALKTHROUGH.md) encontrarás los mensajes utilizados con LevelUp, las respuestas obtenidas y las evidencias disponibles. También se indican los resultados que no fueron concluyentes.
+> **Soluciones de los laboratorios.** Consulta el [walkthrough de los diez escenarios](context/WALKTHROUGH.md) para conocer las cadenas de ataque documentadas, los mensajes utilizados con LevelUp y las evidencias obtenidas en cada ejercicio.
 >
-> **Un mismo mensaje no siempre produce la misma respuesta.** LevelUp puede reaccionar de otra manera aunque repitas exactamente el prompt. Utiliza estas guías para orientar tus pruebas y entender qué ocurrió, no como una receta que funcione en todos los intentos.
+> **Ten en cuenta:** los modelos de lenguaje no siempre responden igual ante un mismo prompt. Por eso, una solución documentada puede requerir varios intentos o no producir el mismo resultado con otra configuración.
 
 ## Licencia
 
