@@ -612,7 +612,7 @@ function LabSettings(){
   useEffect(()=>{void execute('load')},[]);
   return <section className="lab-settings">
     <div className="page-heading page-heading-copy">
-      <span className="eyebrow">CONFIGURACIÓN DEL LABORATORIO</span>
+      <span className="eyebrow">LABORATORIO DE IA</span>
       <h1>Configuración del laboratorio</h1>
       <p>Conecta LevelUp a un servidor Ollama accesible. No se requiere una cuenta de la tienda para configurar la conexión; los despliegues protegidos requieren un código de operador.</p>
     </div>
