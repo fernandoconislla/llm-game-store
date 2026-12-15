@@ -2,38 +2,13 @@
   <img src="public/assets/brand/logo-walkthrough.svg" alt="LLM Game Store" width="420">
 </h1>
 
-<p align="center">
-  <strong>Laboratorio práctico de seguridad en aplicaciones con modelos de lenguaje</strong>
-</p>
-<p align="center">
-  Una tienda de videojuegos ficticia. Un asistente de IA real. Diez desafíos de seguridad inspirados en OWASP Top 10 LLM 2026.
-</p>
+**LLM Game Store** es una aplicación de comercio electrónico intencionalmente vulnerable, diseñada para practicar la identificación, explotación y el análisis de vulnerabilidades de seguridad en aplicaciones que integran modelos de lenguaje, de acuerdo con **OWASP Top 10 LLM 2026**.
 
-<p align="center">
-  <img alt="Idioma: español" src="https://img.shields.io/badge/IDIOMA-Espa%C3%B1ol-00B4FF?style=flat-square&amp;labelColor=11151D">
-  <img alt="Diez escenarios" src="https://img.shields.io/badge/ESCENARIOS-10%20laboratorios-00B4FF?style=flat-square&amp;labelColor=11151D">
-  <img alt="Docker Compose" src="https://img.shields.io/badge/ENTORNO-Docker%20Compose-00B4FF?style=flat-square&amp;labelColor=11151D">
-  <img alt="Inferencia con Ollama" src="https://img.shields.io/badge/INFERENCIA-Ollama-00B4FF?style=flat-square&amp;labelColor=11151D">
-</p>
+Simula una tienda en línea de videojuegos con autenticación, catálogo de productos, compras, pedidos, licencias digitales y reclamos de clientes. Incorpora **LevelUp**, un asistente de inteligencia artificial conectado a **Ollama**, que utiliza instrucciones de sistema, herramientas y recuperación aumentada de conocimiento (RAG) para interactuar con la tienda.
 
-<p align="center">
-  <a href="#instalación-y-despliegue"><strong>Instalar el laboratorio</strong></a>
-  · <a href="#escenarios-owasp-top-10-llm-2026"><strong>Explorar los desafíos</strong></a>
-  · <a href="context/WALKTHROUGH.md"><strong>Ver walkthroughs</strong></a>
-</p>
+> **Advertencia:** Esta aplicación contiene vulnerabilidades intencionales. Ejecútala únicamente en entornos de laboratorio controlados y aislados. No la expongas a Internet ni utilices datos reales de clientes, credenciales, claves de activación o pagos.
 
 ---
-
-**LLM Game Store** simula una tienda digital con catálogo, compras, órdenes, licencias y cuentas de demostración. Su asistente **LevelUp** utiliza Ollama, instrucciones de sistema, herramientas y mecanismos de recuperación de conocimiento para responder consultas y ejecutar operaciones del laboratorio.
-
-El objetivo es **observar y reproducir fallos de seguridad propios de las integraciones de IA**, diferenciando una respuesta generada por el modelo de una herramienta realmente ejecutada o de un cambio persistente en la aplicación.
-
-| Laboratorio | Tecnologías | Modalidad |
-|:--|:--|:--|
-| **10 escenarios LLM01–LLM10** | React · TypeScript · FastAPI · SQLite · Ollama · RAG · ChromaDB | **Un operador**, con Alice y Bob como identidades ficticias |
-
-> [!WARNING]
-> **Aplicación intencionalmente vulnerable.** Ejecútala exclusivamente en una red de laboratorio aislada. No la publiques en Internet ni utilices credenciales, datos personales, información comercial o claves reales. Las vulnerabilidades forman parte de los ejercicios educativos y no deben trasladarse a entornos productivos.
 
 <details>
 <summary><strong>Índice del README</strong></summary>
