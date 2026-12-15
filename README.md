@@ -50,7 +50,7 @@ Si todavía no tienes Docker, consulta las guías de [Kali Linux](https://www.ka
 
 ## Instalación y despliegue
 
-### 1. Clonar el proyecto
+### Clonar el proyecto
 
 ```bash
 git clone https://github.com/fernandoconislla/llm-game-store.git
@@ -59,7 +59,7 @@ cd llm-game-store
 
 **No necesitas crear un archivo `.env` para empezar.** Docker Compose ya proporciona la configuración inicial y la conexión a Ollama se realiza desde la interfaz del laboratorio. El archivo `.env.example` es una referencia para personalizaciones avanzadas.
 
-### 2. Elegir una modalidad
+### Elegir una modalidad
 
 | Perfil | Se ejecuta en Docker | Servidor de inferencia |
 |:--|:--|:--|
@@ -101,21 +101,7 @@ Elige **un perfil**. Si cambias desde `full` a `only-app`, detén primero el con
 
 **¿Cuándo utilizar `.env`?** Solo cuando necesites personalizar parámetros del despliegue, por ejemplo `STORE_PORT`, `STORE_BIND_HOST`, `LAB_SETTINGS_SECRET`, `LAB_SETTINGS_LOCAL_OPEN` o los valores iniciales `OLLAMA_BASE_URL` y `OLLAMA_MODEL`. En ese caso, sí puedes ejecutar `cp .env.example .env` y editarlo. Nunca publiques secretos ni direcciones privadas del laboratorio.
 
-### 3. Comprobar el estado
-
-```bash
-# Sustituye only-app por full si corresponde.
-sudo docker compose --profile only-app ps
-sudo docker compose --profile only-app logs --tail=100 api
-```
-
-Para observar la descarga del modelo en el perfil `full`:
-
-```bash
-sudo docker compose --profile full logs -f ollama
-```
-
-### 4. Actualizar o detener
+### Actualizar o detener
 
 ```bash
 # Actualizar el código y reconstruir el servicio de la aplicación.
