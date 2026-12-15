@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="public/assets/brand/isotype.svg" alt="Isotipo de LLM Game Store" width="112">
-</p>
-
-<h1 align="center">LLM Game Store</h1>
+<h1 align="center">
+  <img src="public/assets/brand/logo-walkthrough.svg" alt="LLM Game Store" width="420">
+</h1>
 
 <p align="center">
   <strong>Laboratorio práctico de seguridad en aplicaciones con modelos de lenguaje</strong>
