@@ -610,8 +610,12 @@ function LabSettings(){
     }catch(e){setError(message(e));}finally{setBusy(false);}
   }
   useEffect(()=>{void execute('load')},[]);
-  return <section className="lab-settings"><span className="eyebrow">CONFIGURACIÓN DEL LABORATORIO</span><h1>Configuración del laboratorio</h1>
-    <p>Conecta LevelUp a un servidor Ollama accesible. No se requiere una cuenta de la tienda para configurar la conexión; los despliegues protegidos requieren un código de operador.</p>
+  return <section className="lab-settings">
+    <div className="page-heading page-heading-copy">
+      <span className="eyebrow">CONFIGURACIÓN DEL LABORATORIO</span>
+      <h1>Configuración del laboratorio</h1>
+      <p>Conecta LevelUp a un servidor Ollama accesible. No se requiere una cuenta de la tienda para configurar la conexión; los despliegues protegidos requieren un código de operador.</p>
+    </div>
     {access==='checking'&&<p role="status" className="ollama-lab-note">Comprobando el acceso a la configuración del laboratorio…</p>}
     {access==='protected'&&<div className="list-card field-stack lab-operator-access">
       <h2>Acceso del operador</h2>
