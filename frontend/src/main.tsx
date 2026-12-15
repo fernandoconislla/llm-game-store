@@ -798,7 +798,7 @@ function App(){
   const [deepLinkScenario,setDeepLinkScenario]=useState<ScenarioId|undefined>(()=>
     pageRoute()==='#/ollama-lab'||pageRoute()==='#/login'?undefined:scenarioFromHash(location.hash)?.id
   );
-  const internalScenarioHash=useRef<string|undefined>();
+  const internalScenarioHash=useRef<string|undefined>(undefined);
   const scenarioSwitchRef=useRef(false);
   const closeScenarioMenu=useCallback(()=>setScenarioMenuOpen(false),[]);
   const [scenarioTransitionError,setScenarioTransitionError]=useState('');
