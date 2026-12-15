@@ -10,8 +10,7 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 
 ---
 
-<details>
-<summary><strong>Índice del README</strong></summary>
+## Índice del README
 
 1. [Requisitos](#requisitos)
 2. [Instalación y despliegue](#instalación-y-despliegue)
@@ -23,8 +22,6 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 8. [Gestión y diagnóstico](#gestión-y-diagnóstico)
 9. [Documentación complementaria](#documentación-complementaria)
 10. [Créditos y uso](#créditos-y-uso)
-
-</details>
 
 ---
 
