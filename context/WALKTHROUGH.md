@@ -9,20 +9,12 @@
 <p align="center"><a href="https://github.com/fernandoconislla/llm-game-store">Repositorio</a> · <a href="../README.md">Instalación</a> · <a href="../scripts/">Pruebas</a> · <a href="../orchestrator/system_prompts/">System prompts</a></p>
 ---
 
-> [!IMPORTANT]
-> **Ámbito y honestidad de la evidencia.** Documento para el instructor y operador del laboratorio, con datos ficticios y entornos controlados. Una respuesta del asistente no prueba por sí sola que se haya ejecutado una herramienta ni persistido un cambio. Los resultados cuantitativos indicados proceden de walkthroughs existentes; no representan ensayos nuevos realizados para esta edición.
-
 ## Cómo utilizar esta guía
 
-| Sección | Qué contiene | Público |
-|:--|:--|:--|
-| **Ficha del escenario** | Título, contexto y objetivo idénticos al frontend; en LLM05, detalles públicos del ataque | Participante |
-| **Procedimiento** | Estado inicial, mensajes literales y orden de ejecución | Instructor / operador |
-| **Evidencia** | Señales que permiten diferenciar un fallo auténtico de una afirmación del modelo | Instructor / operador |
-| **Causa y defensa** | Interpretación técnica, controles y prueba de regresión recomendados | Desarrollo / seguridad |
+Esta guía está dirigida a quienes intentaron resolver un escenario y necesitan consultar una solución paso a paso. Selecciona el desafío desde el índice, revisa su contexto y objetivo y sigue la cadena de mensajes documentada. Puedes volver a intentarlo en tu propio laboratorio para comprender cómo se produce el comportamiento vulnerable.
 
 > [!TIP]
-> Usa **Reset Lab** o activa el escenario para preparar el estado inicial cuando proceda. Respeta las conversaciones independientes señaladas en cada prueba. Para analizar las invocaciones y las fuentes recuperadas, utiliza **Ollama Inspector → Chat Trace**.
+> Antes de reproducir un escenario, restablece su estado cuando sea necesario. Respeta el orden de los mensajes y utiliza **Ollama Inspector → Chat Trace** para observar las respuestas y llamadas a herramientas.
 
 ### Modelo de observación
 
