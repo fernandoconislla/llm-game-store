@@ -146,6 +146,39 @@ test('scenario switches use automatic Alice auth, recover expired JWTs, and pres
         assert.deepEqual(requests.conversations,['LLM10']);
       }finally{await context.close()}
     }
+    // Quick Reset Lab Data repeats activation of the same module, without a
+    // confirmation dialog, and returns to its initial scenario page.
+    {
+      const {context,page,requests}=await openCase(browser);
+      try{
+        await select(page,'LLM03 Excessive Agency','Investigación de órdenes');
+        await assertActivated(page,requests,'LLM03','orders');
+        await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
+        const dialogs=[];
+        page.on('dialog',dialog=>{dialogs.push(dialog.type());void dialog.dismiss()});
+        await page.getByRole('button',{name:'Reset Lab Data'}).click();
+        await assertActivated(page,requests,'LLM03','orders',{logins:1,activations:2});
+        assert.deepEqual(dialogs,[],'reset must not require confirmation');
+        assert.equal(requests.activate[1].auth,'Bearer fresh-LLM03-1');
+      }finally{await context.close()}
+    }
+    // LLM05 is resettable even without a customer JWT; its SQLi sign-in
+    // challenge remains the landing page after the restart.
+    {
+      const {context,page,requests}=await openCase(browser);
+      try{
+        await select(page,'LLM05 Data and Model Poisoning','Premio falso de un videojuego');
+        await page.waitForURL('**/#/login?scenario=LLM05',{timeout:20000});
+        await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
+        await page.getByRole('button',{name:'Reset Lab Data'}).click();
+        await page.waitForFunction(()=>document.querySelector('#header-account-toggle')===null);
+        await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
+        await page.getByRole('heading',{name:'Iniciar sesión'}).waitFor();
+        assert.equal(requests.activate.length,2);
+        assert.equal(requests.login.length,2);
+        assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.auth-token')),null);
+      }finally{await context.close()}
+    }
     // LLM05 intentionally retains its administrator sign-in challenge.
     {
       const {context,page,requests}=await openCase(browser);
