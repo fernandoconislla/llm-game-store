@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/llm09-reproducibility.yml'
+      - 'scripts/llm09_reproducibility.py'
 
 permissions:
   contents: read
