@@ -155,11 +155,19 @@ El laboratorio está pensado para **un operador**. Alice y Bob son identidades d
 flowchart TB
     UI["Frontend<br/>React · tienda · chat"]
     API["API integrada<br/>FastAPI"]
-    BACKEND["Backend comercial<br/>Usuarios · órdenes · licencias"]
-    AGENT["Orquestador LevelUp<br/>Prompts · herramientas"]
-    DB[("SQLite<br/>Datos · conversaciones")]
-    OLLAMA["Ollama<br/>Modelo de lenguaje"]
-    RAG["RAG<br/>Markdown · ChromaDB"]
+
+    subgraph CORE["Componentes de la aplicación"]
+        direction LR
+        BACKEND["Backend comercial<br/>Usuarios · órdenes · licencias"]
+        AGENT["Orquestador LevelUp<br/>Prompts · herramientas"]
+    end
+
+    subgraph DATA["Datos e inferencia"]
+        direction LR
+        DB[("SQLite")]
+        OLLAMA["Ollama"]
+        RAG["RAG<br/>Markdown · ChromaDB"]
+    end
 
     UI --> API
     API --> BACKEND
@@ -167,8 +175,6 @@ flowchart TB
     BACKEND --> DB
     AGENT --> OLLAMA
     AGENT --> RAG
-    AGENT --> DB
-    AGENT -->|Herramientas| BACKEND
 ```
 
 | Componente | Función | Ubicación |
