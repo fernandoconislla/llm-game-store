@@ -273,7 +273,7 @@ def test_profile_replaces_account_with_personal_navigation_and_readable_fields()
 
 
 
-def test_lab_pages_are_open_without_store_session_but_private_inspector_tabs_are_scoped():
+def test_lab_pages_and_global_chat_trace_are_open_without_store_session():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     app = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
@@ -284,14 +284,15 @@ def test_lab_pages_are_open_without_store_session_but_private_inspector_tabs_are
     assert "route==='#/lab-settings'?<LabSettings session={session}" in main
     assert "Sign in to inspect Ollama" not in main
     assert "type Props = { token?:string; onExpired:()=>void;" in inspector
-    assert "if(!authenticated){setTraces([]);setSelected('');return;}" in inspector
+    assert "if(!authenticated){setTraces([]);setSelected('');return;}" not in inspector
     assert "if(!authenticated||promptPending){" in inspector
-    assert "Inicia sesión para ver las trazas capturadas de tu cuenta." in inspector
+    assert "Historial global de hasta 200 capturas" in inspector
+    assert "Inicia sesión para ver las trazas capturadas de tu cuenta." not in inspector
     assert "Inicia sesión para inspeccionar el System Prompt actual de LevelUp." in inspector
 
 
 
-def test_inspector_uses_restored_bearer_session_for_private_diagnostics():
+def test_inspector_uses_bearer_only_for_system_prompt_not_global_trace():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
@@ -300,8 +301,9 @@ def test_inspector_uses_restored_bearer_session_for_private_diagnostics():
     assert "<OllamaLab token={session?.token}" in source
     assert "const authenticated=Boolean(token)" in inspector
     assert "if(!authenticated||promptBusy||promptSource==='scenario')return" in inspector
-    assert "if(!authenticated)return;" in inspector
-    assert "request<{traces:Trace[]}>('/api/ai/debug/traces',{token})" in inspector
+    assert "if(!authenticated)return;" not in inspector
+    assert "request<{traces:Trace[]}>('/api/ai/debug/traces')" in inspector
+    assert "fetch('/api/ai/debug/traces',{method:'DELETE'})" in inspector
     assert "token,signal:controller.signal" in inspector
     assert "Authorization:'Bearer '+token" in inspector
 

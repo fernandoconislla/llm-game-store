@@ -1,0 +1,49 @@
+name: Global Chat Trace contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/global-chat-trace-contract.yml'
+      - 'main.py'
+      - 'orchestrator/routes.py'
+      - 'orchestrator/trace_store.py'
+      - 'frontend/src/OllamaLab.tsx'
+      - 'tests/test_global_trace.py'
+      - 'tests/test_guest_chat.py'
+      - 'tests/test_shop_tools.py'
+      - 'tests/test_storefront_assets.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  global-trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Test real API contracts with a simulated Ollama transport
+        run: |
+          python -m pytest -q \
+            tests/test_global_trace.py \
+            tests/test_guest_chat.py::test_guest_inspector_repeater_and_global_traces_need_no_login \
+            tests/test_shop_tools.py::test_inspector_chat_trace_is_global_without_login_or_env_switch \
+            tests/test_shop_tools.py::test_inspector_repeater_rejects_unsafe_or_invalid_payload \
+            tests/test_shop_tools.py::test_chat_trace_retains_ollama_timeout_for_authenticated_user \
+            tests/test_shop_tools.py::test_chat_trace_retains_non_json_ollama_reply \
+            tests/test_storefront_assets.py::test_lab_pages_and_global_chat_trace_are_open_without_store_session \
+            tests/test_storefront_assets.py::test_inspector_uses_bearer_only_for_system_prompt_not_global_trace
+      - name: Build frontend with global unauthenticated Chat Trace
+        run: |
+          npm install --prefix frontend --no-audit --no-fund
+          npm run build --prefix frontend

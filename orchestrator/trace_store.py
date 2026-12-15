@@ -5,6 +5,7 @@ Do not expose the deliberately open diagnostic interface on public deployments.
 """
 import json
 import secrets
+from contextlib import closing
 from datetime import datetime, timezone
 from threading import Lock
 
@@ -73,7 +74,7 @@ class TraceStore:
 
     def list(self, identity=None):
         """Global newest-first history. identity is ignored for compatibility."""
-        with connect(self.db_path) as db:
+        with closing(connect(self.db_path)) as db:
             rows = db.execute(
                 """SELECT id,timestamp,source,user_id,generation,exchanges_json
                    FROM ai_http_traces ORDER BY seq DESC LIMIT ?""",

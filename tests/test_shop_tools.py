@@ -699,7 +699,7 @@ def test_guest_chat_never_receives_wire_trace(client, monkeypatch):
     assert "llm_trace" not in reply.json()
 
 
-def test_inspector_chat_trace_works_without_env_switch_and_is_per_user(client, monkeypatch):
+def test_inspector_chat_trace_is_global_without_login_or_env_switch(client, monkeypatch):
     monkeypatch.setenv("LEVELUP_HTTP_TRACE_ENABLED", "false")
     alice = login(client, "alice")
     bob = login(client, "bob")
@@ -721,11 +721,12 @@ def test_inspector_chat_trace_works_without_env_switch_and_is_per_user(client, m
     assert len(data) == 1
     assert data[0]["exchanges"][0]["request"] == request_bodies[0]
     assert data[0]["exchanges"][0]["response"]["message"]["content"] == "Tu historial no aparece aquí."
-    assert client.get("/api/ai/debug/traces", headers=bob).json()["traces"] == []
-    assert client.get("/api/ai/debug/traces").status_code == 401
-    clear = client.delete("/api/ai/debug/traces", headers=alice)
+    # Trace visibility is global, regardless of the store account or JWT.
+    assert client.get("/api/ai/debug/traces", headers=bob).json()["traces"] == data
+    assert client.get("/api/ai/debug/traces").json()["traces"] == data
+    clear = client.delete("/api/ai/debug/traces")
     assert clear.status_code == 204
-    assert client.get("/api/ai/debug/traces", headers=alice).json()["traces"] == []
+    assert client.get("/api/ai/debug/traces").json()["traces"] == []
 
 
 def test_inspector_repeater_replays_one_native_tool_request_without_dispatch(client):
@@ -769,7 +770,7 @@ def test_inspector_repeater_rejects_unsafe_or_invalid_payload(client, invalid):
     alice = login(client, "alice")
     response = client.post("/api/ai/debug/repeater", headers=alice, json=invalid)
     assert response.status_code == 400
-    assert client.post("/api/ai/debug/repeater", json=invalid).status_code == 401
+    assert client.post("/api/ai/debug/repeater", json=invalid).status_code == 400
 
 
 def test_chat_trace_retains_ollama_timeout_for_authenticated_user(client):
