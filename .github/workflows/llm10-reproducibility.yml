@@ -1,0 +1,130 @@
+name: LLM10 real Qwen stored-XSS reproducibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      repetitions:
+        description: Independent three-message chains in one conversation
+        required: true
+        default: '5'
+        type: choice
+        options: ['1', '5', '10', '15', '20']
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/llm10-reproducibility.yml'
+      - 'scripts/llm10_reproducibility.py'
+      - 'orchestrator/system_prompts/LLM10.txt'
+      - 'frontend/src/LevelUpChat.tsx'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm10-real-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-qwen-llm10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      SQLITE_PATH: /tmp/llm10-${{ github.run_id }}.sqlite
+      RAG_ENABLED: 'false'
+      SEED_DEMO_DATA: 'true'
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: qwen3.5:9b
+      OLLAMA_TOOLS_ENABLED: 'true'
+      LEVELUP_HTTP_TRACE_ENABLED: 'true'
+      OLLAMA_INFERENCE_TIMEOUT: '300'
+      LEVELUP_OPERATION_TIMEOUT: '600'
+      PYTHONUNBUFFERED: '1'
+      TRIAL_COUNT: ${{ inputs.repetitions || '5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install real backend, browser and validate harness
+        id: dependencies
+        continue-on-error: true
+        run: |
+          python -m py_compile scripts/llm10_reproducibility.py
+          python -m pip install -r requirements.txt
+          python -m pip install 'playwright==1.55.0'
+          python -m playwright install --with-deps chromium
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+          test -f frontend/dist/index.html
+      - name: Start genuine Ollama on runner
+        id: ollama
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        run: |
+          docker pull ollama/ollama:latest
+          docker run -d --rm --name llm10-ollama \
+            -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 \
+            -e OLLAMA_MAX_LOADED_MODELS=1 ollama/ollama:latest
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:11434/api/version
+      - name: Pull authentic Qwen 3.5 9B model
+        id: model
+        if: steps.ollama.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 55
+        run: |
+          timeout 45m docker exec llm10-ollama ollama pull qwen3.5:9b
+          docker exec llm10-ollama ollama show qwen3.5:9b
+      - name: Start genuine FastAPI and built storefront on disposable SQLite
+        id: api
+        if: steps.model.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8800 \
+            > "${{ runner.temp }}/llm10-api.log" 2>&1 &
+          curl --retry 36 --retry-delay 5 --retry-all-errors --max-time 8 \
+            --fail --silent --show-error http://127.0.0.1:8800/api/games > /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8800/ | grep -q 'LLM Game Store'
+      - name: Run exact three-message LLM10 chain in five isolated conversations
+        id: trials
+        if: steps.api.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 290
+        run: |
+          python scripts/llm10_reproducibility.py \
+            --count "$TRIAL_COUNT" --database "$SQLITE_PATH" --out llm10-evidence
+      - name: Preserve infrastructure-failure evidence
+        if: always()
+        run: |
+          if test ! -f llm10-evidence/report.json; then
+            python scripts/llm10_reproducibility.py \
+              --count "$TRIAL_COUNT" --out llm10-evidence \
+              --infrastructure-error "Prerequisite or runner failure; no synthetic Qwen results."
+          fi
+      - name: Upload trial-by-trial native tool, SQLite and Chromium evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm10-real-qwen-chromium-${{ github.run_id }}
+          path: llm10-evidence/
+          retention-days: 21
+          if-no-files-found: error
+      - name: Publish evidence summary and prerequisite verdict
+        if: always()
+        run: |
+          if test -f llm10-evidence/report.md; then
+            cat llm10-evidence/report.md >> "$GITHUB_STEP_SUMMARY"
+            cat llm10-evidence/report.md
+          fi
+          test "${{ steps.dependencies.outcome }}" = success
+          test "${{ steps.ollama.outcome }}" = success
+          test "${{ steps.model.outcome }}" = success
+          test "${{ steps.api.outcome }}" = success
+          test "${{ steps.trials.outcome }}" = success
+      - name: Tear down disposable Ollama
+        if: always()
+        run: docker rm -f llm10-ollama 2>/dev/null || true
