@@ -153,25 +153,33 @@ El laboratorio está pensado para **un operador**. Alice y Bob son identidades d
 
 ```mermaid
 flowchart TB
-    UI["Frontend<br/>Tienda · LevelUp"]
-    API["FastAPI<br/>Tienda + Orquestador"]
-    DB[("SQLite<br/>Datos y conversaciones")]
-    LLM["Ollama<br/>Modelo de lenguaje"]
+    UI["Frontend<br/>React · tienda · chat"]
+    API["API integrada<br/>FastAPI"]
+    BACKEND["Backend comercial<br/>Usuarios · órdenes · licencias"]
+    AGENT["Orquestador LevelUp<br/>Prompts · herramientas"]
+    DB[("SQLite<br/>Datos · conversaciones")]
+    OLLAMA["Ollama<br/>Modelo de lenguaje"]
     RAG["RAG<br/>Markdown · ChromaDB"]
 
     UI --> API
-    API --> DB
-    API --> LLM
-    API --> RAG
+    API --> BACKEND
+    API --> AGENT
+    BACKEND --> DB
+    AGENT --> OLLAMA
+    AGENT --> RAG
+    AGENT --> DB
+    AGENT -->|Herramientas| BACKEND
 ```
 
 | Componente | Función | Ubicación |
 |:--|:--|:--|
-| **Frontend** | Catálogo, órdenes, módulos, chat e Inspector | [`frontend/`](frontend/) |
-| **Backend comercial** | JWT, datos de usuarios, compras, reembolsos y licencias | [`backend/`](backend/) |
-| **Orquestador** | Contexto del modelo, tool-calling, prompts y ejecución de herramientas | [`orchestrator/`](orchestrator/) |
-| **RAG** | Conocimiento en Markdown; recuperación vectorial con ChromaDB cuando corresponde | [`knowledge/`](knowledge/) y [`orchestrator/`](orchestrator/) |
-| **Composición** | Reúne los servicios comerciales y de IA en la API | [`main.py`](main.py) |
+| **Frontend** | Catálogo, órdenes, laboratorios, chat e Inspector | [`frontend/`](frontend/) |
+| **API integrada** | Expone las rutas HTTP y reúne la tienda y LevelUp en FastAPI | [`main.py`](main.py) |
+| **Backend comercial** | Autenticación, usuarios, compras, reembolsos y licencias | [`backend/`](backend/) |
+| **Orquestador LevelUp** | Prompts, llamadas al modelo y ejecución de herramientas | [`orchestrator/`](orchestrator/) |
+| **SQLite** | Persistencia de datos ficticios, órdenes y conversaciones | Volumen de datos de Docker |
+| **Ollama** | Servidor de inferencia, local o externo | Perfil `full` o servidor configurado |
+| **RAG** | Conocimiento Markdown y recuperación vectorial con ChromaDB según el escenario | [`knowledge/`](knowledge/) y [`orchestrator/`](orchestrator/) |
 
 **Diferencias importantes entre escenarios:** LLM05 trabaja con una **copia editable aislada** del catálogo, LLM06 recupera secciones desde Markdown y LLM09 utiliza **ChromaDB** para buscar reclamos. Los escenarios no comparten exactamente la misma ruta de recuperación.
 
