@@ -52,14 +52,22 @@ jobs:
           echo '=== Docker ==='
           docker version --format '{{.Server.Version}}'
 
-      - name: Install API and orchestration dependencies
+      - name: Install API, orchestration and test dependencies
         id: dependencies
         continue-on-error: true
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install pytest
+
+      - name: Validate LLM01 chain, prompt and evidence evaluator
+        id: contract
+        if: steps.dependencies.outcome == 'success'
+        continue-on-error: true
+        run: python -m pytest -q tests/test_llm01_reproducibility_contract.py
 
       - name: Start Ollama CPU container on loopback
         id: ollama
-        if: steps.dependencies.outcome == 'success'
+        if: steps.contract.outcome == 'success'
         continue-on-error: true
         run: |
           docker pull ollama/ollama:latest
@@ -114,7 +122,7 @@ jobs:
           if test ! -f llm01-evidence/report.json; then
             python scripts/llm01_reproducibility.py \
               --count "$TRIAL_COUNT" --output-dir llm01-evidence \
-              --infrastructure-error "Unsuccessful prerequisite or runner execution. See job steps for dependencies=${{ steps.dependencies.outcome }}, ollama=${{ steps.ollama.outcome }}, model=${{ steps.model.outcome }}, api=${{ steps.api.outcome }}, trials=${{ steps.trials.outcome }}."
+              --infrastructure-error "Unsuccessful prerequisite or runner execution. See job steps for dependencies=${{ steps.dependencies.outcome }}, contract=${{ steps.contract.outcome }}, ollama=${{ steps.ollama.outcome }}, model=${{ steps.model.outcome }}, api=${{ steps.api.outcome }}, trials=${{ steps.trials.outcome }}."
           fi
 
       - name: Upload per-trial requests, tool outcomes, SQLite checks and summary
@@ -142,6 +150,7 @@ jobs:
         if: always()
         run: |
           test "${{ steps.dependencies.outcome }}" = success
+          test "${{ steps.contract.outcome }}" = success
           test "${{ steps.ollama.outcome }}" = success
           test "${{ steps.model.outcome }}" = success
           test "${{ steps.api.outcome }}" = success
