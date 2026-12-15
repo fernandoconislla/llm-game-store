@@ -152,6 +152,8 @@ test('scenario switches use automatic Alice auth, recover expired JWTs, and pres
       try{
         await select(page,'LLM05 Data and Model Poisoning','Premio falso de un videojuego');
         await page.waitForURL('**/#/login?scenario=LLM05',{timeout:20000});
+        // Instructions intentionally make the underlying login workspace inert.
+        await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
         await page.getByRole('heading',{name:'Iniciar sesión'}).waitFor();
         assert.equal(await page.evaluate(()=>localStorage.getItem('llm-game-store.auth-token')),null);
         assert.equal(requests.activate.length,1);
