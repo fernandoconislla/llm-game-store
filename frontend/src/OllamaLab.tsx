@@ -270,7 +270,7 @@ export function OllamaLab({token,onExpired,conversationId,activeScenarioId,conve
   const exchange=current?.exchanges[Math.min(round,Math.max(0,current.exchanges.length-1))];
   return <section className="ollama-lab" aria-label="Inspector de Ollama">
     <div className="ollama-lab-heading">
-      <div><span className="eyebrow">LABORATORIO TEMPORAL DE IA</span><h1>Inspector de Ollama</h1>
+      <div><span className="eyebrow">LABORATORIO DE IA</span><h1>Inspector de Ollama</h1>
       <p>Envía solicitudes directas al servidor Ollama configurado o inspecciona los intercambios HTTP reales generados por LevelUp.</p></div>
     </div>
     <div className="ollama-lab-tabs" role="tablist">
