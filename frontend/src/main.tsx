@@ -1035,6 +1035,7 @@ function App(){
       <span>No se pudo verificar tu sesión: {restoreFailure}. Las páginas públicas siguen disponibles; inicia sesión para acceder a tus órdenes y perfil.</span>
       <button type="button" className="secondary" onClick={()=>{setRestoreFailure('');setRestoreRetry(v=>v+1)}}>Reintentar sesión</button>
     </div>}
+    {activeScenario&&!session&&<div className="scenario-signin-note" role="status">Inicia sesión con una cuenta de prueba para cargar el prompt del escenario {activeScenario} en LevelUp.</div>}
     {route==='#/ollama-lab'?<OllamaLab token={session?.token} onExpired={onExpired} conversationId={activeConversation.id} activeScenarioId={activeScenario} conversationScenarioId={activeConversation.scenarioId} chatReady={chatReady}/>:route==='#/lab-settings'?<LabSettings/>:id?<Detail key={id+':'+(session?.account.id??'guest')} id={id} session={session} revision={revision} onExpired={onExpired} onLogin={onLogin} onPurchase={()=>setRevision(v=>v+1)}/>
        :route==='#/login'?<SignIn key={activeScenario==='LLM05'?'llm05-'+scenarioActivation?.seq:'storefront'} onSuccess={signedIn} onAdminSuccess={()=>{clearAuthToken();setSession(null);setAdminSession({username:'admin@llm-game-store.test',role:'admin'});location.hash='#/knowledge-management'}}/>
       :route==='#/knowledge-management'?<KnowledgeBaseManagement onExpired={adminExpired} onSignedOut={adminSignedOut}/>
