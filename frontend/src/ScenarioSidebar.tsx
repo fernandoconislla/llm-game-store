@@ -90,7 +90,7 @@ export function ScenarioSidebar({open,active,onClose,onToggle,onSelect,onInstruc
                 <span className="scenario-scenario-number">{String(index+1).padStart(2,'0')}</span>
                 <span className="scenario-scenario-label">
                   <strong>{scenario.title}</strong>
-                  <small>{scenario.status==='active'?'Implementado':'Planificado'}</small>
+                  {scenario.status==='planned'&&<small>Planificado</small>}
                 </span>
               </button>
               <button type="button" className="scenario-instructions-button" aria-label={'Instrucciones: '+scenario.title} title={active===scenario.id&&instructionsOpen?'Ocultar instrucciones':'Mostrar instrucciones'} aria-expanded={active===scenario.id&&instructionsOpen} aria-controls={active===scenario.id&&instructionsOpen?'scenario-instructions':undefined} onClick={()=>onInstructions(scenario)}>
