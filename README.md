@@ -53,15 +53,14 @@ Si todavía no tienes Docker, consulta las guías de [Kali Linux](https://www.ka
 
 ## Instalación y despliegue
 
-### 1. Clonar y preparar el entorno
+### 1. Clonar el proyecto
 
 ```bash
 git clone https://github.com/fernandoconislla/llm-game-store.git
 cd llm-game-store
-cp .env.example .env
 ```
 
-El archivo `.env` es local. No publiques allí contraseñas, secretos o direcciones privadas del laboratorio.
+**No necesitas crear un archivo `.env` para empezar.** Docker Compose ya proporciona la configuración inicial y la conexión a Ollama se realiza desde la interfaz del laboratorio. El archivo `.env.example` es una referencia para personalizaciones avanzadas.
 
 ### 2. Elegir una modalidad
 
@@ -70,37 +69,40 @@ El archivo `.env` es local. No publiques allí contraseñas, secretos o direccio
 | **`only-app`** | Tienda, API, LevelUp y componentes RAG | Ollama existente en Windows, Kali u otro equipo |
 | **`full`** | Todo lo anterior **más Ollama** | Contenedor Ollama del proyecto; prepara el modelo configurado |
 
-**Opción A · Ollama externo (recomendada si Ollama ya funciona en Windows)**
+**Opción A · Ollama externo (recomendada cuando Ollama funciona en Windows)**
 
-Edita `.env` y coloca la IP privada de la máquina que ejecuta Ollama, alcanzable **desde Kali y desde el contenedor de la API**:
-
-```dotenv
-OLLAMA_BASE_URL=http://192.168.1.100:11434
-OLLAMA_MODEL=mistral:7b
-```
-
-La IP es solo un **ejemplo**; reemplázala por la de tu equipo Windows y utiliza el nombre exacto de un modelo ya instalado. Si Ollama funciona en el **mismo host Kali** que ejecuta Docker, puedes utilizar `http://host.docker.internal:11434`. Ese alias apunta al **host de Docker (Kali)**, no automáticamente al Windows que aloja una máquina virtual.
-
-Ollama debe aceptar conexiones desde la red de laboratorio. Limita el acceso mediante el firewall del equipo que lo ejecuta. También puedes seleccionar el servidor y el modelo desde **Laboratorio → Configuración del laboratorio**; los ajustes guardados en SQLite prevalecen sobre los valores iniciales de `.env`.
+Inicia la aplicación, sin editar archivos de configuración:
 
 ```bash
 sudo docker compose --profile only-app up -d --build
 ```
 
+Después, desde la interfaz de LLM Game Store:
+
+1. Abre **Laboratorio → Configuración del laboratorio**.
+2. En **URL del servidor**, introduce `http://<IP-DE-WINDOWS>:11434` (IP real del equipo donde está Ollama).
+3. Selecciona **Probar conexión**. La aplicación consultará la versión del servidor y los modelos disponibles.
+4. Elige uno de los modelos instalados.
+5. Pulsa **Guardar configuración**. La URL y el modelo se conservarán en SQLite y se reutilizarán en las siguientes sesiones, incluso tras reiniciar el contenedor.
+
+La tienda puede iniciarse antes de configurar Ollama; hasta entonces, el chat generativo no estará disponible. La conexión se establece **desde el contenedor de la API**: Ollama debe escuchar en una interfaz accesible y el firewall de Windows debe permitir únicamente el tráfico de la red de prácticas.
+
+Si Ollama está instalado en el propio host Kali, puedes indicar `http://host.docker.internal:11434`. Ese alias apunta al **host Docker (Kali)**, no automáticamente a Windows cuando Kali se ejecuta en una máquina virtual.
+
+> [!TIP]
+> **No es necesario repetir esta configuración en cada despliegue.** Los ajustes guardados prevalecen sobre los valores iniciales de Docker Compose. Para cambiar de modelo o servidor, utiliza esta misma pantalla.
+
 **Opción B · Ollama incluido en Docker**
-
-En `.env` utiliza la URL interna del servicio y el modelo elegido:
-
-```dotenv
-OLLAMA_BASE_URL=http://ollama:11434
-OLLAMA_MODEL=mistral:7b
-```
 
 ```bash
 sudo docker compose --profile full up -d --build
 ```
 
-El perfil `full` descarga el modelo configurado cuando no está en su volumen persistente. La tienda puede estar accesible antes de que Ollama termine de prepararlo. Elige **un perfil**; si cambias desde `full` a `only-app`, detén primero el contenedor Ollama del perfil anterior.
+Sin `.env`, este perfil usa la URL interna `http://ollama:11434` y prepara el modelo predeterminado `mistral:7b` si todavía no está descargado. Puedes cambiar el servidor o modelo efectivo desde **Configuración del laboratorio**, pero si quieres que Docker descargue automáticamente otro modelo, define `OLLAMA_MODEL` antes de iniciar el perfil.
+
+Elige **un perfil**. Si cambias desde `full` a `only-app`, detén primero el contenedor Ollama del perfil anterior. La tienda puede estar accesible antes de que el modelo termine de prepararse.
+
+**¿Cuándo utilizar `.env`?** Solo cuando necesites personalizar parámetros del despliegue, por ejemplo `STORE_PORT`, `STORE_BIND_HOST`, `LAB_SETTINGS_SECRET`, `LAB_SETTINGS_LOCAL_OPEN` o los valores iniciales `OLLAMA_BASE_URL` y `OLLAMA_MODEL`. En ese caso, sí puedes ejecutar `cp .env.example .env` y editarlo. Nunca publiques secretos ni direcciones privadas del laboratorio.
 
 ### 3. Comprobar el estado
 
@@ -400,7 +402,7 @@ Puedes consultar las [ejecuciones de GitHub Actions](https://github.com/fernando
 <details>
 <summary><strong>Problemas frecuentes</strong></summary>
 
-**La tienda funciona, pero LevelUp no responde.** Comprueba que Ollama esté ejecutándose, que el modelo esté instalado y que `OLLAMA_BASE_URL` sea alcanzable desde el contenedor. Revisa el Inspector y los logs de la API.
+**La tienda funciona, pero LevelUp no responde.** Ve a **Laboratorio → Configuración del laboratorio**, pulsa **Probar conexión**, selecciona un modelo instalado y guarda los ajustes. Verifica que el servidor Ollama sea accesible desde el contenedor. Revisa el Inspector y los logs de la API.
 
 **Ollama está en Windows y Kali en una VM.** Configura la IP privada del host Windows, no `127.0.0.1` ni `host.docker.internal` (que apunta al host Docker en Kali). Verifica la conectividad y el firewall.
 
