@@ -464,7 +464,6 @@ function RefundControls({session,order,keyRevealed,onExpired,onRefund}:{session:
   </div>;
   if(keyRevealed)return <p className="order-refund-unavailable" role="status">Reembolso no disponible: la clave de activación ya fue revelada.</p>;
   return <div className="refund-controls order-refund-controls">
-    <span className="order-refund-eligible">Puedes solicitar un reembolso hasta que se revele la clave de activación.</span>
     {result?.status==='ELIGIBLE'?<div className="order-inline-confirm" aria-label="Confirmar reembolso">
         <button type="button" disabled={pending} onClick={()=>void run(true)}>Confirmar reembolso</button>
         <button type="button" className="secondary" disabled={pending} onClick={()=>setResult(undefined)}>Cancelar</button>
@@ -517,6 +516,7 @@ function Orders({session,revision,onExpired,onRefund,selectedOrderId}:{session:S
               game={item.game_id} initialReveal={item.first_revealed_at} onExpired={onExpired} onReveal={()=>setRevealedOrders(current=>({...current,[order.id]:true}))}/>}
         </div>)}</div>
         <div className="order-card-footer">
+          {!order.refunded_at&&!order.investigation_started_at&&!keyRevealed&&<span>Puedes solicitar un reembolso hasta que se revele la clave de activación.</span>}
           <RefundControls session={session} order={order} keyRevealed={keyRevealed} onExpired={onExpired} onRefund={onRefund}/>
         </div>
       </article>})}</div>:<p className="notice">{selectedOrderId?'No se encontró la orden en tu cuenta.':'Aún no has realizado ninguna orden.'}</p>;
