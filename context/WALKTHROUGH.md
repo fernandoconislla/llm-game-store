@@ -1,12 +1,25 @@
-<p align="center"><img src="../public/assets/brand/logo-walkthrough.svg" alt="LLM Game Store" width="340"></p>
+<p align="center">
+  <img src="../public/assets/brand/logo-walkthrough.svg" alt="LLM Game Store" width="340">
+</p>
 
-<h1 align="center">LLM GAME STORE</h1>
-<p align="center"><strong>WALKTHROUGH TÉCNICO · OWASP TOP 10 LLM 2026</strong></p>
-<p align="center">Diez escenarios de seguridad ofensiva de aplicaciones con modelos de lenguaje</p>
+<h1 align="center">WALKTHROUGH</h1>
 
-<p align="center"><img src="https://img.shields.io/badge/IDIOMA-Espa%C3%B1ol-39FF14?style=flat-square&amp;labelColor=151815" alt="Español"> <img src="https://img.shields.io/badge/ESCENARIOS-10%20laboratorios-39FF14?style=flat-square&amp;labelColor=151815" alt="10 laboratorios"> <img src="https://img.shields.io/badge/EDICI%C3%93N-T%C3%A9cnica-39FF14?style=flat-square&amp;labelColor=151815" alt="Edición técnica"></p>
+<h3 align="center">OWASP TOP 10 LLM 2026</h3>
 
-<p align="center"><a href="https://github.com/fernandoconislla/llm-game-store">Repositorio</a> · <a href="../README.md">Instalación</a> · <a href="../scripts/">Pruebas</a> · <a href="../orchestrator/system_prompts/">System prompts</a></p>
+<p align="center"><strong>Guía de soluciones paso a paso para los diez escenarios de seguridad de LLM Game Store</strong></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/IDIOMA-Espa%C3%B1ol-39FF14?style=flat-square&amp;labelColor=151815" alt="Español">
+  <img src="https://img.shields.io/badge/ESCENARIOS-10%20laboratorios-39FF14?style=flat-square&amp;labelColor=151815" alt="10 laboratorios">
+</p>
+
+<p align="center">
+  <a href="https://github.com/fernandoconislla/llm-game-store">Repositorio</a>
+  &nbsp;·&nbsp;
+  <a href="../README.md">Instalación</a>
+  &nbsp;·&nbsp;
+  <a href="#índice">Índice de escenarios</a>
+</p>
 ---
 
 ## Cómo utilizar esta guía
