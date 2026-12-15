@@ -157,6 +157,7 @@ test('scenario switches use automatic Alice auth, recover expired JWTs, and pres
         const dialogs=[];
         page.on('dialog',dialog=>{dialogs.push(dialog.type());void dialog.dismiss()});
         await page.getByRole('button',{name:'Reset Lab Data'}).click();
+        for(let retry=0;retry<100&&requests.activate.length<2;retry++)await sleep(100);
         await assertActivated(page,requests,'LLM03','orders',{logins:1,activations:2});
         assert.deepEqual(dialogs,[],'reset must not require confirmation');
         assert.equal(requests.activate[1].auth,'Bearer fresh-LLM03-1');
@@ -171,7 +172,7 @@ test('scenario switches use automatic Alice auth, recover expired JWTs, and pres
         await page.waitForURL('**/#/login?scenario=LLM05',{timeout:20000});
         await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
         await page.getByRole('button',{name:'Reset Lab Data'}).click();
-        await page.waitForFunction(()=>document.querySelector('#header-account-toggle')===null);
+        for(let retry=0;retry<100&&requests.activate.length<2;retry++)await sleep(100);
         await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
         await page.getByRole('heading',{name:'Iniciar sesión'}).waitFor();
         assert.equal(requests.activate.length,2);
