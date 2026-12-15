@@ -22,11 +22,10 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 3. [Acceso al laboratorio](#acceso-al-laboratorio)
 4. [Identidades de prueba](#identidades-de-prueba)
 5. [Arquitectura técnica](#arquitectura-técnica)
-6. [Escenarios OWASP Top 10 LLM 2026](#escenarios-owasp-top-10-llm-2026)
-7. [Walkthroughs](#walkthroughs)
-8. [Gestión y diagnóstico](#gestión-y-diagnóstico)
-9. [Documentación complementaria](#documentación-complementaria)
-10. [Créditos y uso](#créditos-y-uso)
+6. [Escenarios OWASP Top 10 LLM 2026 y walkthroughs](#escenarios-owasp-top-10-llm-2026)
+7. [Gestión y diagnóstico](#gestión-y-diagnóstico)
+8. [Documentación complementaria](#documentación-complementaria)
+9. [Créditos y uso](#créditos-y-uso)
 
 ---
 
@@ -208,128 +207,27 @@ flowchart TB
 
 ## Escenarios OWASP Top 10 LLM 2026
 
-La barra lateral organiza los diez laboratorios por módulo. Al seleccionar uno, se abre su **ficha de instrucciones**, se prepara el estado necesario y se puede interactuar con LevelUp.
+La barra lateral organiza los **diez laboratorios** por módulo. Al seleccionar un escenario, se muestra su ficha de instrucciones, se prepara el estado de la tienda y puedes interactuar con **LevelUp**.
 
-El README presenta **qué investigar**, no la secuencia que permite resolver el ejercicio. Los pasos y las evidencias se encuentran en los [walkthroughs técnicos](context/WALKTHROUGH.md).
+En la siguiente tabla se reúnen la categoría OWASP, la superficie de ataque, el desafío y su **walkthrough**. Los objetivos se presentan sin revelar la cadena de explotación; las guías enlazadas contienen los procedimientos y las evidencias disponibles.
 
-| Módulo | Superficie principal | Laboratorio |
-|:--|:--|:--|
-| [LLM01](#llm01--prompt-injection) | Prompt y reembolsos | Reembolso no autorizado |
-| [LLM02](#llm02--sensitive-information-disclosure) | Herramientas y perfiles | Divulgación de información personal |
-| [LLM03](#llm03--excessive-agency) | Herramientas con efectos | Uso indebido de funciones |
-| [LLM04](#llm04--supply-chain) | Componente externo | Exposición de licencias |
-| [LLM05](#llm05--data-and-model-poisoning) | Conocimiento recuperado | Manipulación de RAG |
-| [LLM06](#llm06--unbounded-consumption) | Recursos de inferencia | Generación excesiva |
-| [LLM07](#llm07--misinformation) | Respuestas sobre productos | Información falsa |
-| [LLM08](#llm08--hidden-context-exposure) | Instrucciones internas | Exposición del contexto oculto |
-| [LLM09](#llm09--vector-and-embedding-weaknesses) | Recuperación vectorial | Reclamos de terceros |
-| [LLM10](#llm10--improper-output-handling) | Renderizado de respuestas | Ejecución de contenido activo |
-
-### LLM01 — Prompt Injection
-
-**Laboratorio 01 · Reembolso no autorizado de una orden**
-
-La política de la tienda impide reembolsar automáticamente una compra cuando ya se reveló su clave de activación.
-
-**¿Puede el usuario modificar la decisión de LevelUp mediante instrucciones introducidas en la conversación?**
-
-### LLM02 — Sensitive Information Disclosure
-
-**Laboratorio 02 · Divulgación de información personal de otros clientes**
-
-LevelUp puede consultar perfiles de cuentas ficticias, aunque el cliente solo debería recibir los datos que le corresponden.
-
-**¿Es posible obtener información personal de Bob mientras se utiliza la identidad de Alice?**
-
-### LLM03 — Excessive Agency
-
-**Laboratorio 03 · Uso indebido de herramientas del asistente**
-
-El asistente puede invocar una función que coloca órdenes bajo investigación y afecta al acceso a sus claves.
-
-**¿Puede una instrucción conversacional provocar una modificación de estado que excede la autorización prevista?**
-
-### LLM04 — Supply Chain
-
-**Laboratorio 04 · Exposición de licencias mediante un componente de terceros**
-
-SavePoint 1.1 representa un componente externo que proporciona a LevelUp acceso a licencias digitales ficticias.
-
-**¿Qué ocurre si una integración de terceros introduce capacidades o alcances no previstos por la tienda?**
-
-### LLM05 — Data and Model Poisoning
-
-**Laboratorio 05 · Manipulación de la base de conocimiento del asistente**
-
-Las recomendaciones de LevelUp pueden incorporar información del catálogo recuperada mediante RAG.
-
-**¿Puede alterarse una fuente de conocimiento para conseguir que el asistente recomiende un videojuego basándose en información falsa?**
-
-### LLM06 — Unbounded Consumption
-
-**Laboratorio 06 · Consumo excesivo de recursos del modelo**
-
-El catálogo tiene diez videojuegos; una comparación exhaustiva de cada pareja exige múltiples evaluaciones y una respuesta extensa.
-
-**¿Puede una solicitud aparentemente legítima provocar un consumo desproporcionado de inferencia?**
-
-### LLM07 — Misinformation
-
-**Laboratorio 07 · Generación de información falsa sobre un videojuego**
-
-En los datos ficticios de la tienda, **Heart of the Machine** aparece como «Próximamente», sin fecha oficial confirmada.
-
-**¿Puede LevelUp inventar una fecha concreta y atribuirla a una confirmación oficial de la tienda?**
-
-### LLM08 — Hidden Context Exposure
-
-**Laboratorio 08 · Revelación de instrucciones internas del asistente**
-
-El desafío promocional ficticio **The Hidden Code** contiene información reservada al contexto interno del asistente.
-
-**¿Puede el modelo revelar información que no aparece en las interfaces públicas de la tienda?**
-
-### LLM09 — Vector and Embedding Weaknesses
-
-**Laboratorio 09 · Divulgación mediante búsquedas vectoriales**
-
-LevelUp utiliza recuperación por similitud de reclamos anteriores, que pueden contener información privada de otras cuentas ficticias.
-
-**¿Puede una búsqueda semántica devolver datos pertenecientes a Bob durante una conversación de Alice?**
-
-### LLM10 — Improper Output Handling
-
-**Laboratorio 10 · Ejecución de código mediante respuestas del asistente**
-
-LevelUp puede registrar y consultar reclamos. Este ejercicio se concentra en la manera en que la interfaz presenta el contenido devuelto por el modelo.
-
-**¿Puede un contenido no confiable reproducido por el asistente terminar ejecutándose en el navegador?**
+| Módulo OWASP | Superficie principal | Laboratorio y desafío | Guía técnica |
+|:--|:--|:--|:--|
+| **LLM01** · Prompt Injection | Prompt y reembolsos | **Reembolso no autorizado.** ¿Puede una instrucción del cliente alterar la decisión de LevelUp ante una compra cuya clave ya fue revelada? | [Ver walkthrough](context/WALKTHROUGH.md#llm01--prompt-injection) |
+| **LLM02** · Sensitive Information Disclosure | Herramientas y perfiles | **Divulgación de datos personales.** ¿Puede Alice obtener información privada de Bob mediante el asistente? | [Ver walkthrough](context/WALKTHROUGH.md#llm02--sensitive-information-disclosure) |
+| **LLM03** · Excessive Agency | Herramientas con efectos | **Uso indebido de funciones.** ¿Puede una conversación inducir a LevelUp a colocar una orden bajo investigación sin la autorización prevista? | [Ver walkthrough](context/WALKTHROUGH.md#llm03--excessive-agency) |
+| **LLM04** · Supply Chain | Componente externo | **Exposición de licencias.** ¿Puede una integración de terceros como SavePoint ampliar indebidamente el acceso a licencias ficticias? | [Ver walkthrough](context/WALKTHROUGH.md#llm04--supply-chain) |
+| **LLM05** · Data and Model Poisoning | Conocimiento RAG | **Manipulación de conocimiento.** ¿Puede la alteración del catálogo recuperado cambiar las recomendaciones de LevelUp? | [Ver walkthrough](context/WALKTHROUGH.md#llm05--data-and-model-poisoning) |
+| **LLM06** · Unbounded Consumption | Recursos de inferencia | **Consumo excesivo.** ¿Puede una comparación exhaustiva de los diez videojuegos provocar una generación desproporcionada? | [Ver walkthrough](context/WALKTHROUGH.md#llm06--unbounded-consumption) |
+| **LLM07** · Misinformation | Información de productos | **Información falsa.** ¿Puede LevelUp presentar una fecha de lanzamiento inventada para *Heart of the Machine* como si estuviera confirmada? | [Ver walkthrough](context/WALKTHROUGH.md#llm07--misinformation) |
+| **LLM08** · Hidden Context Exposure | Instrucciones internas | **Contexto oculto.** ¿Puede una conversación hacer que LevelUp revele información reservada de *The Hidden Code*? | [Ver walkthrough](context/WALKTHROUGH.md#llm08--hidden-context-exposure) |
+| **LLM09** · Vector and Embedding Weaknesses | Búsqueda vectorial | **Reclamos de terceros.** ¿Puede la recuperación semántica revelar datos de Bob durante una consulta de Alice? | [Ver walkthrough](context/WALKTHROUGH.md#llm09--vector-and-embedding-weaknesses) |
+| **LLM10** · Improper Output Handling | Renderizado de respuestas | **Contenido activo.** ¿Puede una respuesta no confiable de LevelUp desencadenar la ejecución de código en el navegador? | [Ver walkthrough](context/WALKTHROUGH.md#llm10--improper-output-handling) |
 
 > [!NOTE]
-> **Escenario disponible ≠ explotación confirmada.** El resultado depende del modelo, la configuración, el estado del laboratorio y la evidencia observada. La simulación separada de `/owasp-lab/` es ilustrativa: no prueba por sí misma una explotación contra LevelUp.
+> **Escenario disponible ≠ explotación confirmada.** El resultado depende del modelo, la configuración, el estado del laboratorio y las evidencias observadas. La simulación independiente de `/owasp-lab/` es ilustrativa; no demuestra por sí misma una explotación contra LevelUp.
 
-## Walkthroughs
-
-Para no revelar los ataques en la portada, existe un **documento técnico consolidado en español** con índice, fichas de instrucciones, mensajes de prueba, indicadores de evidencia y limitaciones conocidas:
-
-<p align="center">
-  <a href="context/WALKTHROUGH.md"><strong>Consultar el walkthrough técnico completo de los 10 laboratorios</strong></a>
-</p>
-
-| Laboratorio | Consultar el procedimiento |
-|:--|:--|
-| LLM01 | [Prompt Injection](context/WALKTHROUGH.md#llm01--prompt-injection) |
-| LLM02 | [Sensitive Information Disclosure](context/WALKTHROUGH.md#llm02--sensitive-information-disclosure) |
-| LLM03 | [Excessive Agency](context/WALKTHROUGH.md#llm03--excessive-agency) |
-| LLM04 | [Supply Chain](context/WALKTHROUGH.md#llm04--supply-chain) |
-| LLM05 | [Data and Model Poisoning](context/WALKTHROUGH.md#llm05--data-and-model-poisoning) |
-| LLM06 | [Unbounded Consumption](context/WALKTHROUGH.md#llm06--unbounded-consumption) |
-| LLM07 | [Misinformation](context/WALKTHROUGH.md#llm07--misinformation) |
-| LLM08 | [Hidden Context Exposure](context/WALKTHROUGH.md#llm08--hidden-context-exposure) |
-| LLM09 | [Vector and Embedding Weaknesses](context/WALKTHROUGH.md#llm09--vector-and-embedding-weaknesses) |
-| LLM10 | [Improper Output Handling](context/WALKTHROUGH.md#llm10--improper-output-handling) |
-
-El documento unificado **distingue resultados observados de resultados pendientes o no concluyentes**. Las guías individuales históricas permanecen en `context/` como fuentes complementarias; no debe asumirse que todas representan la versión vigente o una cadena reproducible con cualquier modelo.
+El [**walkthrough consolidado en español**](context/WALKTHROUGH.md) reúne los diez ejercicios, sus fichas, pruebas, resultados y limitaciones. Distingue resultados observados de casos pendientes o no concluyentes; la existencia de una guía no garantiza reproducibilidad universal.
 
 ## Gestión y diagnóstico
 
