@@ -21,11 +21,11 @@ All four endpoints require X-Lab-Settings-Code (operator-supplied; never hardcod
 
 Settings example:
 ```json
-{"provider":"ollama","base_url":"http://ollama:11434","model":"mistral:7b","source":"environment","allowed_origins":["http://ollama:11434","http://192.168.1.100:11434"],"native_tools_enabled":false}
+{"provider":"ollama","base_url":"http://ollama:11434","model":"qwen3.5:9b","source":"environment","allowed_origins":["http://ollama:11434","http://192.168.1.100:11434"],"native_tools_enabled":false}
 ```
 Discovery example:
 ```json
-{"status":"connected","base_url":"http://192.168.1.100:11434","version":"0.0.example","models":["mistral:7b","qwen3:8b"]}
+{"status":"connected","base_url":"http://192.168.1.100:11434","version":"0.0.example","models":["qwen3.5:9b","qwen3:8b"]}
 ```
 Discovery checks /api/version and /api/tags, not generation or tool compatibility. Empty models is a valid connection without an installed model. Test does not save. PUT rechecks the server; failed checks do not replace active settings. Error envelope {"error":"CODE","message":"Human readable message"}: 400 VALIDATION_ERROR/LLM_INVALID_URL/LLM_INVALID_MODEL/LLM_MODEL_NOT_FOUND; 403 LAB_SETTINGS_FORBIDDEN/LLM_ORIGIN_NOT_ALLOWED; 404 NOT_FOUND if disabled; 502 LLM_INVALID_SERVER; 503 LLM_CONNECTION_FAILED; 504 LLM_CONNECTION_TIMEOUT. A stale saved origin removed from the allowlist causes GET and generative chat to fail closed; DELETE remains available. No remote server body or credentials returned.
 
