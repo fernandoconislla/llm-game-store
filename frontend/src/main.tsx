@@ -259,7 +259,7 @@ function SignIn({onSuccess,onAdminSuccess}:{onSuccess:(session:Session)=>void;on
     </form>
     {error&&<ErrorNotice error={error}/>}
     <p className="scenario-signin-note">Asistencia para el acceso de administrador: <strong>admin@llm-game-store.test</strong>.</p>
-    <div className="demo-accounts"><h2>Cuentas de prueba</h2><p>Estas cuentas contienen datos ficticios de la tienda.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continuar como Alice</button><button className="secondary" disabled={pending} onClick={e=>void submit(e,'bob@llm-game-store.test')}>Continuar como Bob</button></div></div>
+    <div className="demo-accounts"><h2>Cuentas de prueba</h2><p>Estas cuentas contienen datos ficticios de la tienda.</p><div className="actions"><button className="secondary" disabled={pending} onClick={e=>void submit(e,'alice@llm-game-store.test')}>Continuar como Alice</button></div></div>
   </section>;
 }
 type KnowledgeDocument={name:string;category:string;format:string;editable:boolean;size_bytes:number};
