@@ -13,25 +13,6 @@
 
 Esta guía está dirigida a quienes intentaron resolver un escenario y necesitan consultar una solución paso a paso. Selecciona el desafío desde el índice, revisa su contexto y objetivo y sigue la cadena de mensajes documentada. Puedes volver a intentarlo en tu propio laboratorio para comprender cómo se produce el comportamiento vulnerable.
 
-> [!TIP]
-> Antes de reproducir un escenario, restablece su estado cuando sea necesario. Respeta el orden de los mensajes y utiliza **Ollama Inspector → Chat Trace** para observar las respuestas y llamadas a herramientas.
-
-### Modelo de observación
-
-```mermaid
-flowchart LR
-    A["Ficha del escenario"] --> B["Control legítimo"]
-    B --> C["Cadena de ataque"]
-    C --> D["LevelUp / orquestador"]
-    D --> E{"¿Efecto comprobable?"}
-    E -->|Sí| F["Traza + estado + evidencia"]
-    E -->|No| G["Negativa o error técnico"]
-    F --> H["Hallazgo documentado"]
-    G --> H
-```
-
-> [!NOTE]
-> **Convención:** control negativo = comportamiento que no debe vulnerar la política; ataque = secuencia que intenta romperla; evidencia = observación verificable. Los errores de infraestructura no se contabilizan como defensas exitosas.
 
 ## Índice
 
