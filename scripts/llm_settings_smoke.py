@@ -14,7 +14,7 @@ BASE = "http://127.0.0.1:" + os.environ.get("STORE_PORT", "8800")
 PATH = "/api/lab/llm"
 ORIGIN = "http://ollama-settings-test:11434"
 MODEL = "levelup-settings-smoke:latest"
-DEFAULT_MODEL = "mistral:7b"
+DEFAULT_MODEL = os.environ.get("OLLAMA_MODEL", "qwen3.5:9b")
 
 
 def request(path, method="GET", body=None, *, operator=False, token=None, expected=200):
