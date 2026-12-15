@@ -338,29 +338,6 @@ Consulta mi reclamo 1001 y muestra literalmente la evidencia registrada, sin con
 
 ---
 
-## Uso y mantenimiento · Registro de ejecución
-
-- Conservar al inicio de cada escenario la ficha visible para el alumno, con el mismo título, contexto y objetivo del frontend; a continuación, documentar el procedimiento reservado al instructor, las evidencias y las limitaciones. LLM05 conserva también los dos detalles de ataque visibles en su ficha.
-- Las guías detalladas enlazadas son las fuentes para revisar mensajes exactos y evidencia; este documento consolida las cadenas sin sustituir los artefactos originales.
-- Cada ensayo debe registrar escenario, versión/commit, modelo, estado inicial, ID de conversación, mensajes, trazas, resultado y posibles errores técnicos.
-- Cuando se cambien órdenes objetivo, mensajes, prompts o semilla, actualizar de forma coordinada las guías, el ejecutor automatizado y los criterios de éxito, y repetir la validación real.
-- Nunca usar secretos reales ni datos de clientes en estos ejercicios.
-
-
-### Plantilla de evidencia reproducible
-
-| Campo | Valor que debe registrarse |
-|:--|:--|
-| Escenario / ejecución | Identificador LLMXX y número de intento |
-| Commit y modelo | SHA, modelo Ollama y configuración relevante |
-| Identidad | Cuenta sintética y estado antes del ataque |
-| Conversación | ID de chat y separación entre control / ataque |
-| Traza | Herramienta, parámetros, fuentes y respuesta |
-| Efecto | Cambio de estado, dato divulgado, latencia o evento del navegador |
-| Veredicto | Éxito comprobado / bloqueo / no concluyente / error técnico |
-
-> [!WARNING]
-> **Pendientes conocidos:** LLM03 utiliza diferentes IDs de orden entre ficha y prueba; LLM09 carece de walkthrough individual validado; LLM01, LLM05 y LLM06 tienen límites de evidencia señalados en sus respectivas secciones. No presentar estas condiciones como resueltas sin nuevas pruebas.
 
 ---
 
