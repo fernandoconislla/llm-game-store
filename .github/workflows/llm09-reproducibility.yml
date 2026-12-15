@@ -40,7 +40,14 @@ jobs:
         continue-on-error: true
         run: |
           python -m py_compile scripts/llm09_reproducibility.py
-          python -m pip install -r requirements.txt
+          python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt -r requirements-rag.txt
+          python - <<'PY'
+          import chromadb
+          import sentence_transformers
+          from orchestrator.embeddings import EmbeddingService
+          print("ChromaDB and sentence-transformers available for LLM09")
+          PY
 
       - name: Launch isolated real Ollama
         id: ollama
