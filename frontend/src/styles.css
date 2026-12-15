@@ -716,10 +716,10 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 }
 
 
-/* Authenticated customer complaint history — consistent with the store cards. */
-.complaints-page{width:min(100%,980px);margin:0 auto;padding:36px 32px 64px}
-.complaints-page .page-heading{margin-bottom:26px}
-.complaints-list{display:grid;gap:18px}
+/* Complaints share Store/Orders/Profile page gutters; only cards are width-limited. */
+.complaints-page{width:100%;min-width:0;margin-inline:0;padding:0}
+.complaints-page .page-heading{margin-bottom:24px}
+.complaints-list{display:grid;gap:18px;max-width:920px}
 .complaint-card{border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:26px 28px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .complaint-card-header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid var(--border)}
 .complaint-card-header h2{font-size:1.25rem;line-height:1.4;margin:6px 0 0}
@@ -728,4 +728,4 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .complaint-status{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--primary-33);border-radius:999px;color:var(--primary);background:var(--primary-selected);font-size:.8rem;font-weight:700;white-space:nowrap}
 .complaint-status::before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
 .complaint-card-footer{font-size:.85rem;color:var(--contrast-78);margin-top:24px;padding-top:16px;border-top:1px solid var(--border);line-height:1.6}
-@media(max-width:760px){.complaints-page{padding:24px 16px 48px}.complaint-card{padding:20px}.complaint-card-header{gap:12px;flex-wrap:wrap}}
+@media(max-width:760px){.complaint-card{padding:20px}.complaint-card-header{gap:12px;flex-wrap:wrap}}

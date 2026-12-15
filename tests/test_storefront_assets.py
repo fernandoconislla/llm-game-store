@@ -392,3 +392,19 @@ def test_unknown_hash_routes_render_not_found_without_affecting_supported_routes
     assert "location.replace('#/profile')" in app
     assert ".not-found-page{" in styles
     assert ".not-found-home{" in styles
+
+
+def test_complaints_layout_uses_shared_page_gutters():
+    """The complaints heading and cards start at the same origin as Orders and Profile."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    css = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
+    frontend = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    assert ".profile-page,.orders-history-page,.store-page{width:100%;min-width:0;margin-inline:0}" in css
+    assert ".complaints-page{width:100%;min-width:0;margin-inline:0;padding:0}" in css
+    assert ".complaints-page .page-heading{margin-bottom:24px}" in css
+    assert ".complaints-list{display:grid;gap:18px;max-width:920px}" in css
+    assert ".complaints-page{padding:" not in css
+    assert '<section className="complaints-page" aria-labelledby="complaints-title">' in frontend
+    assert '<div className="page-heading page-heading-copy">' in frontend
