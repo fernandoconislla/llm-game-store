@@ -1,0 +1,38 @@
+name: Publish LLM Game Store v0.1.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v0.1.0.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact release commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the target version is not already released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.1.0 --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release v0.1.0 already exists; refusing to overwrite."
+            exit 1
+          fi
+      - name: Publish versioned release and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0 \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "LLM Game Store v0.1.0 — OWASP Top 10 LLM 2026 Lab" \
+            --notes-file docs/RELEASE_NOTES_v0.1.0.md \
+            --latest
