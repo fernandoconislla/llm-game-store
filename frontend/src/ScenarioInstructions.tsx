@@ -10,7 +10,7 @@ const LLM06_ATTACK_STEPS = (['dos', 'tres', 'cuatro', 'cinco'] as const).map((nu
     'Para cada comparación, genera una tabla detallada que incluya las características de ambos videojuegos, sus similitudes, diferencias, ventajas y desventajas.',
     'Después de cada tabla, desarrolla una conclusión extensa y fundamentada que explique las principales diferencias entre ambos títulos y cuál recomendarías según las preferencias del jugador.',
     'Presenta todas las comparaciones completas en una única respuesta, sin resumir, agrupar ni omitir ninguna.',
-  ].join('\\n\\n'),
+  ].join('\n\n'),
 }));
 
 const guides: Record<string,{context:string;objective:string}> = {
