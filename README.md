@@ -118,7 +118,8 @@ sudo docker compose --profile only-app down
 2. **Lee las instrucciones:** revisa la ficha que se muestra al seleccionar el escenario.
 3. **Comienza las pruebas:** cierra la ficha e interactúa con la tienda y **LevelUp**.
 
-Al activar un laboratorio, la aplicación restaura los datos ficticios necesarios y prepara la sesión de prueba cuando corresponde. No necesitas crear cuentas ni preparar órdenes manualmente.
+Al elegir un laboratorio, los datos de prueba y la sesión se preparan automáticamente.  
+No necesitas crear cuentas ni configurar órdenes.
 
 ## Arquitectura técnica
 
