@@ -82,7 +82,7 @@ ollama pull qwen3.5:9b
 Desde Kali puedes comprobar la conectividad con:
 
 ```bash
-curl http://<IP-DE-WINDOWS>:11434/api/tags
+curl "http://<IP-DE-WINDOWS>:11434/api/tags"
 ```
 
 **Inicia LLM Game Store en Kali:**
