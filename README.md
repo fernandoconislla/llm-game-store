@@ -27,14 +27,14 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 
 ## Requisitos
 
-LLM Game Store puede ejecutarse en **Windows con Docker Desktop** o en **Kali Linux con Docker Engine**.
+Para ejecutar LLM Game Store, utiliza **Kali Linux** u otro sistema compatible con Docker.
 
 | Componente | Requisito |
 |:--|:--|
-| **Docker** | Docker Desktop (Windows, con WSL 2 y contenedores Linux) o Docker Engine + Compose v2 (Kali) |
-| **Ollama** | Instalado en Windows o incluido en Docker, según la modalidad |
+| **Docker** | Docker Engine y Docker Compose v2 |
+| **Ollama** | Externo (opción A) o incluido en Docker (opción B) |
 | **Recursos** | Memoria y capacidad de procesamiento suficientes para `qwen3.5:9b` |
-| **Red** | Conexión desde el contenedor de la API al servidor Ollama |
+| **Red** | En la opción A, conexión desde el contenedor de la API hasta Ollama |
 
 Comprueba que Docker y Compose estén instalados:
 
@@ -43,13 +43,11 @@ docker --version
 docker compose version
 ```
 
-Guías de instalación: [Docker Desktop para Windows](https://docs.docker.com/desktop/setup/install/windows-install/), [Docker en Kali Linux](https://www.kali.org/docs/containers/installing-docker-on-kali/) y [Docker Compose](https://docs.docker.com/compose/install/linux/).
+Si necesitas instalarlos, consulta la documentación de [Docker en Kali Linux](https://www.kali.org/docs/containers/installing-docker-on-kali/) y [Docker Compose](https://docs.docker.com/compose/install/linux/).
 
 ## Instalación y despliegue
 
 ### Clonar el proyecto
-
-Desde una terminal de Windows (PowerShell) o Kali:
 
 ```bash
 git clone https://github.com/fernandoconislla/llm-game-store.git
@@ -58,65 +56,12 @@ cd llm-game-store
 
 ### Elegir una modalidad
 
-| Opción | Aplicación | Servidor Ollama | Perfil Docker |
-|:--|:--|:--|:--|
-| **A · Solo Windows** | Docker Desktop en Windows | Instalado en el mismo Windows | `only-app` |
-| **B · Windows + Kali** | Docker Engine en Kali | Instalado en Windows | `only-app` |
-| **C · Todo en Docker** | Docker en Windows o Kali | Contenedor Ollama | `full` |
+| Perfil | Se ejecuta en Docker | Servidor de inferencia |
+|:--|:--|:--|
+| **`only-app`** | Tienda, API, LevelUp y componentes RAG | Ollama existente en Windows, Kali u otro equipo |
+| **`full`** | Todo lo anterior **más Ollama** | Contenedor Ollama del proyecto; prepara el modelo configurado |
 
-**Opción A · Todo en Windows (Docker Desktop + Ollama)**
-
-1. **Habilita WSL 2** si aún no está instalado. Abre **PowerShell como administrador** y ejecuta:
-
-    ```powershell
-    wsl --install
-    ```
-
-    Reinicia Windows si se solicita.
-
-2. **Instala Docker Desktop** desde PowerShell:
-
-    ```powershell
-    winget install --id Docker.DockerDesktop --exact
-    ```
-
-    Inicia **Docker Desktop**, utiliza el motor **WSL 2 con contenedores Linux** y comprueba que funciona:
-
-    ```powershell
-    docker --version
-    docker compose version
-    ```
-
-    Si no tienes `winget`, usa el [instalador oficial de Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/).
-
-3. **Instala [Ollama](https://ollama.com/download)** en Windows y descarga el modelo desde PowerShell:
-
-    ```powershell
-    ollama pull qwen3.5:9b
-    ```
-
-4. **Permite la conexión desde Docker.** Cierra Ollama desde la bandeja del sistema y ejecuta:
-
-    ```powershell
-    setx OLLAMA_HOST "0.0.0.0:11434"
-    ```
-
-    Vuelve a iniciar Ollama desde el menú Inicio. Mantén el puerto `11434` restringido a redes de confianza.
-
-5. **Inicia LLM Game Store** desde la carpeta del proyecto, con Docker Desktop en ejecución:
-
-    ```powershell
-    docker compose --profile only-app up -d --build
-    ```
-
-6. **Configura el modelo** en [**http://localhost:8800**](http://localhost:8800):
-
-    - Abre **Laboratorio → Configuración del laboratorio**.
-    - Introduce `http://host.docker.internal:11434` en **URL del servidor**.
-    - Pulsa **Probar conexión**.
-    - Selecciona `qwen3.5:9b` y pulsa **Guardar configuración**.
-
-**Opción B · Aplicación en Kali + Ollama en Windows**
+**Opción A · Aplicación en Kali + Ollama en Windows**
 
 Instala [**Ollama**](https://ollama.com/download) en Windows. Después, abre PowerShell y descarga **Qwen 3.5 9B**:
 
@@ -156,10 +101,10 @@ ollama pull qwen3.5:9b
     - Selecciona `qwen3.5:9b`.
     - Haz clic en **Guardar configuración**.
 
-**Opción C · Ollama incluido en Docker**
+**Opción B · Ollama incluido en Docker**
 
 ```bash
-docker compose --profile full up -d --build
+sudo docker compose --profile full up -d --build
 ```
 
 Este comando inicia la aplicación y Ollama en Docker. El modelo `qwen3.5:9b` se descarga automáticamente si todavía no está disponible.
@@ -167,15 +112,13 @@ Este comando inicia la aplicación y Ollama en Docker. El modelo `qwen3.5:9b` se
 ### Actualizar o detener
 
 ```bash
-# Actualizar el código y reconstruir la aplicación.
+# Actualizar el código y reconstruir el servicio de la aplicación.
 git pull origin main
-docker compose --profile only-app up -d --build
+sudo docker compose --profile only-app up -d --build
 
 # Detener sin borrar los datos persistentes.
-docker compose --profile only-app down
+sudo docker compose --profile only-app down
 ```
-
-Utiliza `--profile full` en lugar de `--profile only-app` si elegiste la opción C. En Kali, antepón `sudo` a los comandos Docker cuando sea necesario.
 
 ## Acceso al laboratorio
 
