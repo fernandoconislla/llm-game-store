@@ -8,6 +8,10 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 
 > **Advertencia:** Esta aplicación contiene vulnerabilidades intencionales. Ejecútala únicamente en entornos de laboratorio controlados y aislados. No la expongas a Internet ni utilices datos reales de clientes, credenciales, claves de activación o pagos.
 
+![Vista del laboratorio LLM Game Store en Kali Linux, con el catálogo de videojuegos, los módulos OWASP y el asistente LevelUp](assets/llm-game-store-lab.webp)
+
+*Vista del laboratorio: tienda, escenarios OWASP y conversación con LevelUp.*
+
 ---
 
 ## Índice del README
@@ -109,8 +113,6 @@ sudo docker compose --profile only-app down
 ## Acceso al laboratorio
 
 **Abre LLM Game Store:** [http://localhost:8800](http://127.0.0.1:8800/). Si accedes desde Windows y Docker se ejecuta en Kali, utiliza `http://<IP-DE-KALI>:8800/`.
-
-![Vista de LLM Game Store con el menú lateral de laboratorios OWASP, la tienda y el asistente LevelUp](assets/llm-game-store-lab.webp)
 
 | Selecciona | Lee las instrucciones | Comienza las pruebas |
 |:--|:--|:--|
