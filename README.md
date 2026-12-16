@@ -89,7 +89,13 @@ ollama pull qwen3.5:9b
     sudo docker compose --profile only-app up -d --build
     ```
 
-7. **Configura el modelo en la aplicación:** abre **Laboratorio → Configuración del laboratorio**, introduce `http://<IP-DE-WINDOWS>:11434`, pulsa **Probar conexión**, selecciona `qwen3.5:9b` y haz clic en **Guardar configuración**.
+7. **Configura el modelo en la aplicación:**
+
+    - Abre **Laboratorio → Configuración del laboratorio**.
+    - Introduce la URL `http://<IP-DE-WINDOWS>:11434`.
+    - Pulsa **Probar conexión**.
+    - Selecciona `qwen3.5:9b`.
+    - Haz clic en **Guardar configuración**.
 
 **Opción B · Ollama incluido en Docker**
 
