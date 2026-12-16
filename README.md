@@ -27,24 +27,23 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 
 ## Requisitos
 
-Se recomienda **Kali Linux** como máquina anfitriona del laboratorio. Necesitas:
+Para ejecutar LLM Game Store, utiliza **Kali Linux** u otro sistema compatible con Docker.
 
 | Componente | Requisito |
 |:--|:--|
-| Sistema | Kali Linux u otro anfitrión compatible con Docker |
-| Contenedores | Docker Engine y **Docker Compose v2** (comando `docker compose`) |
-| Inferencia | Ollama con un modelo instalado que admita el tipo de prueba |
-| Red | Conectividad entre el contenedor de la API y Ollama |
-| Recursos | Memoria, CPU/GPU y espacio suficientes para el modelo elegido |
+| **Docker** | Docker Engine y Docker Compose v2 |
+| **Ollama** | Externo (opción A) o incluido en Docker (opción B) |
+| **Recursos** | Memoria y capacidad de procesamiento suficientes para `qwen3.5:9b` |
+| **Red** | En la opción A, conexión desde el contenedor de la API hasta Ollama |
 
-Verifica tu instalación:
+Comprueba que Docker y Compose estén instalados:
 
 ```bash
 docker --version
 docker compose version
 ```
 
-Si todavía no tienes Docker, consulta las guías de [Kali Linux](https://www.kali.org/docs/containers/installing-docker-on-kali/) y de [Docker Compose](https://docs.docker.com/compose/install/linux/). Los recursos y tiempos de inferencia dependen del modelo y del hardware; no existe un requisito único de GPU para todos los ejercicios.
+Si necesitas instalarlos, consulta la documentación de [Docker en Kali Linux](https://www.kali.org/docs/containers/installing-docker-on-kali/) y [Docker Compose](https://docs.docker.com/compose/install/linux/).
 
 ## Instalación y despliegue
 
