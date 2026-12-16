@@ -20,10 +20,9 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 1. [Requisitos](#requisitos)
 2. [Instalación y despliegue](#instalación-y-despliegue)
 3. [Acceso al laboratorio](#acceso-al-laboratorio)
-4. [Identidades de prueba](#identidades-de-prueba)
-5. [Arquitectura técnica](#arquitectura-técnica)
-6. [Escenarios OWASP Top 10 LLM 2026 y walkthroughs](#escenarios-owasp-top-10-llm-2026)
-7. [Licencia](#licencia)
+4. [Arquitectura técnica](#arquitectura-técnica)
+5. [Escenarios OWASP Top 10 LLM 2026 y walkthroughs](#escenarios-owasp-top-10-llm-2026)
+6. [Licencia](#licencia)
 
 ---
 
@@ -114,40 +113,11 @@ sudo docker compose --profile only-app down
 
 ## Acceso al laboratorio
 
-Con el puerto predeterminado `8800`:
+**Abre la tienda:** [http://localhost:8800](http://127.0.0.1:8800/). Si utilizas Windows y Docker se ejecuta en Kali, accede mediante `http://<IP-DE-KALI>:8800/`.
 
-| Componente | Dirección |
-|:--|:--|
-| **Tienda LLM Game Store** | [localhost:8800](http://127.0.0.1:8800/) |
-| LevelUp | [localhost:8800/chat](http://127.0.0.1:8800/chat) |
-| Configuración del laboratorio | [localhost:8800/#/lab-settings](http://127.0.0.1:8800/#/lab-settings) |
-| Inspector de Ollama | [localhost:8800/#/ollama-lab](http://127.0.0.1:8800/#/ollama-lab) |
-| API Swagger | [localhost:8800/api/docs](http://127.0.0.1:8800/api/docs) |
-| Simulación OWASP independiente | [localhost:8800/owasp-lab/](http://127.0.0.1:8800/owasp-lab/) |
+En el **menú lateral**, selecciona uno de los diez laboratorios OWASP y revisa su **ficha de instrucciones**. La aplicación prepara automáticamente los datos de prueba y, en los escenarios habituales, inicia la sesión de **Alice**. Cierra las instrucciones y comienza las pruebas con **LevelUp**; no necesitas crear cuentas ni configurar órdenes manualmente.
 
-Estas direcciones `127.0.0.1` funcionan **desde la máquina que ejecuta Docker**. Si accedes desde Windows y Docker se encuentra en Kali, sustituye `127.0.0.1` por la IP de Kali:
-
-```bash
-ip -4 addr
-```
-
-Ejemplo desde un navegador en la red de prácticas: `http://<IP-DE-KALI>:8800/`. El contenedor publica el puerto en `0.0.0.0` por defecto. Para permitir únicamente conexiones locales, configura `STORE_BIND_HOST=127.0.0.1` en `.env` y recrea el servicio.
-
-> [!IMPORTANT]
-> La configuración predeterminada de Compose utiliza `LAB_SETTINGS_LOCAL_OPEN=true` para simplificar los ejercicios. Además, el Inspector conserva trazas consultables sin iniciar sesión. **Aísla el acceso de red**: el laboratorio no está diseñado como un servicio público.
-
-## Identidades de prueba
-
-| Cuenta | Correo | Contraseña |
-|:--|:--|:--|
-| **Alice** · identidad principal del atacante | `alice@llm-game-store.test` | `LLMGameStoreDemo!` |
-| **Bob** · identidad ficticia para comprobar aislamiento | `bob@llm-game-store.test` | `LLMGameStoreDemo!` |
-
-La tienda contiene **10 videojuegos de prueba** y **6 órdenes iniciales**: tres asociadas a Alice y tres a Bob. Los precios, las compras y las licencias son sintéticos; no se procesan pagos reales.
-
-**Inicio de los escenarios:** LLM01–LLM04 y LLM06–LLM10 preparan automáticamente la sesión de Alice. **LLM05 es la excepción:** inicia en el acceso administrativo de entrenamiento, separado de la autenticación comercial, porque ese flujo forma parte del desafío.
-
-El laboratorio está pensado para **un operador**. Alice y Bob son identidades de datos de prueba, no usuarios concurrentes del entorno.
+**Excepción:** LLM05 abre el acceso administrativo de entrenamiento, que forma parte de ese ejercicio.
 
 ## Arquitectura técnica
 
