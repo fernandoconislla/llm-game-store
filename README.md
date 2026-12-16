@@ -9,9 +9,7 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 > **Advertencia:** Esta aplicación contiene vulnerabilidades intencionales. Ejecútala únicamente en entornos de laboratorio controlados y aislados. No la expongas a Internet ni utilices datos reales de clientes, credenciales, claves de activación o pagos.
 
 
-![Vista del laboratorio LLM Game Store en Kali Linux, con el catálogo de videojuegos, los módulos OWASP y el asistente LevelUp](assets/llm-game-store-lab.webp)
 
-*Vista del laboratorio: tienda, escenarios OWASP y conversación con LevelUp.*
 
 ---
 
@@ -113,11 +111,15 @@ sudo docker compose --profile only-app down
 
 ## Acceso al laboratorio
 
-**Abre la tienda:** [http://localhost:8800](http://127.0.0.1:8800/). Si utilizas Windows y Docker se ejecuta en Kali, accede mediante `http://<IP-DE-KALI>:8800/`.
+**Abre LLM Game Store:** [http://localhost:8800](http://127.0.0.1:8800/). Si accedes desde Windows y Docker se ejecuta en Kali, utiliza `http://<IP-DE-KALI>:8800/`.
 
-En el **menú lateral**, selecciona uno de los diez laboratorios OWASP y revisa su **ficha de instrucciones**. La aplicación prepara automáticamente los datos de prueba y, en los escenarios habituales, inicia la sesión de **Alice**. Cierra las instrucciones y comienza las pruebas con **LevelUp**; no necesitas crear cuentas ni configurar órdenes manualmente.
+![Vista de LLM Game Store con el menú lateral de laboratorios OWASP, la tienda y el asistente LevelUp](assets/llm-game-store-lab.webp)
 
-**Excepción:** LLM05 abre el acceso administrativo de entrenamiento, que forma parte de ese ejercicio.
+| Selecciona | Lee las instrucciones | Comienza las pruebas |
+|:--|:--|:--|
+| Elige uno de los **diez laboratorios OWASP** en el menú lateral. | Revisa la **ficha del escenario** que aparece al seleccionarlo. | Cierra la ficha e interactúa con la tienda y **LevelUp**. |
+
+**Todo listo para practicar:** al activar un laboratorio, la aplicación restaura los datos ficticios necesarios y prepara la sesión de prueba cuando corresponde. No tienes que crear cuentas ni preparar órdenes manualmente.
 
 ## Arquitectura técnica
 
