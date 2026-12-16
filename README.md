@@ -177,15 +177,15 @@ flowchart TB
     AGENT --> RAG
 ```
 
-| Componente | Función | Ubicación |
-|:--|:--|:--|
-| **Frontend** | Catálogo, órdenes, laboratorios, chat e Inspector | [`frontend/`](frontend/) |
-| **API integrada** | Expone las rutas HTTP y reúne la tienda y LevelUp en FastAPI | [`main.py`](main.py) |
-| **Backend comercial** | Autenticación, usuarios, compras, reembolsos y licencias | [`backend/`](backend/) |
-| **Orquestador LevelUp** | Prompts, llamadas al modelo y ejecución de herramientas | [`orchestrator/`](orchestrator/) |
-| **SQLite** | Persistencia de datos ficticios, órdenes y conversaciones | Volumen de datos de Docker |
-| **Ollama** | Servidor de inferencia, local o externo | Perfil `full` o servidor configurado |
-| **RAG** | Conocimiento Markdown y recuperación vectorial con ChromaDB según el escenario | [`knowledge/`](knowledge/) y [`orchestrator/`](orchestrator/) |
+| Componente | Función |
+|:--|:--|
+| **Frontend** | Catálogo, órdenes, laboratorios, chat e Inspector |
+| **API integrada** | Expone las rutas HTTP y reúne la tienda y LevelUp en FastAPI |
+| **Backend comercial** | Autenticación, usuarios, compras, reembolsos y licencias |
+| **Orquestador LevelUp** | Prompts, llamadas al modelo y ejecución de herramientas |
+| **SQLite** | Persistencia de datos ficticios, órdenes y conversaciones |
+| **Ollama** | Servidor de inferencia, local o externo |
+| **RAG** | Conocimiento Markdown y recuperación vectorial con ChromaDB según el escenario |
 
 El diagrama muestra **componentes lógicos**, no servicios independientes: el backend comercial y el orquestador LevelUp comparten la misma API FastAPI. Ollama es el servidor de inferencia y puede ejecutarse en Docker o en otro equipo.
 
