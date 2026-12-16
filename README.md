@@ -66,14 +66,36 @@ cd llm-game-store
 
 **Opción A · Todo en Windows (Docker Desktop + Ollama)**
 
-1. Instala [**Docker Desktop**](https://docs.docker.com/desktop/setup/install/windows-install/) y [**Ollama**](https://ollama.com/download) en Windows. Usa Docker Desktop con **WSL 2 y contenedores Linux**.
-2. En **PowerShell**, descarga el modelo:
+1. **Habilita WSL 2** si aún no está instalado. Abre **PowerShell como administrador** y ejecuta:
+
+    ```powershell
+    wsl --install
+    ```
+
+    Reinicia Windows si se solicita.
+
+2. **Instala Docker Desktop** desde PowerShell:
+
+    ```powershell
+    winget install --id Docker.DockerDesktop --exact
+    ```
+
+    Inicia **Docker Desktop**, utiliza el motor **WSL 2 con contenedores Linux** y comprueba que funciona:
+
+    ```powershell
+    docker --version
+    docker compose version
+    ```
+
+    Si no tienes `winget`, usa el [instalador oficial de Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/).
+
+3. **Instala [Ollama](https://ollama.com/download)** en Windows y descarga el modelo desde PowerShell:
 
     ```powershell
     ollama pull qwen3.5:9b
     ```
 
-3. Cierra Ollama desde la bandeja del sistema y configura la escucha para permitir la conexión desde Docker:
+4. **Permite la conexión desde Docker.** Cierra Ollama desde la bandeja del sistema y ejecuta:
 
     ```powershell
     setx OLLAMA_HOST "0.0.0.0:11434"
@@ -81,16 +103,16 @@ cd llm-game-store
 
     Vuelve a iniciar Ollama desde el menú Inicio. Mantén el puerto `11434` restringido a redes de confianza.
 
-4. Con Docker Desktop iniciado, ejecuta desde la carpeta del proyecto:
+5. **Inicia LLM Game Store** desde la carpeta del proyecto, con Docker Desktop en ejecución:
 
     ```powershell
     docker compose --profile only-app up -d --build
     ```
 
-5. Abre [**http://localhost:8800**](http://localhost:8800) y configura el modelo:
+6. **Configura el modelo** en [**http://localhost:8800**](http://localhost:8800):
 
-    - Accede a **Laboratorio → Configuración del laboratorio**.
-    - Introduce `http://host.docker.internal:11434` como **URL del servidor**.
+    - Abre **Laboratorio → Configuración del laboratorio**.
+    - Introduce `http://host.docker.internal:11434` en **URL del servidor**.
     - Pulsa **Probar conexión**.
     - Selecciona `qwen3.5:9b` y pulsa **Guardar configuración**.
 
