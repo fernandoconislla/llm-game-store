@@ -64,28 +64,36 @@ cd llm-game-store
 | **`only-app`** | Tienda, API, LevelUp y componentes RAG | Ollama existente en Windows, Kali u otro equipo |
 | **`full`** | Todo lo anterior **más Ollama** | Contenedor Ollama del proyecto; prepara el modelo configurado |
 
-**Opción A · Ollama externo (recomendada cuando Ollama funciona en Windows)**
+**Opción A · Aplicación + Ollama externo**
 
-Inicia la aplicación, sin editar archivos de configuración:
+Instala [**Ollama**](https://ollama.com/download) en el equipo que ejecutará el modelo (por ejemplo, Windows). Después, abre PowerShell y descarga **Qwen 3.5 9B**:
+
+```powershell
+ollama pull qwen3.5:9b
+```
+
+**Habilita el acceso desde otra máquina.** Ollama escucha únicamente en `127.0.0.1:11434` de forma predeterminada. Para que la API de LLM Game Store, ejecutada en Kali, pueda conectarse a Ollama en Windows:
+
+1. Cierra Ollama desde su icono en la bandeja del sistema.
+2. Abre **Editar las variables de entorno de tu cuenta** en Windows y crea `OLLAMA_HOST` con el valor `0.0.0.0:11434`.
+3. Vuelve a iniciar Ollama desde el menú Inicio.
+4. En el **Firewall de Windows**, permite conexiones entrantes al puerto TCP `11434` **solo desde la IP de Kali**. No expongas este puerto a Internet.
+
+Desde Kali puedes comprobar la conectividad con:
+
+```bash
+curl http://<IP-DE-WINDOWS>:11434/api/tags
+```
+
+**Inicia LLM Game Store en Kali:**
 
 ```bash
 sudo docker compose --profile only-app up -d --build
 ```
 
-Después, desde la interfaz de LLM Game Store:
+Finalmente, en **Laboratorio → Configuración del laboratorio**, introduce `http://<IP-DE-WINDOWS>:11434`, selecciona **Probar conexión**, elige `qwen3.5:9b` y pulsa **Guardar configuración**.
 
-1. Abre **Laboratorio → Configuración del laboratorio**.
-2. En **URL del servidor**, introduce `http://<IP-DE-WINDOWS>:11434` (IP real del equipo donde está Ollama).
-3. Selecciona **Probar conexión**. La aplicación consultará la versión del servidor y los modelos disponibles.
-4. Elige uno de los modelos instalados.
-5. Pulsa **Guardar configuración**. La URL y el modelo se conservarán en SQLite y se reutilizarán en las siguientes sesiones, incluso tras reiniciar el contenedor.
-
-La tienda puede iniciarse antes de configurar Ollama; hasta entonces, el chat generativo no estará disponible. La conexión se establece **desde el contenedor de la API**: Ollama debe escuchar en una interfaz accesible y el firewall de Windows debe permitir únicamente el tráfico de la red de prácticas.
-
-Si Ollama está instalado en el propio host Kali, puedes indicar `http://host.docker.internal:11434`. Ese alias apunta al **host Docker (Kali)**, no automáticamente a Windows cuando Kali se ejecuta en una máquina virtual.
-
-> [!TIP]
-> **No es necesario repetir esta configuración en cada despliegue.** Los ajustes guardados prevalecen sobre los valores iniciales de Docker Compose. Para cambiar de modelo o servidor, utiliza esta misma pantalla.
+La conexión la realiza la API desde Docker, no el navegador: **no necesitas configurar `OLLAMA_ORIGINS` ni crear un archivo `.env`** para este flujo. La URL y el modelo seleccionados quedan guardados y se reutilizan al reiniciar la aplicación.
 
 **Opción B · Ollama incluido en Docker**
 
