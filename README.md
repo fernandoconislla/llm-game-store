@@ -8,9 +8,6 @@ Simula una tienda en línea de videojuegos con autenticación, catálogo de prod
 
 > **Advertencia:** Esta aplicación contiene vulnerabilidades intencionales. Ejecútala únicamente en entornos de laboratorio controlados y aislados. No la expongas a Internet ni utilices datos reales de clientes, credenciales, claves de activación o pagos.
 
-
-
-
 ---
 
 ## Índice del README
