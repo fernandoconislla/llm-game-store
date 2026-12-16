@@ -103,11 +103,7 @@ ollama pull qwen3.5:9b
 sudo docker compose --profile full up -d --build
 ```
 
-Sin `.env`, este perfil usa la URL interna `http://ollama:11434` y prepara el modelo predeterminado `qwen3.5:9b` si todavía no está descargado. Puedes cambiar el servidor o modelo efectivo desde **Configuración del laboratorio**, pero si quieres que Docker descargue automáticamente otro modelo, define `OLLAMA_MODEL` antes de iniciar el perfil.
-
-Elige **un perfil**. Si cambias desde `full` a `only-app`, detén primero el contenedor Ollama del perfil anterior. La tienda puede estar accesible antes de que el modelo termine de prepararse.
-
-**¿Cuándo utilizar `.env`?** Solo cuando necesites personalizar parámetros del despliegue, por ejemplo `STORE_PORT`, `STORE_BIND_HOST`, `LAB_SETTINGS_SECRET`, `LAB_SETTINGS_LOCAL_OPEN` o los valores iniciales `OLLAMA_BASE_URL` y `OLLAMA_MODEL`. En ese caso, sí puedes ejecutar `cp .env.example .env` y editarlo. Nunca publiques secretos ni direcciones privadas del laboratorio.
+Este comando inicia la aplicación y Ollama en Docker. El modelo `qwen3.5:9b` se descarga automáticamente si todavía no está disponible.
 
 ### Actualizar o detener
 
