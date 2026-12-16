@@ -187,10 +187,7 @@ flowchart TB
 | **Ollama** | Servidor de inferencia, local o externo | Perfil `full` o servidor configurado |
 | **RAG** | Conocimiento Markdown y recuperación vectorial con ChromaDB según el escenario | [`knowledge/`](knowledge/) y [`orchestrator/`](orchestrator/) |
 
-**Diferencias importantes entre escenarios:** LLM05 trabaja con una **copia editable aislada** del catálogo, LLM06 recupera secciones desde Markdown y LLM09 utiliza **ChromaDB** para buscar reclamos. Los escenarios no comparten exactamente la misma ruta de recuperación.
-
-> [!NOTE]
-> **Frontera de seguridad:** el diseño busca preservar las protecciones de la tienda comercial y concentrar las debilidades deliberadas en las integraciones de IA y adaptadores de los escenarios. Frontend, backend y orquestador no constituyen procesos completamente aislados: la API integrada los ejecuta en el mismo proceso.
+El diagrama muestra **componentes lógicos**, no servicios independientes: el backend comercial y el orquestador LevelUp comparten la misma API FastAPI. Ollama es el servidor de inferencia y puede ejecutarse en Docker o en otro equipo.
 
 ## Escenarios OWASP Top 10 LLM 2026
 
