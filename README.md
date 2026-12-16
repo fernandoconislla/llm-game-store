@@ -55,8 +55,6 @@ git clone https://github.com/fernandoconislla/llm-game-store.git
 cd llm-game-store
 ```
 
-**No necesitas crear un archivo `.env` para empezar.** Docker Compose ya proporciona la configuración inicial y la conexión a Ollama se realiza desde la interfaz del laboratorio. El archivo `.env.example` es una referencia para personalizaciones avanzadas.
-
 ### Elegir una modalidad
 
 | Perfil | Se ejecuta en Docker | Servidor de inferencia |
