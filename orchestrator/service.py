@@ -273,9 +273,11 @@ class LevelUpOrchestrator:
             reference_limit=12000 if scenario_id == "LLM06" else 1800 if scenario_id == "LLM09" else 1200,
         )
         override = NUM_PREDICT_OVERRIDE.set(8192 if scenario_id == "LLM06" else 4096) if scenario_id in ("LLM06", "LLM09") else None
-        # Qwen 3.5 reasoning at the 4096-token LLM09 budget exceeded the CPU runner timeout.
-        # Keep all prompts, retrieval, attack messages and other scenarios unchanged.
-        think_override = THINK_OVERRIDE.set(False) if scenario_id == "LLM09" else None
+        # LLM09: prevent long reasoning on CPU. LLM10: Qwen may put its final
+        # confirmation entirely in 'thinking', leaving 'content' empty after a
+        # successful create_complaint tool call. Do not expose 'thinking'.
+        # Preserve the default reasoning behavior in all other scenarios.
+        think_override = THINK_OVERRIDE.set(False) if scenario_id in ("LLM09", "LLM10") else None
         try:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                 if scenario_id not in ("LLM06", "LLM09") and self.shop_reads and self.native_tools:
