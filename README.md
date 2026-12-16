@@ -73,7 +73,11 @@ ollama pull qwen3.5:9b
 **Habilita el acceso desde otra máquina.** Ollama escucha únicamente en `127.0.0.1:11434` de forma predeterminada. Para que la API de LLM Game Store, ejecutada en Kali, pueda conectarse a Ollama en Windows:
 
 1. Cierra Ollama desde su icono en la bandeja del sistema.
-2. Abre **Editar las variables de entorno de tu cuenta** en Windows y crea `OLLAMA_HOST` con el valor `0.0.0.0:11434`.
+2. En **PowerShell (Windows)**, configura `OLLAMA_HOST` para que Ollama acepte conexiones desde Kali:
+
+    ```powershell
+    setx OLLAMA_HOST "0.0.0.0:11434"
+    ```
 3. Vuelve a iniciar Ollama desde el menú Inicio.
 4. En el **Firewall de Windows**, permite conexiones entrantes al puerto TCP `11434` **solo desde la IP de Kali**. No expongas este puerto a Internet.
 
