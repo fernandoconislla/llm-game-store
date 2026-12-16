@@ -77,21 +77,19 @@ ollama pull qwen3.5:9b
 3. Vuelve a iniciar Ollama desde el menú Inicio.
 4. En el **Firewall de Windows**, permite conexiones entrantes al puerto TCP `11434` **solo desde la IP de Kali**. No expongas este puerto a Internet.
 
-Desde Kali puedes comprobar la conectividad con:
+5. **Comprueba la conexión desde Kali:**
 
-```bash
-curl "http://<IP-DE-WINDOWS>:11434/api/tags"
-```
+    ```bash
+    curl "http://<IP-DE-WINDOWS>:11434/api/tags"
+    ```
 
-**Inicia LLM Game Store en Kali:**
+6. **Inicia LLM Game Store en Kali:**
 
-```bash
-sudo docker compose --profile only-app up -d --build
-```
+    ```bash
+    sudo docker compose --profile only-app up -d --build
+    ```
 
-Finalmente, en **Laboratorio → Configuración del laboratorio**, introduce `http://<IP-DE-WINDOWS>:11434`, selecciona **Probar conexión**, elige `qwen3.5:9b` y pulsa **Guardar configuración**.
-
-La conexión la realiza la API desde Docker, no el navegador: **no necesitas configurar `OLLAMA_ORIGINS` ni crear un archivo `.env`** para este flujo. La URL y el modelo seleccionados quedan guardados y se reutilizan al reiniciar la aplicación.
+7. **Configura el modelo en la aplicación:** abre **Laboratorio → Configuración del laboratorio**, introduce `http://<IP-DE-WINDOWS>:11434`, pulsa **Probar conexión**, selecciona `qwen3.5:9b` y haz clic en **Guardar configuración**.
 
 **Opción B · Ollama incluido en Docker**
 
