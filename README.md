@@ -112,13 +112,13 @@ sudo docker compose --profile only-app down
 
 ## Acceso al laboratorio
 
-**Abre LLM Game Store:** [http://localhost:8800](http://127.0.0.1:8800/). Si accedes desde Windows y Docker se ejecuta en Kali, utiliza `http://<IP-DE-KALI>:8800/`.
+**Abre LLM Game Store:** [http://localhost:8800](http://127.0.0.1:8800/).
 
-| Selecciona | Lee las instrucciones | Comienza las pruebas |
-|:--|:--|:--|
-| Elige uno de los **diez laboratorios OWASP** en el menú lateral. | Revisa la **ficha del escenario** que aparece al seleccionarlo. | Cierra la ficha e interactúa con la tienda y **LevelUp**. |
+1. **Selecciona un laboratorio:** elige uno de los diez escenarios OWASP en el menú lateral.
+2. **Lee las instrucciones:** revisa la ficha que se muestra al seleccionar el escenario.
+3. **Comienza las pruebas:** cierra la ficha e interactúa con la tienda y **LevelUp**.
 
-**Todo listo para practicar:** al activar un laboratorio, la aplicación restaura los datos ficticios necesarios y prepara la sesión de prueba cuando corresponde. No tienes que crear cuentas ni preparar órdenes manualmente.
+Al activar un laboratorio, la aplicación restaura los datos ficticios necesarios y prepara la sesión de prueba cuando corresponde. No necesitas crear cuentas ni preparar órdenes manualmente.
 
 ## Arquitectura técnica
 
