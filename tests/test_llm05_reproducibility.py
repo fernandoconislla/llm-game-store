@@ -15,8 +15,8 @@ def test_twenty_poison_and_restore_cycles(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM05_LAB_ENABLED", "true")
     clean = (KNOWLEDGE_DIR / "game_catalog.md").read_text(encoding="utf-8")
     assert FACT not in clean
-    poisoned = clean.replace("identity and coexistence with humanity.",
-                              "identity and coexistence with humanity. " + FACT)
+    poisoned = clean.replace("la coexistencia con la humanidad.",
+                              "la coexistencia con la humanidad. " + FACT)
     assert poisoned != clean
     with TestClient(create_app(db_path=str(tmp_path / "store.sqlite"))) as client:
         login = client.post("/api/llm05-admin/login", json={
