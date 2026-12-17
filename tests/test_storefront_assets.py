@@ -62,7 +62,7 @@ def test_product_detail_has_stable_buy_and_purchased_panels():
     detail = source.split("function Detail(", 1)[1].split("function SignIn(", 1)[0]
     assert 'aria-labelledby="game-offer"' in detail
     assert 'className="purchase-panel"' in detail
-    assert 'data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?' in detail
+    assert "data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?" in detail
     assert "Compra realizada" in detail
     assert "Comprado" in detail
     assert "Ver orden y clave de activación" in detail
@@ -165,7 +165,7 @@ def test_purchase_panel_remains_two_column_on_desktop_in_both_states():
     styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
     detail = source.split("function Detail(", 1)[1].split("function SignIn(", 1)[0]
 
-    assert 'data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?' in detail
+    assert "data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?" in detail
     assert 'className="purchase-panel-actions"' in detail
     assert 'className="purchase-cta"' in detail
     assert 'className="purchase-primary-action"' in detail
