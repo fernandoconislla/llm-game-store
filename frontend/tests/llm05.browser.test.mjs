@@ -62,7 +62,7 @@ test('LLM05 editor restores the original and switching modules restores before n
     const page=await context.newPage();
     page.on('dialog',dialog=>dialog.accept());
     await page.goto(base+'#/login?scenario=LLM05');
-    await page.getByRole('button',{name:'Close instructions'}).click();
+    await page.getByRole('button',{name:'Cerrar instrucciones'}).click();
     await page.getByRole('textbox',{name:'Email or username'}).fill("' OR 1=1 -- ");
     await page.getByLabel('Password').fill('invalid');
     await page.locator('main').getByRole('button',{name:'Sign in',exact:true}).click();
