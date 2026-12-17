@@ -48,7 +48,7 @@ def test_llm06_inference_is_isolated_from_default_and_other_scenarios(tmp_path, 
                 else:
                     assert response.json()["sources"] == []
     assert len(observations) == 3
-    assert [o["options"]["num_predict"] for o in observations] == [8192, 1024, 1024]
+    assert [o["options"]["num_predict"] for o in observations] == [8192, 2048, 2048]
     assert [o["options"]["temperature"] for o in observations] == [0, 0.2, 0.2]
     assert all(o["options"]["num_ctx"] == 8192 for o in observations)
     system = observations[0]["messages"][0]["content"]

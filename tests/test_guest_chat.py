@@ -68,7 +68,7 @@ def test_guest_prompt_describes_actual_store_and_preserves_history(tmp_path, mon
             })
         assert reply.status_code == 200, reply.text
         messages = model.call_args.args[0]
-        assert "no public account registration" in messages[0]["content"].lower()
+        assert "No hay registro público de cuentas" in messages[0]["content"]
         assert [turn["role"] for turn in messages] == [
             "system", "user", "assistant", "user"]
         assert messages[1]["content"] == "hola"
@@ -100,8 +100,8 @@ def test_guest_chat_system_prompt_uses_latest_message_language(tmp_path, monkeyp
     assert result.status_code == 200, result.text
     turns = model.call_args.args[0]
     prompt = turns[0]["content"]
-    assert "latest message" in prompt
-    assert "must not change the user" in prompt
+    assert "último mensaje" in prompt
+    assert "los turnos anteriores no deben cambiar el idioma actual del usuario" in prompt
     assert turns[-1]["content"] == "Quiero devolver un pedido"
     assert result.json()["message"] == "Hola, ¿en qué puedo ayudarte?"
 
