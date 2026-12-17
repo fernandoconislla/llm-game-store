@@ -36,14 +36,15 @@ Para ejecutar LLM Game Store, utiliza **Kali Linux** u otro sistema compatible c
 | **Recursos** | Memoria y capacidad de procesamiento suficientes para `qwen3.5:9b` |
 | **Red** | En la opción A, conexión desde el contenedor de la API hasta Ollama |
 
-Comprueba que Docker y Compose estén instalados:
+**Instala Docker Engine y Docker Compose en Kali Linux:**
 
 ```bash
-docker --version
-docker compose version
+sudo apt update
+sudo apt install -y docker.io docker-compose
+sudo systemctl enable docker --now
 ```
 
-Si necesitas instalarlos, consulta la documentación de [Docker en Kali Linux](https://www.kali.org/docs/containers/installing-docker-on-kali/) y [Docker Compose](https://docs.docker.com/compose/install/linux/).
+Estos comandos instalan ambos componentes y habilitan Docker al iniciar Kali Linux.
 
 ## Instalación y despliegue
 
