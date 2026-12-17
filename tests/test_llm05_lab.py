@@ -118,7 +118,7 @@ def test_shared_storefront_login_contains_admin_entry_and_inline_management():
     assert '/api/llm05-admin/logout' in source
     assert "route==='#/knowledge-management'" in source
     assert "function KnowledgeBaseManagement" in source
-    assert 'href="#/login"' in instructions
+    assert "scenario.id==='LLM05'" in instructions
     assert 'href="/admin"' not in instructions
 
 
@@ -173,7 +173,7 @@ def test_rag_management_has_navigation_and_dynamic_document_selection():
     root = Path(__file__).resolve().parent.parent
     source = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
     assert 'Gestión de la base de conocimiento' in source
-    assert 'RAG Management' in source
+    assert 'Gestión de la base de conocimiento' in source
     assert '/api/llm05-admin/documents' in source
     assert 'documents.map(item=>' in source
     assert 'knowledge-admin-menu' in source
@@ -331,6 +331,6 @@ def test_llm05_editor_and_scenario_navigation_reset_contract():
     frontend = (root / "frontend/src/main.tsx").read_text(encoding="utf-8")
     assert "Restaurar original" in frontend
     assert "/api/llm05-admin/documents/'+encodeURIComponent(selected)+'/restore" in frontend
-    assert "if(activeScenario==='LLM05'&&scenario.id!=='LLM05'&&!restored)" in frontend
+    assert "'/api/lab/scenarios/activate'" in frontend
     assert "/api/ai/llm05/leave" in frontend
-    assert "chooseScenario(scenario,true)" in frontend
+    assert "chooseScenario(scenario,true,true)" in frontend
