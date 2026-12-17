@@ -93,8 +93,10 @@ def test_live_account_lookup_stays_out_of_later_model_context(client):
 
 def test_orders_lists_all_purchases_and_order_shortcuts_still_select_one(client):
     alice = login(client, "alice")
+    owned = {item["game_id"] for order in client.get("/api/orders", headers=alice).json()
+             for item in order["items"]}
     available = [game for game in client.get("/api/games").json()
-                 if game["id"] not in (2001, 2002, 2003)]
+                 if game["id"] not in owned]
     for game in available[:7]:
         purchase = client.post("/api/orders", headers=alice,
                                json={"game_ids": [game["id"]]})

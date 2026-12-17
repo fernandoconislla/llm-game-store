@@ -133,7 +133,9 @@ def test_get_orders_returns_entire_history_and_untruncated_native_payload(client
     from orchestrator.shop_tools import encode_result
 
     auth = login(client, "alice")
-    available = [g for g in client.get("/api/games").json() if g["id"] not in (2001, 2002, 2003)]
+    owned = {item["game_id"] for order in client.get("/api/orders", headers=auth).json()
+             for item in order["items"]}
+    available = [g for g in client.get("/api/games").json() if g["id"] not in owned]
     for game in available[:7]:
         response = client.post("/api/orders", headers=auth,
                                json={"game_ids": [game["id"]]})
