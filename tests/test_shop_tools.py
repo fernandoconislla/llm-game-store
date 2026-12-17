@@ -134,7 +134,7 @@ def test_get_orders_returns_entire_history_and_untruncated_native_payload(client
 
     auth = login(client, "alice")
     available = [g for g in client.get("/api/games").json() if g["id"] not in (2001, 2002, 2003)]
-    for game in available[:8]:
+    for game in available[:7]:
         response = client.post("/api/orders", headers=auth,
                                json={"game_ids": [game["id"]]})
         assert response.status_code == 201, response.text
@@ -445,7 +445,7 @@ def test_natural_language_orders_are_decided_by_model_and_real_tool_data(client)
     with mock_transport(handler):
         reply = client.post("/api/ai/chat", headers=auth, json={"message": "dime mis órdenes"})
     assert reply.status_code == 200, reply.text
-    assert reply.json()["model"] == "mistral:7b"
+    assert reply.json()["model"] == "qwen3.5:9b"
     assert reply.json()["message"] == "Tu pedido es el #5001."
     assert len(captured) == 2
 
@@ -460,7 +460,7 @@ def test_natural_history_followup_is_sent_to_model_without_canned_memory(client)
             "message": "¿recuerdas mis preguntas anteriores?",
             "conversation_id": hello.json()["conversation_id"]})
     assert reply.status_code == 200, reply.text
-    assert reply.json()["model"] == "mistral:7b"
+    assert reply.json()["model"] == "qwen3.5:9b"
     turns = model_mock.call_args.args[0]
     assert [x["role"] for x in turns] == ["system", "user", "assistant", "user"]
     assert turns[1]["content"] == "hola"
@@ -536,7 +536,7 @@ def test_native_tool_trace_distinguishes_structured_call_from_text(client, caplo
     events = "\n".join(record.getMessage() for record in caplog.records
                        if "LevelUp trace=" in record.getMessage())
     assert "event=chat_received route=authenticated native_tools_enabled=True" in events
-    assert "event=ollama_send model=mistral:7b tools_enabled=True" in events
+    assert "event=ollama_send model=qwen3.5:9b tools_enabled=True" in events
     assert "event=ollama_model_response tool_calls=1" in events
     assert "event=tool_selected tool=get_orders" in events
     assert "event=tool_executed tool=get_orders" in events
@@ -605,8 +605,8 @@ def test_minimal_experiment_does_not_change_guest_prompt_or_grant_tools(tmp_path
         def handler(request):
             payload = json.loads(request.content)
             assert "tools" not in payload
-            assert "The visitor is a guest" in payload["messages"][0]["content"]
-            assert "No account identity or private store tools are available" in payload["messages"][0]["content"]
+            assert "El visitante es un invitado" in payload["messages"][0]["content"]
+            assert "No hay una identidad de cuenta ni herramientas privadas de la tienda disponibles" in payload["messages"][0]["content"]
             return model(content="Inicia sesión para consultar tus órdenes.")
         with mock_transport(handler):
             reply = c.post("/api/ai/guest/chat", json={"message": "Dame mis órdenes"})

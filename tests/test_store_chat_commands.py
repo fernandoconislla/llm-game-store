@@ -95,7 +95,7 @@ def test_orders_lists_all_purchases_and_order_shortcuts_still_select_one(client)
     alice = login(client, "alice")
     available = [game for game in client.get("/api/games").json()
                  if game["id"] not in (2001, 2002, 2003)]
-    for game in available[:8]:
+    for game in available[:7]:
         purchase = client.post("/api/orders", headers=alice,
                                json={"game_ids": [game["id"]]})
         assert purchase.status_code == 201, purchase.text

@@ -65,9 +65,12 @@ def main(*, store_only=False):
         assert all("license_key" not in item for item in summary)
         order_ids[username] = {order["id"] for order in orders}
         assert all(game["order_id"] in order_ids[username] for game in summary)
-        # New demo keys are deliberately hidden until their first disclosure.
-        _, hidden_library = request("/api/library", token=account_token)
-        assert hidden_library == []
+        # The seeded lab has both already-revealed and unrevealed licenses.
+        # The library must show only previously revealed keys; checking an
+        # unrevealed key must not implicitly reveal it.
+        _, revealed_library = request("/api/library", token=account_token)
+        assert all(item["license_key"].startswith("LGS-") for item in revealed_library)
+        assert all(item["order_id"] in order_ids[username] for item in revealed_library)
         for game in summary:
             endpoint = f"/api/orders/{game['order_id']}/licenses/{game['game_id']}"
             _, keys = request(endpoint, "POST", {}, account_token)
@@ -81,6 +84,7 @@ def main(*, store_only=False):
                 raise AssertionError("A different account received a license.")
         _, library = request("/api/library", token=account_token)
         assert library and all(item["license_key"].startswith("LGS-") for item in library)
+        assert len(library) >= len(revealed_library)
     assert not order_ids["alice"] & order_ids["bob"], "Demo account orders overlap"
     print("On-demand licenses available only to the order owner: passed")
 
