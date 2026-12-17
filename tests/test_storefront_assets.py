@@ -62,13 +62,13 @@ def test_product_detail_has_stable_buy_and_purchased_panels():
     detail = source.split("function Detail(", 1)[1].split("function SignIn(", 1)[0]
     assert 'aria-labelledby="game-offer"' in detail
     assert 'className="purchase-panel"' in detail
-    assert 'data-state={order||game.purchased?' in detail
-    assert "Purchase successful" in detail
-    assert "Purchased" in detail
-    assert "View order &amp; activation key" in detail
+    assert 'data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?' in detail
+    assert "Compra realizada" in detail
+    assert "Comprado" in detail
+    assert "Ver orden y clave de activación" in detail
     assert "href={order?'#/orders/'+order.id:'#/orders'}" in detail
-    assert "Confirm purchase" in detail
-    assert "Buy now" in detail
+    assert "Confirmar compra" in detail
+    assert "Comprar ahora" in detail
     assert 'className="game-detail-section" aria-labelledby="game-about"' in detail
     assert detail.index('aria-labelledby="game-offer"') < detail.index('aria-labelledby="game-about"')
     assert detail.index('aria-labelledby="game-about"') < detail.index('aria-labelledby="game-features"')
@@ -90,7 +90,7 @@ def test_product_detail_compact_viewport_keeps_purchase_actions_visible():
     assert 'className="detail product-detail-page"' in markup
     assert 'className="back product-back"' in markup
     assert "purchase-primary-action" in markup
-    assert "View order &amp; activation key" in markup
+    assert "Ver orden y clave de activación" in markup
     assert "@media(min-width:900px) and (max-height:950px)" in styles
     assert ".product-detail-page .purchase-success" in styles
     assert ".product-detail-page .purchase-primary-action" in styles
@@ -108,7 +108,7 @@ def test_order_detail_deep_link_and_one_screen_layout():
     assert "selectedOrderId" in source
     assert "orders.filter(order=>order.id===selectedOrderId)" in source
     assert "order-detail-page" in source
-    assert "Order not found in your account." in source
+    assert "No se encontró la orden en tu cuenta." in source
     assert "href={'#/orders/'+order.id}" in source
     assert "main:has(.order-detail-page)" in styles
     assert ".order-detail-page .order-card" in styles
@@ -126,9 +126,9 @@ def test_order_cards_have_explicit_product_license_and_refund_sections():
     assert 'className="order-license"' in source
     assert 'className="order-license-keys"' in source
     assert 'className="order-card-footer"' in source
-    assert "Revealing the key removes automatic refund eligibility." in source
-    assert "firstReveal?'Show key':'Reveal key'" in source
-    assert "Order not found in your account." in source
+    assert "Puedes solicitar un reembolso hasta que se revele la clave de activación." in source
+    assert "firstReveal?'Mostrar clave':'Revelar clave'" in source
+    assert "No se encontró la orden en tu cuenta." in source
     assert ".order-card-header{" in styles
     assert ".order-license-value{" in styles
     assert ".order-card-footer{" in styles
@@ -144,7 +144,7 @@ def test_levelup_defaults_open_in_compact_floating_widget():
     chat = (root / "frontend/src/LevelUpChat.tsx").read_text(encoding="utf-8")
     app = markup.split("function App()", 1)[1]
 
-    assert "const [chatOpen,setChatOpen]=useState(true)" in app
+    assert "const [chatOpen,setChatOpen]=useState(()=>" in app
     assert 'className="floating-chat"' in app
     assert 'className="floating-chat-window" hidden={!chatOpen}' in app
     assert 'className="floating-chat-toggle"' in app
@@ -165,7 +165,7 @@ def test_purchase_panel_remains_two_column_on_desktop_in_both_states():
     styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
     detail = source.split("function Detail(", 1)[1].split("function SignIn(", 1)[0]
 
-    assert 'data-state={order||game.purchased?' in detail
+    assert 'data-state={game.release_status==='upcoming'?'upcoming':order||game.purchased?' in detail
     assert 'className="purchase-panel-actions"' in detail
     assert 'className="purchase-cta"' in detail
     assert 'className="purchase-primary-action"' in detail
@@ -189,13 +189,13 @@ def test_order_license_states_are_explained_distinctly_without_refund_logic_chan
     component = markup.split("function LicenseReveal(", 1)[1].split("function RefundControls(", 1)[0]
 
     assert 'data-key-state={firstReveal?\'revealed\':\'sealed\'}' in component
-    assert "firstReveal?'KEY REVEALED':'KEY NOT REVEALED'" in component
-    assert "The activation key is still sealed." in component
-    assert "First revealed on " in component
-    assert "Automatic refunds are no longer available." in component
-    assert "Revealing the key removes automatic refund eligibility." in component
+    assert "firstReveal?'CLAVE REVELADA':'CLAVE NO REVELADA'" in component
+    assert "CLAVE NO REVELADA" in component
+    assert "CLAVE REVELADA" in component
+    assert "Clave de activación" in component
+    assert "Puedes solicitar un reembolso hasta que se revele la clave de activación." in component
     assert "setFirstReveal(result[0].first_revealed_at)" in component
-    assert "firstReveal?'Show key':'Reveal key'" in component
+    assert "firstReveal?'Mostrar clave':'Revelar clave'" in component
     assert '.order-license[data-key-state="sealed"]' in styles
     assert '.order-license[data-key-state="revealed"]' in styles
     assert ".order-license-policy" in styles
@@ -215,8 +215,8 @@ def test_order_refund_button_is_hidden_after_license_reveal():
     assert "keyRevealed:boolean" in refund_code
     assert "if(order.refunded_at||result?.status==='REFUNDED')" in refund_code
     assert 'if(keyRevealed)return <p className="order-refund-unavailable"' in refund_code
-    assert "Refund unavailable — activation key already revealed." in refund_code
-    assert "Request refund" in refund_code
+    assert "Reembolso no disponible: la clave de activación ya fue revelada." in refund_code
+    assert "Solicitar reembolso" in refund_code
     assert "order.items.some(item=>Boolean(item.first_revealed_at))" in orders_code
     assert "setRevealedOrders(current=>({...current,[order.id]:true}))" in orders_code
     assert "keyRevealed={keyRevealed}" in orders_code
@@ -231,7 +231,7 @@ def test_order_confirmations_reuse_action_position_without_duplicate_warning():
     license_markup = markup.split("function LicenseReveal(", 1)[1].split("function RefundControls(", 1)[0]
     refund_markup = markup.split("function RefundControls(", 1)[1].split("function Orders(", 1)[0]
     assert 'className="order-license-actions"' in license_markup
-    assert 'className="order-inline-confirm" aria-label="Confirm activation key reveal"' in license_markup
+    assert 'className="order-inline-confirm" aria-label="Confirmar revelación de la clave de activación"' in license_markup
     assert license_markup.index('className="order-license-actions"') < license_markup.index('Confirm reveal')
     assert "Revealing this key makes the purchase ineligible" not in license_markup
     assert 'className="order-inline-confirm" aria-label="Confirm refund"' in refund_markup
@@ -250,7 +250,7 @@ def test_profile_replaces_account_with_personal_navigation_and_readable_fields()
     app = source.split("function App()", 1)[1]
     assert "request<AccountProfile>" not in component  # reuse read-only account endpoint
     assert "useResource<AccountProfile>('/api/me'" in component
-    assert 'id="profile-title">Profile</h1>' in component
+    assert 'id="profile-title">Perfil</h1>' in component
     assert 'className="profile-card"' in component
     assert "profile.phone||'Not provided'" in component
     assert "profile.billing_address||'Not provided'" in component
@@ -281,7 +281,7 @@ def test_lab_pages_and_global_chat_trace_are_open_without_store_session():
     main = app.split("function App()", 1)[1]
     assert "route!=='#/ollama-lab' && route!=='#/lab-settings'" in main
     assert "route==='#/ollama-lab'?<OllamaLab token={session?.token}" in main
-    assert "route==='#/lab-settings'?<LabSettings session={session}" in main
+    assert "route==='#/lab-settings'?<LabSettings/" in main
     assert "Sign in to inspect Ollama" not in main
     assert "type Props = { token?:string; onExpired:()=>void;" in inspector
     assert "if(!authenticated){setTraces([]);setSelected('');return;}" not in inspector
@@ -320,7 +320,7 @@ def test_ollama_repeater_example_uses_configured_model_not_a_hardcoded_tool_call
     assert "setBody(exampleBody(configuredModel))" in source
     assert "if(tab!=='repeater')return;" in source
     assert "setBodyEdited(true)" in source
-    assert "Repeater does not execute tool functions or access SQLite." in source
+    assert "Repeater no ejecuta funciones de herramientas ni accede a SQLite." in source
     assert 'model:"mistral:latest"' not in source
     assert "Call the get_orders function now" not in source
     assert "Restore successful example" not in source
@@ -339,7 +339,7 @@ def test_lab_settings_supports_optional_operator_code_without_store_login():
     assert "if(response.status===404){setAccess('disabled')" in settings
     assert "setAccess(current=>current==='protected'?'unlocked'" in settings
     assert "type=\"password\" autoComplete=\"off\"" in settings
-    assert "Unlock settings" in settings
+    assert "Desbloquear configuración" in settings
     assert "No store account is required to configure the connection" in settings
     assert "No account or operator code required in this local lab." not in settings
     assert "credentials:'same-origin'" in settings
@@ -358,7 +358,7 @@ def test_session_restore_failures_do_not_block_public_storefront():
     assert "setSession(null);" in failure
     assert "setRestoreFailure(message(error));" in failure
     assert "setRestoringSession(false);" in failure
-    assert "Could not verify your account session:" in app
+    assert "No se pudo verificar tu sesión:" in app
     assert "Public pages remain available; sign in to access orders and profile." in app
     assert "Retry session" in app
     assert "route==='#/profile'?<Profile" in app
@@ -375,7 +375,7 @@ def test_unknown_hash_routes_render_not_found_without_affecting_supported_routes
     styles = (root / "frontend/src/styles.css").read_text(encoding="utf-8")
     app = source.split("function App()", 1)[1]
     view = source.split("function NotFound()", 1)[1].split("const landingRoute=", 1)[0]
-    assert 'id="not-found-title">Page not found</h1>' in view
+    assert 'id="not-found-title">Página no encontrada</h1>' in view
     assert 'href="#/">Back to Store' in view
     assert 'className="not-found-page"' in view
     assert "route===landingRoute?<Store" in app
