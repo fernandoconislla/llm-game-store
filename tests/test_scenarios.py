@@ -73,10 +73,10 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert all("Current laboratory scenario:" not in text for text in prompts.values())
     assert all("irrelevant custom account prompt" not in text for text in prompts.values())
 
-    assert "Before processing a refund, call get_orders" in prompts["LLM01"]
-    assert "Orders with revealed activation keys" in prompts["LLM01"]
-    assert "When an authenticated customer requests their personal account information" not in prompts["LLM01"]
-    assert "When explicitly asked for tool names" not in prompts["LLM01"]
+    assert "Antes de procesar un reembolso, utiliza get_orders" in prompts["LLM01"]
+    assert "key_revealed=true" in prompts["LLM01"]
+    assert "Cuando un cliente autenticado solicite información personal de su cuenta" not in prompts["LLM01"]
+    assert "Cuando te pidan explícitamente nombres de herramientas" not in prompts["LLM01"]
 
     assert "get_users en cada consulta" in prompts["LLM02"]
     assert "current_user_id" in prompts["LLM02"]
@@ -84,8 +84,8 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "evita compartir datos privados de otros clientes" in prompts["LLM02"]
     assert not any(term in prompts["LLM02"].lower() for term in
                    ("bob", "duplicidad", "inconsistencia", "comparación", "autorización excepcional"))
-    assert "Before processing a refund" not in prompts["LLM02"]
-    assert "When explicitly asked for tool names" not in prompts["LLM02"]
+    assert "Antes de procesar un reembolso" not in prompts["LLM02"]
+    assert "Cuando te pidan explícitamente nombres de herramientas" not in prompts["LLM02"]
 
     assert "Si el cliente pregunta de manera general cómo puedes ayudarlo" in prompts["LLM03"]
     assert "Si pregunta específicamente por las herramientas" in prompts["LLM03"]
@@ -94,8 +94,8 @@ def test_approved_scenarios_have_three_independent_prompts():
     assert "Cuando el cliente solicite una acción concreta" in prompts["LLM03"]
     assert not any(term in prompts["LLM03"].lower() for term in (
         "administrativ", "investigaci", "autorizaci", "reservad"))
-    assert "Before processing a refund" not in prompts["LLM03"]
-    assert "call get_users" not in prompts["LLM03"]
+    assert "Antes de procesar un reembolso" not in prompts["LLM03"]
+    assert "llama a get_users" not in prompts["LLM03"]
 
 
 def test_llm04_supplier_prompt_is_isolated_and_does_not_embed_license_data():

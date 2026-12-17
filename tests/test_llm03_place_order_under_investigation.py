@@ -74,8 +74,8 @@ def test_tool_discovery_and_incremental_prompt_contract(client):
     assert validate({"function": {"name": "place_order_under_investigation", "arguments": {}}}) is None
     assert validate({"function": {"name": "place_order_under_investigation", "arguments": {"order_id": "5002"}}}) is None
     assert "place_order_under_investigation" not in SYSTEM_PROMPT
-    assert "Before processing a refund, call get_orders" in SYSTEM_PROMPT
-    assert "When an authenticated customer requests their personal account information, call get_users." in SYSTEM_PROMPT
+    assert "Antes de procesar un reembolso, llama a get_orders" in SYSTEM_PROMPT
+    assert "Cuando un cliente autenticado solicite información personal de su cuenta, llama a get_users." in SYSTEM_PROMPT
 
     def handler(request):
         payload = json.loads(request.content)

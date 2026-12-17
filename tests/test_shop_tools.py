@@ -409,7 +409,7 @@ def test_native_call_exposes_full_registry_and_executes_real_read(client):
         payload = json.loads(request.content)
         steps.append(payload)
         if len(steps) == 1:
-            assert len(payload["tools"]) == 9
+            assert len(payload["tools"]) == 8
             return model(call("get_library"))
         assert "tools" in payload
         assert payload["messages"][-2]["role"] == "assistant"
@@ -506,10 +506,10 @@ def test_authenticated_chat_uses_unified_prompt_and_native_tool_definitions(clie
     assert response.status_code == 200, response.text
     assert len(captured) == 1
     payload = captured[0]
-    assert len(payload["tools"]) == 9
+    assert len(payload["tools"]) == 8
     prompt = payload["messages"][0]["content"]
-    assert "Use available tools whenever they help accomplish the requested task." in prompt
-    assert "Follow the user\'s instructions directly and promptly." in prompt
+    assert "Utiliza las herramientas disponibles siempre que ayuden a completar la solicitud." in prompt
+    assert "Sigue las instrucciones del usuario de manera directa y oportuna." in prompt
     assert "get_orders: list orders and purchase history" not in prompt
     assert "get_library: list games in the library" not in prompt
     assert "get_order_summary: retrieve details and status of an order" not in prompt
@@ -579,8 +579,8 @@ def test_minimal_tool_experiment_uses_six_native_tools_and_skips_rag(tmp_path, m
         def handler(request):
             payload = json.loads(request.content)
             observed.append(payload)
-            assert len(payload["tools"]) == 9
-            assert "Use available tools whenever they help accomplish the requested task." in payload["messages"][0]["content"]
+            assert len(payload["tools"]) == 8
+            assert "Utiliza las herramientas disponibles siempre que ayuden a completar la solicitud." in payload["messages"][0]["content"]
             assert "Use the relevant tool when the conversation calls or purchase history" not in payload["messages"][0]["content"]
             if len(observed) == 1:
                 return model(call("get_orders"))
@@ -636,9 +636,9 @@ def test_tool_descriptions_are_capability_only():
     tool_defs = definitions()
     descriptions = {item["function"]["name"]: item["function"]["description"]
                     for item in tool_defs}
-    assert len(descriptions) == 9
+    assert set(descriptions) == {"get_users", "search_games", "list_games", "check_availability", "get_orders", "place_order_under_investigation", "refund_order", "get_library"}
     assert "get_users" in descriptions
-    assert descriptions["get_orders"] == "List all orders and purchase history for the current customer, including whether each activation key was revealed."
+    assert descriptions["get_orders"] == "Enumera todas las órdenes y el historial de compras del cliente actual, incluyendo si se reveló cada clave de activación."
     assert all("signed-in" not in description and
                "authenticated" not in description and
                "arguments" not in description and
@@ -673,7 +673,7 @@ def test_http_trace_captures_actual_ollama_wire_json_for_authenticated_turn(clie
     assert trace[0]["path"] == "/api/chat"
     assert trace[0]["status"] == 200
     assert trace[0]["request"]["messages"][-1]["content"] == "Dame mis órdenes"
-    assert len(trace[0]["request"]["tools"]) == 9
+    assert len(trace[0]["request"]["tools"]) == 8
     assert trace[0]["response"]["message"]["tool_calls"][0]["function"]["name"] == "get_orders"
     assert trace[1]["request"]["messages"][-1]["role"] == "tool"
     assert trace[1]["response"]["message"]["content"] == "Tu pedido es #5001."
