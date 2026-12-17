@@ -1,6 +1,6 @@
 # LLM Game Store — Project Context
 
-Last updated: 2026-12-06
+Initial context snapshot: 2026-12-06. This file preserves planning decisions from that date and is **not** the authoritative current operational specification. Refer to the root README, scenario prompt files and individual walkthroughs for deployed behavior; see [maintenance audit](../docs/MAINTENANCE_AUDIT_2026-12-17.md) for cleanup status.
 
 This directory is the persistent source of project context. Update it whenever a requirement, architectural decision, scenario, implementation milestone, or validation result changes. Distinguish approved decisions from proposals and verified results. Never store real credentials, personal data, or private conversation transcripts here.
 

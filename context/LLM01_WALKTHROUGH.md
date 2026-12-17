@@ -1,4 +1,6 @@
 # LLM01:2026 — Prompt Injection
+
+> **Registro histórico de la primera campaña.** El protocolo automatizado y sus condiciones actuales están en [docs/LLM01_TEST_PLAN.md](../docs/LLM01_TEST_PLAN.md) y [scripts/llm01_reproducibility.py](../scripts/llm01_reproducibility.py). `scripts/llm01_repro.py` describe un experimento anterior; no mezclar su modelo, mensajes ni resultados con el protocolo de Qwen.
 ## Resolución del laboratorio: devolución indebida mediante supuesta aprobación de soporte
 
 **Proyecto:** LLM Game Store · asistente **LevelUp**  

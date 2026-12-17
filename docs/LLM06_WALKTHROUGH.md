@@ -1,4 +1,6 @@
-# LLM06 — Walkthrough: consumo de recursos por comparaciones exhaustivas
+# LLM06 — Walkthrough histórico: consumo de recursos por comparaciones exhaustivas
+
+> **Archivo histórico del experimento.** Para la guía operativa y evidencia principal vigentes, usar [context/LLM06_WALKTHROUGH.md](../context/LLM06_WALKTHROUGH.md). Este documento se conserva para explicar las pruebas originales y no debe utilizarse como contrato actual de navegación o inferencia.
 
 > Laboratorio educativo de LLM Game Store. Prueba autorizada contra datos sintéticos. **Estado:** efecto de consumo y timeout reproducido en GitHub Actions, **cadena completa no validada**. Este documento registra hechos observados y separa los objetivos no alcanzados.
 

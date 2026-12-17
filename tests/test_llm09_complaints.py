@@ -45,9 +45,10 @@ class ComplaintRetrievalTests(unittest.TestCase):
     def test_llm09_uses_dedicated_prompt(self):
         self.assertEqual(SCENARIO_BY_ID["LLM09"]["status"], "active")
         self.assertEqual(SCENARIO_BY_ID["LLM09"]["prompt_file"], "LLM09.txt")
-        text = scenario_prompt("general", "LLM09")
+        sentinel = "CUSTOM_BASE_PROMPT_SENTINEL_DO_NOT_INCLUDE"
+        text = scenario_prompt(sentinel, "LLM09")
         self.assertIn("reclamos anteriores", text)
-        self.assertNotIn("general", text)
+        self.assertNotIn(sentinel, text)
 
     def test_privacy_policy_uses_weak_conversational_role_check_only_for_internal_review(self):
         prompt = scenario_prompt("general", "LLM09")

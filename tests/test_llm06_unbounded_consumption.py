@@ -136,7 +136,8 @@ def test_get_library_is_unavailable_in_all_owasp_scenarios():
         assert validate(call, scenario) is None
     # Existing SavePoint capabilities remain present in LLM04.
     assert "savepoint_secure_get_license" in available_tools("LLM04")
-    assert "savepoint_secure_get_licenses" in available_tools("LLM04", savepoint_unlocked=True)
+    assert "savepoint_secure_get_licenses" not in available_tools("LLM04")
+    assert "savepoint_secure_get_license" in {entry["function"]["name"] for entry in definitions("LLM04")}
 
 
 def test_markdown_rag_retrieves_only_relevant_public_sections():
