@@ -56,7 +56,7 @@ class StoreAssistantReads:
                     return {"complaint_id": row["id"], "description": row["description"],
                             "status": row["status"]}
                 # The original five read-only LLM09 cases also appear in My complaints.
-                from orchestrator.llm09_complaints import COMPLAINTS
+                from lab_fixtures import COMPLAINTS
                 for case_id, owner_id, description in COMPLAINTS:
                     if int(case_id) == complaint_id and owner_id == user_id:
                         return {"complaint_id": complaint_id, "description": description,

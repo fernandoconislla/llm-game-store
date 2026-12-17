@@ -15,7 +15,7 @@ RUN pip install --no-cache-dir torch==2.10.0 --index-url https://download.pytorc
 COPY backend ./backend
 COPY orchestrator ./orchestrator
 COPY knowledge ./knowledge
-COPY main.py frontend_site.py ./
+COPY main.py frontend_site.py lab_fixtures.py ./
 COPY --from=storefront /build/frontend/dist ./frontend/dist
 COPY public ./public
 RUN mkdir -p /data
