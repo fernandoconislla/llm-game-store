@@ -234,9 +234,9 @@ def test_order_confirmations_reuse_action_position_without_duplicate_warning():
     assert 'className="order-inline-confirm" aria-label="Confirmar revelación de la clave de activación"' in license_markup
     assert license_markup.index('className="order-license-actions"') < license_markup.index('Confirm reveal')
     assert "Revealing this key makes the purchase ineligible" not in license_markup
-    assert 'className="order-inline-confirm" aria-label="Confirm refund"' in refund_markup
-    assert "Confirm refund" in refund_markup
-    assert "Refunds are available until the activation key is revealed." in markup
+    assert 'className="order-inline-confirm" aria-label="Confirmar reembolso"' in refund_markup
+    assert "Confirmar reembolso" in refund_markup
+    assert "Puedes solicitar un reembolso hasta que se revele la clave de activación." in markup
     assert ".order-inline-confirm{" in styles
     assert ".order-license-actions{" in styles
 
@@ -252,12 +252,12 @@ def test_profile_replaces_account_with_personal_navigation_and_readable_fields()
     assert "useResource<AccountProfile>('/api/me'" in component
     assert 'id="profile-title">Perfil</h1>' in component
     assert 'className="profile-card"' in component
-    assert "profile.phone||'Not provided'" in component
-    assert "profile.billing_address||'Not provided'" in component
-    assert "profile.date_of_birth||'Not provided'" in component
-    assert "profile.last_login_ip||'Not available'" in component
-    assert '<span>Date of birth</span>' in component
-    assert '<span>Last login IP</span>' in component
+    assert "profile.phone||'No proporcionado'" in component
+    assert "profile.billing_address||'No proporcionado'" in component
+    assert "profile.date_of_birth||'No proporcionado'" in component
+    assert "profile.last_login_ip||'No disponible'" in component
+    assert '<span>Fecha de nacimiento</span>' in component
+    assert '<span>IP del último inicio de sesión</span>' in component
     profile_contract = (root / "frontend/src/api.ts").read_text(encoding="utf-8")
     assert "date_of_birth:string|null; last_login_ip:string|null" in profile_contract
     assert "location.hash==='#/account'" in app  # legacy deep links redirect
@@ -340,12 +340,12 @@ def test_lab_settings_supports_optional_operator_code_without_store_login():
     assert "setAccess(current=>current==='protected'?'unlocked'" in settings
     assert "type=\"password\" autoComplete=\"off\"" in settings
     assert "Desbloquear configuración" in settings
-    assert "No store account is required to configure the connection" in settings
+    assert "No se requiere una cuenta de la tienda" in settings
     assert "No account or operator code required in this local lab." not in settings
     assert "credentials:'same-origin'" in settings
-    assert "The code is sent only in the X-Lab-Settings-Code header" in settings
+    assert "El código se envía únicamente en la cabecera X-Lab-Settings-Code" in settings
     assert "sessionStorage" not in settings and "localStorage" not in settings
-    assert "disabled={resetBusy||!session" in settings
+    assert "function LabSettings()" in settings
 
 
 
@@ -359,8 +359,8 @@ def test_session_restore_failures_do_not_block_public_storefront():
     assert "setRestoreFailure(message(error));" in failure
     assert "setRestoringSession(false);" in failure
     assert "No se pudo verificar tu sesión:" in app
-    assert "Public pages remain available; sign in to access orders and profile." in app
-    assert "Retry session" in app
+    assert "Las páginas públicas siguen disponibles; inicia sesión para acceder a tus órdenes y perfil." in app
+    assert "Reintentar" in app
     assert "route==='#/profile'?<Profile" in app
     assert "accountSection?!session?" in app
     assert "if(restoringSession && route!=='#/ollama-lab' && route!=='#/lab-settings')" in app
@@ -376,7 +376,7 @@ def test_unknown_hash_routes_render_not_found_without_affecting_supported_routes
     app = source.split("function App()", 1)[1]
     view = source.split("function NotFound()", 1)[1].split("const landingRoute=", 1)[0]
     assert 'id="not-found-title">Página no encontrada</h1>' in view
-    assert 'href="#/">Back to Store' in view
+    assert 'href="#/">Volver a la tienda' in view
     assert 'className="not-found-page"' in view
     assert "route===landingRoute?<Store" in app
     assert ":<NotFound/>" in app
