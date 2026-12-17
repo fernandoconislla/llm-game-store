@@ -5,11 +5,35 @@ Do not expose the deliberately open diagnostic interface on public deployments.
 """
 import json
 import secrets
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from threading import Lock
+import sqlite3
+from typing import Iterator
 
-from backend.db import connect, transaction
+# The AI trace store owns its SQLite connection boundary. It does not import
+# commercial database APIs or change application tables.
+def _connect(path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(path, timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 10000")
+    return conn
+
+
+@contextmanager
+def _transaction(path: str) -> Iterator[sqlite3.Connection]:
+    conn = _connect(path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        yield conn
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
 
 MAX_TRACES = 200
 MAX_TRACE_BYTES = 512_000
@@ -23,7 +47,7 @@ class TraceStore:
         self._lock = Lock()
 
     def initialize(self):
-        with transaction(self.db_path) as db:
+        with _transaction(self.db_path) as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS ai_http_traces (
                     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,7 +80,7 @@ class TraceStore:
         user_id = int(identity[0]) if identity is not None else None
         generation = int(identity[1]) if identity is not None and len(identity) > 1 else None
         with self._lock:
-            with transaction(self.db_path) as db:
+            with _transaction(self.db_path) as db:
                 db.execute(
                     """INSERT INTO ai_http_traces
                        (id,timestamp,source,user_id,generation,exchanges_json)
@@ -74,7 +98,7 @@ class TraceStore:
 
     def list(self, identity=None):
         """Global newest-first history. identity is ignored for compatibility."""
-        with closing(connect(self.db_path)) as db:
+        with closing(_connect(self.db_path)) as db:
             rows = db.execute(
                 """SELECT id,timestamp,source,user_id,generation,exchanges_json
                    FROM ai_http_traces ORDER BY seq DESC LIMIT ?""",
@@ -93,7 +117,7 @@ class TraceStore:
     def clear(self, identity=None):
         """Explicitly remove every lab trace; never silently filter by user."""
         with self._lock:
-            with transaction(self.db_path) as db:
+            with _transaction(self.db_path) as db:
                 db.execute("DELETE FROM ai_http_traces")
 
     def clear_all(self):
