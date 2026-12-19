@@ -70,6 +70,6 @@ def extract_document(upload: UploadedDocument) -> ExtractedDocument:
             text = payload.decode("utf-8-sig")
         except UnicodeDecodeError:
             reject("El archivo debe estar codificado en UTF-8.")
-    if not text.strip() or len(text) > MAX_TEXT_CHARACTERS:
+    if not text.strip() or len(text) > MAX_TEXT_CHARACTERS or len(text.encode("utf-8")) > MAX_TEXT_CHARACTERS:
         reject("El archivo debe contener texto extraíble de hasta 20 000 caracteres.")
     return ExtractedDocument(name, text, hashlib.sha256(payload).hexdigest(), len(payload))

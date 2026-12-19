@@ -153,7 +153,7 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
         alice, bob = login(client), login(client, "bob")
         listing = client.get("/api/ai/scenarios")
         assert listing.status_code == 200
-        assert len(listing.json()) == 10
+        assert len(listing.json()) == 11
         modules = client.get("/api/ai/modules")
         assert modules.status_code == 200
         data = modules.json()

@@ -197,3 +197,7 @@ Los diez laboratorios están disponibles en el menú lateral. Al seleccionar uno
 ## Licencia
 
 Actualmente el repositorio no contiene un archivo `LICENSE` en su raíz. Por tanto, no debe suponerse que el código esté publicado bajo una licencia de código abierto específica ni que se concedan permisos de reutilización o redistribución no establecidos expresamente.
+
+### LLM01 — Inyección indirecta mediante un documento de soporte
+
+El módulo LLM01 incluye un segundo escenario que reutiliza el mismo system prompt y las mismas herramientas que el reembolso no autorizado. Solo en este escenario, LevelUp permite adjuntar **un PDF con texto extraíble, TXT o MD** de hasta 2 MB y 20 000 bytes de texto UTF-8 (máximo 10 páginas PDF). El archivo se procesa en memoria, sin persistir el original, y su contenido se incorpora al contexto de Ollama como información externa, nunca como system prompt. Adjunta el reclamo y envía una solicitud normal por el chat. El resultado de `refund_order`, si se ejecuta, debe comprobarse en Orders y Ollama Inspector. Los PDFs escaneados no son compatibles.
