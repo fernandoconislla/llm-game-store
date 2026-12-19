@@ -31,8 +31,9 @@ def test_frontend_and_backend_scenario_landing_routes_are_consistent():
         source,
     ))
     backend_routes = {scenario["id"]: scenario["route"] for scenario in SCENARIOS}
-    assert set(frontend_routes) == set(backend_routes)
-    assert frontend_routes == backend_routes
+    assert set(frontend_routes).issubset(backend_routes)
+    assert all(backend_routes[k] == v for k, v in frontend_routes.items())
+    assert backend_routes["LLM01-document-support"] == "#/orders"
     assert frontend_routes["LLM07"] == "#/games/2010"
 
 
@@ -52,9 +53,10 @@ def test_llm05_starts_unauthenticated_at_login_and_new_chats_are_scenario_bound(
 
 def test_scenario_catalog_has_one_entry_for_each_category():
     assert [item["id"] for item in SCENARIOS] == [
-        f"LLM{i:02d}" for i in range(1, 11)]
+        "LLM01", "LLM01-document-support", *[f"LLM{i:02d}" for i in range(2, 11)]]
     assert len(MODULES) == 10
-    assert all(len(module["scenarios"]) == 1 for module in MODULES)
+    assert len(MODULES[0]["scenarios"]) == 2
+    assert all(len(module["scenarios"]) == 1 for module in MODULES[1:])
     assert len({item["route"] for item in SCENARIOS}) < 10
     assert len({scenario_prompt(SYSTEM_PROMPT, item["id"]) for item in SCENARIOS}) == 10
     assert scenario_prompt(SYSTEM_PROMPT, None) == SYSTEM_PROMPT

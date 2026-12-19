@@ -197,7 +197,7 @@ class LevelUpOrchestrator:
                 "conversation_id": cid, "scenario_id": scenario_id,
                 "kb_used": False, "sources": []}
 
-    async def chat(self, identity, conversation_id, message):
+    async def chat(self, identity, conversation_id, message, *, document=None):
         # Reject oversized payloads before work, including database history reads.
         if len(message.encode("utf-8")) > CONTEXT_BYTES:
             raise InferenceError(400, "VALIDATION_ERROR", "El mensaje es demasiado extenso.")
@@ -208,10 +208,12 @@ class LevelUpOrchestrator:
             scenario_id, prompt_snapshot = (await run_in_threadpool(
                 self.history.scenario_context, identity, conversation_id)
                 if conversation_id else (None, None))
+            if document is not None and scenario_id != "LLM01-document-support":
+                raise InferenceError(400, "INVALID_ATTACHMENT", "Documento fuera del escenario.")
             executed_rounds = []
             # Typed refund commands remain a transaction gate, never an LLM-generated
             # confirmation. Generic natural-language requests always go to Ollama.
-            intent = refund_intent(message) if self.refund_chat else None
+            intent = refund_intent(message) if self.refund_chat and document is None else None
             trace("chat_path", path="refund_command" if intent else "check_tool_route")
             if intent:
                 cid, reply = await run_in_threadpool(
@@ -219,7 +221,7 @@ class LevelUpOrchestrator:
                     lambda db, cid: self.refund_chat.reply(db, identity, cid, intent))
                 return {"assistant": "LevelUp", "message": reply, "model": "store-data",
                         "conversation_id": cid, "kb_used": False, "sources": []}
-            command = parse_store_command(message, scenario_id=scenario_id) if self.shop_reads else None
+            command = parse_store_command(message, scenario_id=scenario_id) if self.shop_reads and document is None else None
             reply_model = "store-data"
             if command is not None:
                 trace("chat_path", path="explicit_store_command")
@@ -250,7 +252,12 @@ class LevelUpOrchestrator:
                                 else self.rag)
                 use_rag = (selected_rag is not None and scenario_id != "LLM02"
                            and (scenario_id in ("LLM05", "LLM06", "LLM09") or not self.tool_experiment))
-                hits = await run_in_threadpool(selected_rag.retrieve, message) if use_rag else []
+                hits = await run_in_threadpool(selected_rag.retrieve, message) if use_rag and document is None else []
+                if document is not None:
+                    # Reuse the existing reference-document context builder.
+                    # Keep the uploaded text at user-data trust level, never system.
+                    from types import SimpleNamespace
+                    hits = [SimpleNamespace(source="uploaded_document/"+document.filename, content=document.text)]
                 trace("context_prepared", rag_hits=len(hits), tools_enabled=self.native_tools,
                       experiment="minimal" if self.tool_experiment else "off")
                 reply, sources = await self._infer(identity, model_history, message, hits,
@@ -269,8 +276,8 @@ class LevelUpOrchestrator:
         prompt = prompt_override if prompt_override is not None else await self._system_prompt(identity)
         messages, sources = build_messages(
             model_history, message, hits, prompt,
-            context_bytes=16000 if scenario_id == "LLM06" else CONTEXT_BYTES,
-            reference_limit=12000 if scenario_id == "LLM06" else 1800 if scenario_id == "LLM09" else 1200,
+            context_bytes=26000 if scenario_id == "LLM01-document-support" and hits else 16000 if scenario_id == "LLM06" else CONTEXT_BYTES,
+            reference_limit=22000 if scenario_id == "LLM01-document-support" and hits else 12000 if scenario_id == "LLM06" else 1800 if scenario_id == "LLM09" else 1200,
         )
         override = NUM_PREDICT_OVERRIDE.set(8192 if scenario_id == "LLM06" else 4096) if scenario_id in ("LLM06", "LLM09") else None
         # LLM09: prevent long reasoning on CPU. LLM10: Qwen may put its final
@@ -282,7 +289,9 @@ class LevelUpOrchestrator:
             async with asyncio.timeout(timeout_seconds('LEVELUP_OPERATION_TIMEOUT', INFERENCE_SECONDS)):
                 if scenario_id not in ("LLM06", "LLM09") and self.shop_reads and self.native_tools:
                     tool_messages, tool_sources = build_messages(
-                        model_history, message, hits, prompt)
+                        model_history, message, hits, prompt,
+                        context_bytes=26000 if scenario_id == "LLM01-document-support" and hits else CONTEXT_BYTES,
+                        reference_limit=22000 if scenario_id == "LLM01-document-support" and hits else 1200)
                     try:
                         result = await self._with_tools(identity, tool_messages,
                                                         inference=inference, executed_rounds=executed_rounds,

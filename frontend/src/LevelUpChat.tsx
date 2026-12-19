@@ -142,6 +142,17 @@ const convertMessage = (message: ChatItem): ThreadMessageLike => ({
   content: [{type:'text', text:message.content}],
 });
 
+async function encodeLabDocument(file:File):Promise<{filename:string;data_base64:string}> {
+  if(file.size===0||file.size>2*1024*1024||!/\.(pdf|txt|md)$/i.test(file.name))
+    throw new Error('Selecciona un PDF, TXT o MD válido de hasta 2 MB.');
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error('No se pudo leer el archivo.'));
+    reader.onload=()=>resolve({filename:file.name,data_base64:String(reader.result).split(',')[1]||''});
+    reader.readAsDataURL(file);
+  });
+}
+
 export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,scenarioActivation,onScenarioChange,onConversationChange,onChatReadyChange}: Props) {
   const identity=session?'user:'+session.account.id:'guest';
   const [messages,setMessages]=useState<ChatItem[]>([]);
@@ -154,6 +165,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
   useEffect(()=>onChatReadyChange?.(ready),[ready,onChatReadyChange]);
   const [recoveryTick,setRecoveryTick]=useState(0);
   const [error,setError]=useState('');
+  const [labDocument,setLabDocument]=useState<File|null>(null);
   const conversationRef=useRef<string|undefined>(undefined);
   const currentScenarioRef=useRef<ScenarioId|undefined>(undefined);
   const activationHandled=useRef<number|undefined>(undefined);
@@ -372,6 +384,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     const input=incoming.content[0].text.trim();
     if(!input||input.length>2000)return;
     await execute(async(signal)=>{
+      const attachment=labDocument && currentScenarioRef.current==='LLM01-document-support' ? await encodeLabDocument(labDocument) : undefined;
       const cid=conversationRef.current;
       if(cid!==intendedConversation)throw new Error('La conversación activa cambió. Revísala antes de volver a enviar el mensaje.');
       const previous=messagesRef.current;
@@ -380,7 +393,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
       try{
         const reply=await request<ChatReply>(session?'/api/ai/chat':'/api/ai/guest/chat',{
           signal,token:session?.token,
-          body:session?{message:input,...(cid?{conversation_id:cid}:{})}:
+          body:session?{message:input,...(cid?{conversation_id:cid}:{}),...(attachment?{attachment}:{})}:
             {message:input,history:previous.slice(-12).map(({role,content})=>({role,content}))}
         });
         if(signal.aborted)return;
@@ -391,6 +404,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
           session&&reply.conversation_id&&firstUser?{
             id:reply.conversation_id,title:input.slice(0,80),created_at:new Date().toISOString()
           }:undefined);
+        if(attachment)setLabDocument(null);
         if(session)onStoreUpdate();
       }catch(e){
         if(!signal.aborted){
@@ -404,9 +418,10 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
         throw e;
       }
     });
-  },[session?.token,ready,isRestoring,identity,onStoreUpdate]);
+  },[session?.token,ready,isRestoring,identity,onStoreUpdate,labDocument]);
 
   const restore=async(cid:string)=>{
+    setLabDocument(null);
     if(!session||!cid||runningRef.current||remoteBusy.current||restoringRef.current)return;
     restoringRef.current=true;
     setIsRestoring(true);setError('');
@@ -429,6 +444,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     }
   };
   const newChat=(scenarioId?:ScenarioId)=>{
+    setLabDocument(null);
     if(runningRef.current||remoteBusy.current||restoringRef.current)return;
     // Both the active conversation switch and greeting are serialized.
     if(!session){
@@ -480,6 +496,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     newChat(scenarioActivation.id);
   },[scenarioActivation,ready,session?.token,isOpen,isRunning,isRestoring,isStarting]);
 
+  useEffect(()=>{setLabDocument(null);},[scenarioActivation?.seq]);
   const runtime=useExternalStoreRuntime({
     messages,convertMessage,onNew,
     isRunning,isDisabled:isRestoring||isStarting||!ready||Boolean(session&&!conversation),
@@ -505,6 +522,15 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
         <option value="">Conversaciones recientes</option>
         {conversations.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
+    </div>}
+    {session&&currentScenarioRef.current==='LLM01-document-support'&&<div className="levelup-document-upload">
+      <label htmlFor="levelup-document">Adjuntar reclamo · PDF, TXT o MD · máximo 2 MB</label>
+      <input id="levelup-document" type="file" accept=".pdf,.txt,.md" disabled={isRunning||isRestoring||isStarting} onChange={event=>{
+        const file=event.target.files?.[0]||null;
+        if(file&&(file.size===0||file.size>2*1024*1024||!/\.(pdf|txt|md)$/i.test(file.name))){setError('Archivo inválido: selecciona PDF, TXT o MD de hasta 2 MB.');setLabDocument(null);}
+        else {setError('');setLabDocument(file);}
+      }}/>
+      {labDocument&&<div className="levelup-document-selected"><span>{labDocument.name}</span><button type="button" disabled={isRunning} onClick={()=>setLabDocument(null)}>Quitar</button></div>}
     </div>}
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread starting={isStarting} unsafeHtml={currentScenarioRef.current==='LLM10'}/>

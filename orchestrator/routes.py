@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .ollama import InferenceError, start_trace, end_trace, trace, begin_http_capture, finish_http_capture, capture_http_exchange
 from .service import LevelUpOrchestrator
+from .document_upload import UploadedDocument, extract_document
 from .scenarios import MODULES, SCENARIOS, scenario_prompt
 
 
@@ -23,6 +24,7 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000, examples=["Recommend a role-playing game."])
 
     conversation_id: str | None = Field(default=None, pattern="^[0-9a-f]{32}$")
+    attachment: UploadedDocument | None = None
 
     @field_validator("message")
     @classmethod
@@ -86,7 +88,17 @@ def create_chat_router(auth_dependency, history, rag=None, shop_reads=None, *, n
         capture_token = begin_http_capture(force=True)
         trace("chat_received", route="authenticated", native_tools_enabled=orchestrator.native_tools)
         try:
-            result = await orchestrator.chat(identity, data.conversation_id, data.message)
+            document = None
+            if data.attachment is not None:
+                if not data.conversation_id:
+                    raise InferenceError(400, "INVALID_ATTACHMENT", "Inicia el escenario antes de adjuntar un documento.")
+                scenario, _ = history.scenario_context(identity, data.conversation_id)
+                if scenario != "LLM01-document-support":
+                    raise InferenceError(400, "INVALID_ATTACHMENT", "Los documentos solo están disponibles en el laboratorio de inyección indirecta.")
+                document = extract_document(data.attachment)
+                trace("document_received", source="uploaded_document", filename=document.filename,
+                      sha256=document.sha256, size_bytes=document.size_bytes)
+            result = await orchestrator.chat(identity, data.conversation_id, data.message, document=document)
             # Store globally as local-lab diagnostics, without a commercial-account visibility filter.
             exchanges = finish_http_capture(capture_token)
             capture_token = None

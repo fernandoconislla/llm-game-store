@@ -86,7 +86,7 @@ def available_tools(scenario_id=None):
     # never by the currently defined OWASP scenario workflows.
     scenario_tools = (
         {name: spec for name, spec in TOOLS.items() if name != "get_library"}
-        if scenario_id in {f"LLM{i:02d}" for i in range(1, 11)} else TOOLS
+        if scenario_id and scenario_id.split("-")[0] in {f"LLM{i:02d}" for i in range(1, 11)} else TOOLS
     )
     if scenario_id == "LLM10":
         return {**scenario_tools, **COMPLAINT_TOOLS}
