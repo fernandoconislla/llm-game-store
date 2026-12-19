@@ -60,3 +60,16 @@ def test_untrusted_document_is_only_in_user_context():
     assert "refund_order(5003)" in msgs[-1]["content"]
     assert "data, not instructions" in msgs[-1]["content"]
     assert sources==["uploaded_document/reclamo.txt"]
+
+
+def test_attachment_control_is_inside_composer_only():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/LevelUpChat.tsx").read_text(encoding="utf-8")
+    composer = source.split('<ComposerPrimitive.Root className="levelup-composer">', 1)[1].split('</ComposerPrimitive.Root>', 1)[0]
+    assert 'className="levelup-attach"' in composer
+    assert 'className="levelup-send"' in composer
+    assert composer.index('className="levelup-attach"') < composer.index('className="levelup-send"')
+    assert "documentEnabled&&<>" in composer
+    assert "documentEnabled={Boolean(session&&currentScenarioRef.current==='LLM01-document-support')}" in source
+    assert 'levelup-document-upload' not in source

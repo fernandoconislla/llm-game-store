@@ -743,8 +743,14 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .header-reset-button:disabled{opacity:.7;cursor:not-allowed}
 @container (max-width:730px){.header-reset-button{padding:8px}.header-reset-button>span{display:none}}
 
-/* Only the second LLM01 scenario can display an attached support claim. */
-.levelup-document-upload{display:grid;gap:7px;padding:12px 15px;border-top:1px solid var(--border);font-size:12px}
-.levelup-document-upload label{font-weight:650}
-.levelup-document-upload input[type=file]{max-width:100%;font:inherit}
-.levelup-document-selected{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}
+/* Document attachment lives beside Send inside the existing LevelUp composer. */
+.levelup-attach{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;min-width:36px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--contrast-78)}
+.levelup-attach:hover:not(:disabled){background:var(--primary-selected);color:var(--primary)}
+.levelup-attach:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.levelup-attach:disabled{opacity:.38;cursor:default}
+.levelup-document-selected{display:flex;align-items:center;gap:8px;max-width:100%;min-width:0;width:fit-content;margin:0 0 8px;padding:6px 8px 6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--contrast-78);font-size:.75rem}
+.levelup-document-selected>svg{flex:none;color:var(--primary)}
+.levelup-document-selected>span{min-width:0;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.levelup-document-selected>button{display:grid;place-items:center;width:23px;height:23px;flex:none;border:0;border-radius:5px;background:transparent;color:var(--contrast-78);font-size:1.2rem;cursor:pointer}
+.levelup-document-selected>button:hover:not(:disabled){background:var(--primary-selected);color:var(--primary)}
+.levelup-document-selected>button:disabled{opacity:.4;cursor:default}

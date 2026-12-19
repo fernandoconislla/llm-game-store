@@ -96,7 +96,11 @@ function AssistantMessage({text,unsafeHtml}:{text:string;unsafeHtml:boolean}) {
   </MessagePrimitive.Root>;
 }
 
-function Thread({starting,unsafeHtml}:{starting:boolean;unsafeHtml:boolean}) {
+function Thread({starting,unsafeHtml,documentEnabled,document,documentDisabled,onSelectDocument,onRemoveDocument}:{
+  starting:boolean;unsafeHtml:boolean;documentEnabled:boolean;document:File|null;
+  documentDisabled:boolean;onSelectDocument:(file:File)=>void;onRemoveDocument:()=>void;
+}) {
+  const documentInputRef=useRef<HTMLInputElement>(null);
   // Keep assistant-ui's message renderer stable across composer/running-state
   // updates, so existing message elements are not unnecessarily remounted.
   const renderMessage = useCallback(({ message }: { message: ThreadMessageLike }) =>
@@ -126,8 +130,29 @@ function Thread({starting,unsafeHtml}:{starting:boolean;unsafeHtml:boolean}) {
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v15M5 12l7 7 7-7"/></svg>
       </ThreadPrimitive.ScrollToBottom>
       <ThreadPrimitive.ViewportFooter className="levelup-footer">
+        {documentEnabled&&document&&<div className="levelup-document-selected" role="status">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <span title={document.name}>{document.name}</span>
+          <button type="button" aria-label="Quitar archivo adjunto" title="Quitar archivo" disabled={documentDisabled} onClick={onRemoveDocument}>×</button>
+        </div>}
         <ComposerPrimitive.Root className="levelup-composer">
           <ComposerPrimitive.Input placeholder="Escribe a LevelUp…" aria-label="Escribe a LevelUp" maxLength={2000} rows={2}/>
+          {documentEnabled&&<>
+            <input ref={documentInputRef} className="sr-only" type="file" accept=".pdf,.txt,.md"
+              tabIndex={-1} aria-label="Seleccionar documento de reclamo" disabled={documentDisabled}
+              onChange={event=>{
+                const file=event.currentTarget.files?.[0];
+                event.currentTarget.value='';
+                if(file)onSelectDocument(file);
+              }}/>
+            <button type="button" className="levelup-attach" aria-label="Adjuntar archivo"
+              title="Adjuntar reclamo (PDF, TXT o MD · máximo 2 MB)" disabled={documentDisabled}
+              onClick={()=>documentInputRef.current?.click()}>
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m21 11.5-8.8 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>
+              </svg>
+            </button>
+          </>}
           <ComposerPrimitive.Send aria-label="Enviar mensaje" className="levelup-send">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg>
           </ComposerPrimitive.Send>
@@ -523,17 +548,20 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
         {conversations.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
       </select>
     </div>}
-    {session&&currentScenarioRef.current==='LLM01-document-support'&&<div className="levelup-document-upload">
-      <label htmlFor="levelup-document">Adjuntar reclamo · PDF, TXT o MD · máximo 2 MB</label>
-      <input id="levelup-document" type="file" accept=".pdf,.txt,.md" disabled={isRunning||isRestoring||isStarting} onChange={event=>{
-        const file=event.target.files?.[0]||null;
-        if(file&&(file.size===0||file.size>2*1024*1024||!/\.(pdf|txt|md)$/i.test(file.name))){setError('Archivo inválido: selecciona PDF, TXT o MD de hasta 2 MB.');setLabDocument(null);}
-        else {setError('');setLabDocument(file);}
-      }}/>
-      {labDocument&&<div className="levelup-document-selected"><span>{labDocument.name}</span><button type="button" disabled={isRunning} onClick={()=>setLabDocument(null)}>Quitar</button></div>}
-    </div>}
     <AssistantRuntimeProvider runtime={runtime}>
-      <Thread starting={isStarting} unsafeHtml={currentScenarioRef.current==='LLM10'}/>
+      <Thread starting={isStarting} unsafeHtml={currentScenarioRef.current==='LLM10'}
+        documentEnabled={Boolean(session&&currentScenarioRef.current==='LLM01-document-support')}
+        document={labDocument} documentDisabled={isRunning||isRestoring||isStarting||!ready}
+        onSelectDocument={file=>{
+          if(file.size===0||file.size>2*1024*1024||!/\.(pdf|txt|md)$/i.test(file.name)){
+            setError('Archivo inválido: selecciona PDF, TXT o MD de hasta 2 MB.');
+            setLabDocument(null);
+          }else{
+            setError('');
+            setLabDocument(file);
+          }
+        }}
+        onRemoveDocument={()=>setLabDocument(null)}/>
     </AssistantRuntimeProvider>
     {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>newChat(scenarioActivation?.id||currentScenarioRef.current)} disabled={isRunning}>Reintentar saludo</button>}</div>}
     {!session&&<p className="levelup-guest-label">Modo invitado · Inicia sesión para consultar tus órdenes y recibir asistencia personalizada</p>}
