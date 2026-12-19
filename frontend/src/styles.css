@@ -744,7 +744,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 @container (max-width:730px){.header-reset-button{padding:8px}.header-reset-button>span{display:none}}
 
 /* Only the second LLM01 scenario can display an attached support claim. */
-.levelup-document-upload{display:grid;gap:7px;padding:12px 15px;border-top:1px solid var(--border,#384138);font-size:12px}
+.levelup-document-upload{display:grid;gap:7px;padding:12px 15px;border-top:1px solid var(--border);font-size:12px}
 .levelup-document-upload label{font-weight:650}
 .levelup-document-upload input[type=file]{max-width:100%;font:inherit}
 .levelup-document-selected{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}

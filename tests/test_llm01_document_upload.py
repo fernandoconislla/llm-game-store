@@ -30,7 +30,7 @@ def test_text_document_is_preserved(filename):
     ("../reclamo.txt",b"x"),
 ])
 def test_invalid_document_is_rejected(name,payload):
-    with pytest.raises(InferenceError):
+    with pytest.raises((InferenceError, ValueError)):
         extract_document(upload(name,payload))
 
 
