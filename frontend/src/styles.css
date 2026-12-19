@@ -51,7 +51,7 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 /* assistant-ui component styling: Neural Azure, faithful to official thread/composer patterns */
 .floating-chat-window[hidden]{display:none}
 .floating-chat-window{overflow:hidden;box-shadow:0 16px 60px rgba(0,0,0,.36)}
-.levelup-content{height:min(570px,calc(100dvh - 150px));display:flex;flex-direction:column;min-height:260px;background:var(--secondary)}
+.levelup-content{position:relative;height:min(570px,calc(100dvh - 150px));display:flex;flex-direction:column;min-height:260px;background:var(--secondary)}
 .levelup-header{flex-shrink:0;min-height:66px;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 15px;background:var(--panel);border-bottom:1px solid var(--border)}
 .levelup-header-identity{display:flex;align-items:center;gap:10px;min-width:0}.levelup-header-logo{width:29px;height:29px;object-fit:contain}.levelup-header-identity>div{display:flex;flex-direction:column;gap:3px}.levelup-header-identity strong{font-size:.96rem;color:var(--contrast)}.levelup-header-identity span{font-size:.68rem;letter-spacing:.02em;color:var(--contrast-60)}
 .levelup-header-actions{display:flex;gap:5px;align-items:center}.levelup-icon-button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--contrast-78)}.levelup-icon-button:hover:not(:disabled){border-color:var(--contrast-33);background:var(--contrast-08);color:var(--primary)}.levelup-icon-button:disabled{opacity:.32;cursor:default}
@@ -754,3 +754,9 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--primary);ou
 .levelup-document-selected>button{display:grid;place-items:center;width:23px;height:23px;flex:none;border:0;border-radius:5px;background:transparent;color:var(--contrast-78);font-size:1.2rem;cursor:pointer}
 .levelup-document-selected>button:hover:not(:disabled){background:var(--primary-selected);color:var(--primary)}
 .levelup-document-selected>button:disabled{opacity:.4;cursor:default}
+
+/* Drag and drop is scoped to the active LLM01 document scenario. */
+.levelup-document-dropzone{position:absolute;inset:6px;z-index:8;pointer-events:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:20px;text-align:center;border:2px dashed var(--primary);border-radius:12px;background:var(--secondary);color:var(--contrast)}
+.levelup-document-dropzone svg{color:var(--primary)}
+.levelup-document-dropzone strong{font-size:.95rem}
+.levelup-document-dropzone span{font-size:.76rem;color:var(--contrast-70)}

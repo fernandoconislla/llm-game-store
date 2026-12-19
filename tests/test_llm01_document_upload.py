@@ -73,3 +73,17 @@ def test_attachment_control_is_inside_composer_only():
     assert "documentEnabled&&<>" in composer
     assert "documentEnabled={Boolean(session&&currentScenarioRef.current==='LLM01-document-support')}" in source
     assert 'levelup-document-upload' not in source
+
+def test_drag_and_drop_uses_same_document_selection_as_attachment_button():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "frontend/src/LevelUpChat.tsx").read_text(encoding="utf-8")
+    assert "onDragEnter={onDocumentDragEnter}" in source
+    assert "onDragOver={onDocumentDragOver}" in source
+    assert "onDragLeave={onDocumentDragLeave}" in source
+    assert "onDrop={onDocumentDrop}" in source
+    assert "event.dataTransfer.files.length!==1" in source
+    assert "selectLabDocument(event.dataTransfer.files[0])" in source
+    assert "onSelectDocument={selectLabDocument}" in source
+    assert "documentDragDepth.current=0" in source
+    assert "attachmentEnabled&&!attachmentDisabled&&documentDragActive" in source

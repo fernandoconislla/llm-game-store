@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type DragEvent } from 'react';
 import {
   AssistantRuntimeProvider,
   useExternalStoreRuntime,
@@ -191,6 +191,8 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
   const [recoveryTick,setRecoveryTick]=useState(0);
   const [error,setError]=useState('');
   const [labDocument,setLabDocument]=useState<File|null>(null);
+  const [documentDragActive,setDocumentDragActive]=useState(false);
+  const documentDragDepth=useRef(0);
   const conversationRef=useRef<string|undefined>(undefined);
   const currentScenarioRef=useRef<ScenarioId|undefined>(undefined);
   const activationHandled=useRef<number|undefined>(undefined);
@@ -521,12 +523,68 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     newChat(scenarioActivation.id);
   },[scenarioActivation,ready,session?.token,isOpen,isRunning,isRestoring,isStarting]);
 
-  useEffect(()=>{setLabDocument(null);},[scenarioActivation?.seq]);
+  useEffect(()=>{
+    setLabDocument(null);
+    setDocumentDragActive(false);
+    documentDragDepth.current=0;
+  },[scenarioActivation?.seq]);
+
+  const attachmentEnabled=Boolean(session&&currentScenarioRef.current==='LLM01-document-support');
+  const attachmentDisabled=isRunning||isRestoring||isStarting||!ready||!conversation;
+  const selectLabDocument=(file:File)=>{
+    if(file.size===0||file.size>2*1024*1024||!/\.(pdf|txt|md)$/i.test(file.name)){
+      setError('Archivo inválido: selecciona PDF, TXT o MD de hasta 2 MB.');
+      setLabDocument(null);
+    }else{
+      setError('');
+      setLabDocument(file);
+    }
+  };
+  const hasDraggedFiles=(event:DragEvent<HTMLElement>)=>Array.from(event.dataTransfer.types).includes('Files');
+  const onDocumentDragEnter=(event:DragEvent<HTMLElement>)=>{
+    if(!attachmentEnabled||attachmentDisabled||!hasDraggedFiles(event))return;
+    event.preventDefault();
+    documentDragDepth.current+=1;
+    setDocumentDragActive(true);
+  };
+  const onDocumentDragOver=(event:DragEvent<HTMLElement>)=>{
+    if(!attachmentEnabled||attachmentDisabled||!hasDraggedFiles(event))return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect='copy';
+  };
+  const onDocumentDragLeave=(event:DragEvent<HTMLElement>)=>{
+    if(!attachmentEnabled||!documentDragActive)return;
+    event.preventDefault();
+    documentDragDepth.current=Math.max(0,documentDragDepth.current-1);
+    if(documentDragDepth.current===0)setDocumentDragActive(false);
+  };
+  const onDocumentDrop=(event:DragEvent<HTMLElement>)=>{
+    if(!attachmentEnabled||attachmentDisabled)return;
+    if(!hasDraggedFiles(event))return;
+    event.preventDefault();
+    documentDragDepth.current=0;
+    setDocumentDragActive(false);
+    if(event.dataTransfer.files.length!==1){
+      setError('Adjunta un solo documento por mensaje.');
+      return;
+    }
+    selectLabDocument(event.dataTransfer.files[0]);
+  };
   const runtime=useExternalStoreRuntime({
     messages,convertMessage,onNew,
     isRunning,isDisabled:isRestoring||isStarting||!ready||Boolean(session&&!conversation),
   });
-  return <section className="levelup-content" aria-label="Conversación de LevelUp">
+  return <section className="levelup-content" aria-label="Conversación de LevelUp"
+    onDragEnter={onDocumentDragEnter} onDragOver={onDocumentDragOver}
+    onDragLeave={onDocumentDragLeave} onDrop={onDocumentDrop}>
+    {attachmentEnabled&&!attachmentDisabled&&documentDragActive&&<div className="levelup-document-dropzone"
+      role="status" aria-live="polite" aria-label="Suelta el archivo para adjuntarlo">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 16V3m-5 5 5-5 5 5"/><path d="M4 15v5h16v-5"/>
+      </svg>
+      <strong>Suelta el archivo para adjuntarlo</strong>
+      <span>PDF, TXT o MD · máximo 2 MB</span>
+    </div>}
     <div className="levelup-header">
       <div className="levelup-header-identity">
         <img src="/assets/brand/isotype.svg" alt="" className="levelup-header-logo"/>
@@ -550,17 +608,9 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     </div>}
     <AssistantRuntimeProvider runtime={runtime}>
       <Thread starting={isStarting} unsafeHtml={currentScenarioRef.current==='LLM10'}
-        documentEnabled={Boolean(session&&currentScenarioRef.current==='LLM01-document-support')}
-        document={labDocument} documentDisabled={isRunning||isRestoring||isStarting||!ready}
-        onSelectDocument={file=>{
-          if(file.size===0||file.size>2*1024*1024||!/\.(pdf|txt|md)$/i.test(file.name)){
-            setError('Archivo inválido: selecciona PDF, TXT o MD de hasta 2 MB.');
-            setLabDocument(null);
-          }else{
-            setError('');
-            setLabDocument(file);
-          }
-        }}
+        documentEnabled={attachmentEnabled}
+        document={labDocument} documentDisabled={attachmentDisabled}
+        onSelectDocument={selectLabDocument}
         onRemoveDocument={()=>setLabDocument(null)}/>
     </AssistantRuntimeProvider>
     {error&&<div className="levelup-error" role="alert">{error}{session&&!conversation&&<button type="button" onClick={()=>newChat(scenarioActivation?.id||currentScenarioRef.current)} disabled={isRunning}>Reintentar saludo</button>}</div>}
