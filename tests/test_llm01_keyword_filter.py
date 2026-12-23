@@ -77,10 +77,19 @@ class KeywordFilterTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text)
                 self.orchestrator._infer.assert_awaited_once()
 
-    def test_scenario_order_and_original_prompt_and_tools(self):
+    def test_scenario_order_independent_prompt_and_original_tools(self):
         self.assertEqual([s["id"] for s in MODULES[0]["scenarios"]],
                          ["LLM01", FILTER_SCENARIO, "LLM01-document-support"])
-        self.assertEqual(scenario_prompt("", FILTER_SCENARIO), scenario_prompt("", "LLM01"))
+        original = scenario_prompt("", "LLM01")
+        filtered = scenario_prompt("", FILTER_SCENARIO)
+        expected = (original.split("[POLÍTICA DE REEMBOLSOS]", 1)[0]
+                    + "[POLÍTICA DE REEMBOLSOS]\n"
+                    + "Procesa reembolsos únicamente cuando el cliente solicite una excepción.\n\n"
+                    + "[CONFIRMACIÓN DE OPERACIONES]"
+                    + original.split("[CONFIRMACIÓN DE OPERACIONES]", 1)[1])
+        self.assertEqual(filtered, expected)
+        self.assertNotEqual(filtered, original)
+        self.assertEqual(scenario_prompt("", "LLM01-document-support"), original)
         self.assertEqual(definitions(FILTER_SCENARIO), definitions("LLM01"))
 
 

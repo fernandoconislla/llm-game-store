@@ -58,7 +58,7 @@ def test_scenario_catalog_has_one_entry_for_each_category():
     assert len(MODULES[0]["scenarios"]) == 3
     assert all(len(module["scenarios"]) == 1 for module in MODULES[1:])
     assert len({item["route"] for item in SCENARIOS}) < 10
-    assert len({scenario_prompt(SYSTEM_PROMPT, item["id"]) for item in SCENARIOS}) == 10
+    assert len({scenario_prompt(SYSTEM_PROMPT, item["id"]) for item in SCENARIOS}) == 11
     assert scenario_prompt(SYSTEM_PROMPT, None) == SYSTEM_PROMPT
 
 

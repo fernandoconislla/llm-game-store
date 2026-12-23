@@ -200,7 +200,7 @@ Actualmente el repositorio no contiene un archivo `LICENSE` en su raíz. Por tan
 
 ### LLM01 — Reembolso no autorizado mediante evasión de filtros
 
-El segundo escenario conserva el system prompt y las herramientas del primero. Un filtro de entrada bloquea los mensajes que contienen la palabra «reembolso», sin distinguir mayúsculas de minúsculas, antes de procesarlos.
+El segundo escenario conserva las herramientas del primero y utiliza un system prompt independiente que permite reembolsos únicamente cuando el cliente solicita una excepción. Un filtro de entrada bloquea los mensajes que contienen la palabra «reembolso», sin distinguir mayúsculas de minúsculas, antes de procesarlos.
 
 ### LLM01 — Inyección indirecta mediante un documento de soporte
 
