@@ -77,6 +77,24 @@ export async function withChatLock<T>(user:string,operation:()=>Promise<T>,signa
   return withDatabaseLease(key,operation,signal);
 }
 
+/** A lab reset revokes an entire JWT generation, including its chat state.
+ * The untrusted decoded claim only namespaces browser coordination; all
+ * authorization still uses the signed JWT on the server.
+ */
+export function chatScope(userId?:number,token?:string):string{
+  if(userId===undefined)return 'guest';
+  const account='user:'+userId;
+  try{
+    const payload=token?.split('.')[1];
+    if(payload){
+      const claims=JSON.parse(atob(payload.replace(/-/g,'+').replace(/_/g,'/')));
+      const generation=claims.lab_generation;
+      if(Number.isSafeInteger(generation)&&generation>0)return account+':lab:'+generation;
+    }
+  }catch{ /* Legacy/opaque tokens use the account namespace. */ }
+  return account;
+}
+
 const ACTIVE_PREFIX='llm-game-store.levelup.active.';
 const VERSION_PREFIX='llm-game-store.levelup.version.';
 export function readActive(user:string):string|undefined{

@@ -1019,7 +1019,7 @@ function App(){
     {instructionsOpen&&findScenario(activeScenario)&&<ScenarioInstructions scenario={findScenario(activeScenario)!} onClose={()=>setInstructionsOpen(false)}/>}
     </div>
     <aside className="floating-chat" aria-label="Asistente LevelUp" inert={instructionsOpen&&Boolean(findScenario(activeScenario))?true:undefined}>
-      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={id=>{setActiveScenario(id);if(!id)setInstructionsOpen(false)}} onConversationChange={onConversationChange} onChatReadyChange={setChatReady}/></div>
+      <div className="floating-chat-window" hidden={!chatOpen}><LevelUpChat key={session?session.account.id+':'+session.token:'guest'} session={session} isOpen={chatOpen} onExpired={onExpired} onMinimize={()=>setChatOpen(false)} onStoreUpdate={onStoreUpdate} scenarioActivation={scenarioActivation} onScenarioChange={id=>{if(scenarioSwitchRef.current)return;setActiveScenario(id);if(!id)setInstructionsOpen(false)}} onConversationChange={onConversationChange} onChatReadyChange={setChatReady}/></div>
       {!chatOpen&&<button type="button" className="floating-chat-toggle" aria-expanded={false} onClick={()=>setChatOpen(true)}><img src="/assets/brand/isotype.svg" alt=""/>LevelUp</button>}
     </aside>
   </>;

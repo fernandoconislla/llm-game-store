@@ -11,7 +11,7 @@ import {
   type ThreadMessageLike,
 } from '@assistant-ui/react';
 import { request, ApiError, type ChatReply, type ChatTurn, type Conversation, type ConversationSummary, type Account } from './api';
-import { withChatLock, readActive, writeActive, nextVersion, readVersion } from './chatCoordination';
+import { withChatLock, readActive, writeActive, nextVersion, readVersion, chatScope } from './chatCoordination';
 import type { ScenarioId } from './scenarios';
 
 type Session = { token: string; account: Account };
@@ -179,7 +179,7 @@ async function encodeLabDocument(file:File):Promise<{filename:string;data_base64
 }
 
 export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,scenarioActivation,onScenarioChange,onConversationChange,onChatReadyChange}: Props) {
-  const identity=session?'user:'+session.account.id:'guest';
+  const identity=chatScope(session?.account.id,session?.token);
   const [messages,setMessages]=useState<ChatItem[]>([]);
   const [conversation,setConversation]=useState<string>();
   const [conversations,setConversations]=useState<ConversationSummary[]>([]);
@@ -196,6 +196,10 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
   const conversationRef=useRef<string|undefined>(undefined);
   const currentScenarioRef=useRef<ScenarioId|undefined>(undefined);
   const activationHandled=useRef<number|undefined>(undefined);
+  const activationRef=useRef(scenarioActivation);
+  activationRef.current=scenarioActivation;
+  const freshActivationPending=()=>Boolean(activationRef.current?.force&&
+    activationHandled.current!==activationRef.current.seq);
   const messagesRef=useRef<ChatItem[]>([]);
   const runningRef=useRef(false);
   const remoteBusy=useRef(false);
@@ -266,7 +270,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
         const data=event.data;
         if(!data||data.sender===sender.current||cancelled)return;
         if(data.kind==='request'){
-          if(revision.current>=0||messagesRef.current.length||conversationRef.current){
+          if(!freshActivationPending()&&(revision.current>=0||messagesRef.current.length||conversationRef.current)){
             bc.postMessage({kind:'snapshot',sender:sender.current,version:revision.current,
               conversationId:conversationRef.current,scenarioId:currentScenarioRef.current,
               messages:messagesRef.current.map(({role,content})=>({role,content})),
@@ -278,7 +282,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
           if(remoteBusy.current)lastBusyPulse.current=Date.now();
           return;
         }
-        if(data.kind!=='snapshot')return;
+        if(data.kind!=='snapshot'||freshActivationPending())return;
         // Even while this tab waits for the exclusive lock, a peer may
         // create or rename a conversation. Preserve that history metadata.
         if(data.historyItem)upsertHistory(data.historyItem);
@@ -300,13 +304,15 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     }
     // No periodic server fetches: one-time recovery only when a tab is opened.
     readyTimer=window.setTimeout(()=>{
-      if(cancelled||hasStarted.current||conversationRef.current||messagesRef.current.length){
+      if(cancelled)return;
+      if(freshActivationPending()||hasStarted.current||conversationRef.current||messagesRef.current.length){
         setReady(true);return;
       }
       const active=session?readActive(identity):undefined;
       if(!active){setReady(true);return;}
       const controller=new AbortController();pending.current=controller;
       void hydrate(active,controller.signal).catch(e=>{
+        if(cancelled||controller.signal.aborted||!alive.current)return;
         if(e instanceof ApiError&&e.status===401)onExpired();
         else if(e instanceof ApiError&&(e.status===403||e.status===404))writeActive(identity);
       }).finally(()=>{
@@ -333,7 +339,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
     };
   },[identity,session?.token,hydrate,onExpired,onStoreUpdate]);
 
-  const execute=async(operation:(signal:AbortSignal)=>Promise<void>)=>{
+  const execute=async(operation:(signal:AbortSignal)=>Promise<void>,freshScenario=false)=>{
     if(!alive.current||runningRef.current||remoteBusy.current||restoringRef.current)return;
     runningRef.current=true;setIsRunning(true);setError('');
     const controller=new AbortController();pending.current=controller;
@@ -346,7 +352,11 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
         // Re-read the active conversation after acquiring the lock. Another
         // tab may have completed a message while this tab waited.
         const latest=readActive(identity);
-        if(session){
+        if(freshScenario){
+          // A successful lab reset makes the previous conversation invalid.
+          // Do not hydrate it under the fresh session, even if storage is stale.
+          writeActive(identity);
+        }else if(session){
           // -1 means this tab has not received any snapshot yet. It is not
           // evidence of a stale conversation (notably on first login).
           const behind=revision.current>=0&&revision.current<readVersion(identity);
@@ -470,7 +480,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
       if(alive.current)setIsRestoring(false);
     }
   };
-  const newChat=(scenarioId?:ScenarioId)=>{
+  const newChat=(scenarioId?:ScenarioId,freshScenario=false)=>{
     setLabDocument(null);
     if(runningRef.current||remoteBusy.current||restoringRef.current)return;
     // Both the active conversation switch and greeting are serialized.
@@ -483,13 +493,14 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
       const previousMessages=messagesRef.current;
       const previousScenario=currentScenarioRef.current;
       hasStarted.current=true;setIsStarting(true);
-      currentScenarioRef.current=undefined;
+      currentScenarioRef.current=freshScenario?scenarioId:undefined;
       apply(undefined,[]);
       publish(undefined,[],true);
       try{
         const reply=await request<ChatReply>('/api/ai/conversations',{token:session.token,signal,
           body:scenarioId?{scenario_id:scenarioId}:{}});
         if(signal.aborted)return;
+        if((reply.scenario_id||undefined)!==scenarioId)throw new Error('El servidor abrió una conversación de otro escenario.');
         currentScenarioRef.current=(reply.scenario_id||undefined) as ScenarioId|undefined;
         onScenarioChange?.(currentScenarioRef.current);
         const greeting:ChatItem[]=[{id:id(),role:'assistant',content:reply.message}];
@@ -499,14 +510,14 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
         });
       }catch(e){
         if(!signal.aborted){
-          currentScenarioRef.current=previousScenario;
-          onScenarioChange?.(previousScenario);
-          apply(previousCid,previousMessages);
-          publish(previousCid,previousMessages,false);
+          currentScenarioRef.current=freshScenario?scenarioId:previousScenario;
+          onScenarioChange?.(currentScenarioRef.current);
+          if(freshScenario){apply(undefined,[]);publish(undefined,[],false);}
+          else{apply(previousCid,previousMessages);publish(previousCid,previousMessages,false);}
         }
         throw e;
       }
-    });
+    },freshScenario);
   };
   useEffect(()=>{
     if(!scenarioActivation||!ready||!session||!isOpen||isRunning||isRestoring||isStarting||
@@ -520,7 +531,7 @@ export function LevelUpChat({session,isOpen,onExpired,onMinimize,onStoreUpdate,s
       return;
     }
     activationHandled.current=scenarioActivation.seq;
-    newChat(scenarioActivation.id);
+    newChat(scenarioActivation.id,scenarioActivation.force);
   },[scenarioActivation,ready,session?.token,isOpen,isRunning,isRestoring,isStarting]);
 
   useEffect(()=>{

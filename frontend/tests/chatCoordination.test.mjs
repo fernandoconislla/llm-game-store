@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { withChatLock, readActive, writeActive, readVersion, nextVersion } from '../src/chatCoordination.ts';
+import { withChatLock, readActive, writeActive, readVersion, nextVersion, chatScope } from '../src/chatCoordination.ts';
 
 function mockStorage(){
   const map=new Map();
@@ -88,4 +88,31 @@ test('conversation revisions advance per account; active state is scoped',()=>{
   assert.equal(readActive('user:102'),undefined);
   writeActive('user:101');
   assert.equal(readActive('user:101'),undefined);
+});
+
+const jwt=(generation,issued=1)=>'header.'+Buffer.from(JSON.stringify({
+  sub:'101',lab_generation:generation,iat:issued
+})).toString('base64url')+'.signature';
+
+test('a reset generation cannot restore state from the previous lab cycle',()=>{
+  const old=chatScope(101,jwt(1));
+  const fresh=chatScope(101,jwt(2));
+  writeActive(old,'scenario-1-chat');
+  nextVersion(old);
+  assert.notEqual(old,fresh);
+  assert.equal(readActive(fresh),undefined);
+  assert.equal(readVersion(fresh),0);
+  writeActive(fresh,'scenario-2-chat');
+  // A delayed write from the previous tab remains in the revoked cycle.
+  writeActive(old,'stale-scenario-1-chat');
+  nextVersion(old);
+  assert.equal(readActive(fresh),'scenario-2-chat');
+  assert.equal(readVersion(fresh),0);
+});
+test('tabs within the same JWT generation still share coordination',()=>{
+  assert.equal(chatScope(101,jwt(4,1)),chatScope(101,jwt(4,2)));
+  assert.notEqual(chatScope(101,jwt(4)),chatScope(102,jwt(4)));
+  assert.equal(chatScope(101,jwt(0)),'user:101');
+  assert.equal(chatScope(101,'test-jwt'),'user:101');
+  assert.equal(chatScope(),'guest');
 });
