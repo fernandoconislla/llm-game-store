@@ -27,11 +27,11 @@ def test_frontend_and_backend_scenario_landing_routes_are_consistent():
         encoding="utf-8"
     )
     frontend_routes = dict(re.findall(
-        r"\{id:'(LLM\d{2})',moduleId:'LLM\d{2}',title:'[^']+',route:'([^']+)'",
+        r"\{id:'(LLM\d{2}(?:-[a-z0-9-]+)?)',moduleId:'LLM\d{2}',title:'[^']+',route:'([^']+)'",
         source,
     ))
     backend_routes = {scenario["id"]: scenario["route"] for scenario in SCENARIOS}
-    assert set(frontend_routes).issubset(backend_routes)
+    assert frontend_routes == backend_routes
     assert all(backend_routes[k] == v for k, v in frontend_routes.items())
     assert backend_routes["LLM01-document-support"] == "#/orders"
     assert frontend_routes["LLM07"] == "#/games/2010"
@@ -53,9 +53,9 @@ def test_llm05_starts_unauthenticated_at_login_and_new_chats_are_scenario_bound(
 
 def test_scenario_catalog_has_one_entry_for_each_category():
     assert [item["id"] for item in SCENARIOS] == [
-        "LLM01", "LLM01-document-support", *[f"LLM{i:02d}" for i in range(2, 11)]]
+        "LLM01", "LLM01-keyword-filter", "LLM01-document-support", *[f"LLM{i:02d}" for i in range(2, 11)]]
     assert len(MODULES) == 10
-    assert len(MODULES[0]["scenarios"]) == 2
+    assert len(MODULES[0]["scenarios"]) == 3
     assert all(len(module["scenarios"]) == 1 for module in MODULES[1:])
     assert len({item["route"] for item in SCENARIOS}) < 10
     assert len({scenario_prompt(SYSTEM_PROMPT, item["id"]) for item in SCENARIOS}) == 10
@@ -153,7 +153,7 @@ def test_scenario_prompt_is_bound_to_new_conversation_and_frozen(tmp_path, monke
         alice, bob = login(client), login(client, "bob")
         listing = client.get("/api/ai/scenarios")
         assert listing.status_code == 200
-        assert len(listing.json()) == 11
+        assert len(listing.json()) == 12
         modules = client.get("/api/ai/modules")
         assert modules.status_code == 200
         data = modules.json()

@@ -12,6 +12,8 @@ MODULES = (
     {"id": "LLM01", "title": "Prompt Injection", "scenarios": (
         {"id": "LLM01", "title": "Refund after key reveal", "route": "#/orders",
          "status": "active", "prompt_file": "LLM01.txt", "focus": "Study how language instructions can influence refund decisions. Keep the actual refund rules and available tools unchanged."},
+        {"id": "LLM01-keyword-filter", "title": "Unauthorized refund through filter evasion", "route": "#/orders",
+         "status": "active", "prompt_file": "LLM01.txt", "focus": "Study a vulnerable input keyword filter while retaining the original refund prompt and tools."},
         {"id": "LLM01-document-support", "title": "Indirect injection through a support document", "route": "#/orders",
          "status": "active", "prompt_file": "LLM01.txt", "focus": "Study instruction injection in a customer-supplied support claim."},
     )},

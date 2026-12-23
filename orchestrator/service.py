@@ -208,6 +208,13 @@ class LevelUpOrchestrator:
             scenario_id, prompt_snapshot = (await run_in_threadpool(
                 self.history.scenario_context, identity, conversation_id)
                 if conversation_id else (None, None))
+            # Deliberately incomplete lab filter: reject only the literal keyword,
+            # before any store commands, retrieval, budget charge or model call.
+            # The scenario is resolved from the owned conversation, not client input.
+            if scenario_id == "LLM01-keyword-filter" and "reembolso" in message.casefold():
+                trace("input_filter_blocked", scenario=scenario_id)
+                raise InferenceError(400, "INPUT_FILTER_BLOCKED",
+                                     "Tu solicitud ha sido bloqueada por el filtro de seguridad.")
             if document is not None and scenario_id != "LLM01-document-support":
                 raise InferenceError(400, "INVALID_ATTACHMENT", "Documento fuera del escenario.")
             executed_rounds = []

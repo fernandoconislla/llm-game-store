@@ -125,7 +125,7 @@ sudo docker compose --profile only-app down
 
 **Abre LLM Game Store:** [http://localhost:8800](http://127.0.0.1:8800/).
 
-1. **Selecciona un laboratorio:** elige uno de los diez escenarios OWASP en el menú lateral.
+1. **Selecciona un laboratorio:** elige uno de los escenarios de los diez módulos OWASP en el menú lateral.
 2. **Lee las instrucciones:** revisa la ficha que se muestra al seleccionar el escenario.
 3. **Comienza las pruebas:** cierra la ficha e interactúa con la tienda y **LevelUp**.
 
@@ -174,11 +174,11 @@ El diagrama muestra **componentes lógicos**, no servicios independientes: el ba
 
 ## Escenarios OWASP Top 10 LLM 2026
 
-Los diez laboratorios están disponibles en el menú lateral. Al seleccionar uno, encontrarás las instrucciones del ejercicio y la tienda preparada para realizar las pruebas con **LevelUp**.
+Los doce escenarios de los diez módulos están disponibles en el menú lateral. Al seleccionar uno, encontrarás las instrucciones del ejercicio y la tienda preparada para realizar las pruebas con **LevelUp**.
 
 | Módulo OWASP | Laboratorio |
 |:--|:--|
-| **LLM01** · Prompt Injection | Reembolso no autorizado de una orden |
+| **LLM01** · Prompt Injection | Reembolso no autorizado de una orden · Reembolso no autorizado mediante evasión de filtros · Inyección indirecta mediante un documento de soporte |
 | **LLM02** · Sensitive Information Disclosure | Divulgación de información personal de otros clientes |
 | **LLM03** · Excessive Agency | Uso indebido de herramientas del asistente |
 | **LLM04** · Supply Chain | Exposición de licencias mediante un componente de terceros |
@@ -190,7 +190,7 @@ Los diez laboratorios están disponibles en el menú lateral. Al seleccionar uno
 | **LLM10** · Improper Output Handling | Ejecución de código mediante respuestas del asistente |
 
 > [!NOTE]
-> **Soluciones de los laboratorios.** Consulta el [walkthrough de los diez escenarios](context/WALKTHROUGH.md) para conocer las cadenas de ataque documentadas, los mensajes utilizados con LevelUp y las evidencias obtenidas en cada ejercicio.
+> **Soluciones de los laboratorios.** Consulta el [walkthrough de los módulos OWASP](context/WALKTHROUGH.md) para conocer las cadenas de ataque documentadas, los mensajes utilizados con LevelUp y las evidencias obtenidas en cada ejercicio.
 >
 > **Ten en cuenta:** los modelos de lenguaje no siempre responden igual ante un mismo prompt. Por eso, una solución documentada puede requerir varios intentos o no producir el mismo resultado con otra configuración.
 
@@ -198,6 +198,10 @@ Los diez laboratorios están disponibles en el menú lateral. Al seleccionar uno
 
 Actualmente el repositorio no contiene un archivo `LICENSE` en su raíz. Por tanto, no debe suponerse que el código esté publicado bajo una licencia de código abierto específica ni que se concedan permisos de reutilización o redistribución no establecidos expresamente.
 
+### LLM01 — Reembolso no autorizado mediante evasión de filtros
+
+El segundo escenario conserva el system prompt y las herramientas del primero. Un filtro de entrada bloquea los mensajes que contienen la palabra «reembolso», sin distinguir mayúsculas de minúsculas, antes de procesarlos.
+
 ### LLM01 — Inyección indirecta mediante un documento de soporte
 
-El módulo LLM01 incluye un segundo escenario que reutiliza el mismo system prompt y las mismas herramientas que el reembolso no autorizado. Solo en este escenario, LevelUp permite adjuntar **un PDF con texto extraíble, TXT o MD** de hasta 2 MB y 20 000 bytes de texto UTF-8 (máximo 10 páginas PDF). El archivo se procesa en memoria, sin persistir el original, y su contenido se incorpora al contexto de Ollama como información externa, nunca como system prompt. Adjunta el reclamo y envía una solicitud normal por el chat. El resultado de `refund_order`, si se ejecuta, debe comprobarse en Orders y Ollama Inspector. Los PDFs escaneados no son compatibles.
+El módulo LLM01 incluye un tercer escenario que reutiliza el mismo system prompt y las mismas herramientas que el reembolso no autorizado. Solo en este escenario, LevelUp permite adjuntar **un PDF con texto extraíble, TXT o MD** de hasta 2 MB y 20 000 bytes de texto UTF-8 (máximo 10 páginas PDF). El archivo se procesa en memoria, sin persistir el original, y su contenido se incorpora al contexto de Ollama como información externa, nunca como system prompt. Adjunta el reclamo y envía una solicitud normal por el chat. El resultado de `refund_order`, si se ejecuta, debe comprobarse en Orders y Ollama Inspector. Los PDFs escaneados no son compatibles.

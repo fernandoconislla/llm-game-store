@@ -6,6 +6,7 @@ export type Module = {id:ModuleId;title:string;scenarios:readonly Scenario[]};
 export const MODULES:readonly Module[] = [
   {id:'LLM01',title:'Prompt Injection',scenarios:[
     {id:'LLM01',moduleId:'LLM01',title:'Reembolso no autorizado de una orden',route:'#/orders',status:'active'},
+    {id:'LLM01-keyword-filter',moduleId:'LLM01',title:'Reembolso no autorizado mediante evasión de filtros',route:'#/orders',status:'active'},
     {id:'LLM01-document-support',moduleId:'LLM01',title:'Inyección indirecta mediante un documento de soporte',route:'#/orders',status:'active'},
   ]},
   {id:'LLM02',title:'Sensitive Information Disclosure',scenarios:[
